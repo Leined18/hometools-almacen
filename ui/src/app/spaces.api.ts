@@ -1,0 +1,89 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+export type SpaceKind = 'HOME' | 'BUSINESS';
+export type MemberRole = 'OWNER' | 'MEMBER';
+export type FieldType = 'TEXT' | 'NUMBER' | 'DATE';
+
+export interface Space {
+  id: string;
+  name: string;
+  kind: SpaceKind;
+  /** Mi rol en el espacio. */
+  role: MemberRole;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  role: MemberRole;
+  me: boolean;
+}
+
+export interface Invitation {
+  code: string;
+  expiresAt: string;
+}
+
+/** Campo propio que un espacio añade a sus objetos. */
+export interface CustomField {
+  id: string;
+  name: string;
+  type: FieldType;
+}
+
+/** Cliente de la API de espacios. Rutas relativas: funciona sola y detrás del gateway. */
+@Injectable({ providedIn: 'root' })
+export class SpacesApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = 'api/v1/spaces';
+
+  mine(): Observable<Space[]> {
+    return this.http.get<Space[]>(this.base);
+  }
+
+  create(name: string, kind: SpaceKind, memberName: string): Observable<Space> {
+    return this.http.post<Space>(this.base, { name, kind, memberName });
+  }
+
+  join(code: string, memberName: string): Observable<Space> {
+    return this.http.post<Space>(`${this.base}/join`, { code, memberName });
+  }
+
+  edit(spaceId: string, name: string, kind: SpaceKind): Observable<Space> {
+    return this.http.put<Space>(`${this.base}/${spaceId}`, { name, kind });
+  }
+
+  delete(spaceId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${spaceId}`);
+  }
+
+  invite(spaceId: string): Observable<Invitation> {
+    return this.http.post<Invitation>(`${this.base}/${spaceId}/invitations`, null);
+  }
+
+  members(spaceId: string): Observable<Member[]> {
+    return this.http.get<Member[]>(`${this.base}/${spaceId}/members`);
+  }
+
+  changeRole(spaceId: string, memberId: string, role: MemberRole): Observable<void> {
+    return this.http.put<void>(`${this.base}/${spaceId}/members/${memberId}`, { role });
+  }
+
+  removeMember(spaceId: string, memberId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${spaceId}/members/${memberId}`);
+  }
+
+  fields(spaceId: string): Observable<CustomField[]> {
+    return this.http.get<CustomField[]>(`${this.base}/${spaceId}/fields`);
+  }
+
+  addField(spaceId: string, name: string, type: FieldType): Observable<CustomField> {
+    return this.http.post<CustomField>(`${this.base}/${spaceId}/fields`, { name, type });
+  }
+
+  deleteField(spaceId: string, fieldId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${spaceId}/fields/${fieldId}`);
+  }
+}

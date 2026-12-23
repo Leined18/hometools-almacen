@@ -1,0 +1,122 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  @if (problem(); as p) {
+    <p class="alert alert-error" role="alert">{{ p.message }}</p>
+  }
+  <div class="form-grid">
+    <label class="field field-wide">
+      <span>Nombre <abbr title="obligatorio">*</abbr></span>
+      <input
+        formControlName="name"
+        maxlength="120"
+        autocomplete="off"
+        placeholder="Ej.: Taladro"
+        [attr.aria-invalid]="!!errorFor('name')"
+        aria-describedby="err-name"
+      />
+      <small id="err-name" class="field-error">{{ errorFor('name') }}</small>
+    </label>
+    <label class="field">
+      <span>Categoría</span>
+      <input
+        formControlName="category"
+        maxlength="80"
+        list="ht-categories"
+        placeholder="Ej.: Herramientas"
+        [attr.aria-invalid]="!!errorFor('category')"
+        aria-describedby="err-category"
+      />
+      <small id="err-category" class="field-error">{{ errorFor('category') }}</small>
+    </label>
+    <label class="field">
+      <span>Dónde está</span>
+      <input
+        formControlName="location"
+        maxlength="120"
+        list="ht-locations"
+        placeholder="Ej.: Garaje, estantería 2"
+        [attr.aria-invalid]="!!errorFor('location')"
+        aria-describedby="err-location"
+      />
+      <small id="err-location" class="field-error">{{ errorFor('location') }}</small>
+    </label>
+    <label class="field">
+      <span>Cantidad <abbr title="obligatorio">*</abbr></span>
+      <input
+        formControlName="quantity"
+        inputmode="numeric"
+        autocomplete="off"
+        [attr.aria-invalid]="!!errorFor('quantity')"
+        aria-describedby="err-quantity"
+      />
+      <small id="err-quantity" class="field-error">{{ errorFor('quantity') }}</small>
+    </label>
+    <label class="field">
+      <span>Avisar cuando queden</span>
+      <input
+        formControlName="minQuantity"
+        inputmode="numeric"
+        autocomplete="off"
+        placeholder="Sin aviso"
+        [attr.aria-invalid]="!!errorFor('minQuantity')"
+        aria-describedby="err-minQuantity"
+      />
+      <small id="err-minQuantity" class="field-error">{{ errorFor('minQuantity') }}</small>
+    </label>
+    <label class="field">
+      <span>Precio por unidad (€)</span>
+      <input
+        formControlName="price"
+        inputmode="decimal"
+        autocomplete="off"
+        [attr.aria-invalid]="!!errorFor('price')"
+        aria-describedby="err-price"
+      />
+      <small id="err-price" class="field-error">{{ errorFor('price') }}</small>
+    </label>
+    <ng-container formGroupName="customValues">
+      @for (field of shownFields(); track field.id) {
+        <label class="field">
+          <span>{{ field.name }}</span>
+          <input
+            [formControlName]="field.id"
+            [type]="field.type === 'DATE' ? 'date' : 'text'"
+            [attr.inputmode]="field.type === 'NUMBER' ? 'decimal' : null"
+            maxlength="500"
+            [attr.aria-invalid]="!!errorFor('customValues.' + field.id)"
+            [attr.aria-describedby]="'err-' + field.id"
+          />
+          <small [id]="'err-' + field.id" class="field-error">{{
+            errorFor('customValues.' + field.id)
+          }}</small>
+        </label>
+      }
+    </ng-container>
+    <label class="field field-wide">
+      <span>Notas</span>
+      <textarea
+        rows="3"
+        formControlName="notes"
+        maxlength="1000"
+        [attr.aria-invalid]="!!errorFor('notes')"
+        aria-describedby="err-notes"
+      ></textarea>
+      <small id="err-notes" class="field-error">{{ errorFor('notes') }}</small>
+    </label>
+  </div>
+  <datalist id="ht-categories">
+    @for (value of facets().categories; track value) {
+      <option [value]="value"></option>
+    }
+  </datalist>
+  <datalist id="ht-locations">
+    @for (value of facets().locations; track value) {
+      <option [value]="value"></option>
+    }
+  </datalist>
+  <footer class="dialog-actions">
+    <button type="button" class="button button-ghost" (click)="cancelled.emit()">Cancelar</button>
+    <button type="submit" class="button button-primary" [disabled]="busy()">
+      {{ busy() ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </footer>
+</form>

@@ -1,0 +1,60 @@
+package com.hometools.apps.almacen.infrastructure.persistence;
+
+import com.hometools.apps.almacen.domain.model.ItemSearch;
+import com.hometools.apps.almacen.domain.model.SearchText;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.data.jpa.domain.Specification;
+
+/** Traduce las búsquedas del dominio a criterios JPA. */
+final class ItemSpecifications {
+
+    private static final char ESCAPE = '\\';
+
+    private ItemSpecifications() {}
+
+    static Specification<ItemJpaEntity> matching(UUID spaceId, ItemSearch search) {
+        Specification<ItemJpaEntity> spec = inSpaces(List.of(spaceId));
+        if (search.text() != null) {
+            for (String word : SearchText.words(search.text())) {
+                spec = spec.and(containing(word));
+            }
+        }
+        if (search.category() != null) {
+            spec = spec.and(equalIgnoringCase("category", search.category()));
+        }
+        if (search.location() != null) {
+            spec = spec.and(equalIgnoringCase("location", search.location()));
+        }
+        return search.onlyLow() ? spec.and(low()) : spec;
+    }
+
+    static Specification<ItemJpaEntity> inSpaces(Collection<UUID> spaceIds) {
+        return (root, query, cb) -> root.get("spaceId").in(spaceIds);
+    }
+
+    /** La misma regla que {@code ItemDetails.isLow()}. */
+    static Specification<ItemJpaEntity> low() {
+        return (root, query, cb) -> cb.lessThanOrEqualTo(root.<Integer>get("quantity"), root.get("minQuantity"));
+    }
+
+    static Specification<ItemJpaEntity> containingAny(List<String> terms) {
+        return Specification.anyOf(
+                terms.stream().map(ItemSpecifications::containing).toList());
+    }
+
+    private static Specification<ItemJpaEntity> containing(String word) {
+        return (root, query, cb) -> cb.like(root.get("searchText"), "%" + escapeLike(word) + "%", ESCAPE);
+    }
+
+    private static Specification<ItemJpaEntity> equalIgnoringCase(String attribute, String value) {
+        return (root, query, cb) -> cb.equal(cb.lower(root.get(attribute)), value.toLowerCase(Locale.ROOT));
+    }
+
+    /** Un {@code %} o {@code _} escrito por la persona se busca literalmente. */
+    static String escapeLike(String text) {
+        return text.replaceAll("[\\\\%_]", "\\\\$0");
+    }
+}

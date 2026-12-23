@@ -1,0 +1,71 @@
+<a class="ht-skip-link" href="#contenido">Saltar al contenido</a>
+
+<header class="topbar" [class.topbar-embedded]="session.embedded">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+      >
+        <path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z" />
+        <path d="M4 8l8 4 8-4M12 12v8" />
+      </svg>
+    </span>
+    <div>
+      <h1>Almacén</h1>
+      <p class="brand-sub">Qué tienes, dónde está y cuánto queda</p>
+    </div>
+  </div>
+
+  <div class="session">
+    @if (session.authenticated()) {
+      <span class="avatar" aria-hidden="true">{{ initials(session.user()?.name) }}</span>
+      <span class="session-name">
+        {{ session.user()?.name ?? 'Usuario' }}
+        @if (!session.canEdit()) {
+          <small>Sin acceso</small>
+        }
+      </span>
+      @if (!session.embedded) {
+        <button type="button" class="button button-ghost" (click)="session.logout()">
+          Cerrar sesión
+        </button>
+      }
+    } @else if (!session.loading()) {
+      <button type="button" class="button button-primary" (click)="session.login()">
+        Iniciar sesión
+      </button>
+    }
+  </div>
+</header>
+
+<main id="contenido" class="content" tabindex="-1">
+  @if (session.error(); as e) {
+    <p class="alert alert-error" role="alert">{{ e }}</p>
+  }
+
+  @if (session.loading()) {
+    <div class="placeholder" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Comprobando tu sesión…
+    </div>
+  } @else if (!session.authenticated()) {
+    <section class="welcome" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">Encuentra cualquier cosa de tu casa o tu empresa</h2>
+      <p>
+        Apunta qué tienes, dónde está y cuánto queda, y compártelo con quien quieras. Inicia sesión
+        con tu cuenta de VitaTools para continuar.
+      </p>
+      <button type="button" class="button button-primary button-lg" (click)="session.login()">
+        Iniciar sesión
+      </button>
+    </section>
+  } @else {
+    <ht-almacen />
+  }
+</main>

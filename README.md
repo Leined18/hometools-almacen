@@ -1,1 +1,160 @@
 # hometools-almacen
+
+**Almacén**: qué tienes, dónde está y cuánto queda, compartido con tu casa o tu empresa. Es el primer módulo de
+HomeTools, la familia del hogar de VitaTools.
+
+- **Espacios** compartidos: una casa o una empresa. Se entra con un código de invitación de un solo uso.
+- **Objetos** con cantidad, lugar, categoría, precio, notas y los **campos propios** que defina cada espacio.
+- Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
+
+Funciona de dos formas con la misma imagen:
+
+- **Sola**, como aplicación independiente: `http://localhost:8091/`.
+- **Dentro del portal**, detrás del gateway: `http://localhost:8080/apps/almacen/`.
+
+Forma parte de la familia HomeTools de [VitaTools](https://github.com/Leined18/HealthTools). El contrato que cumple
+cada app está en el ADR-001 de ese repo.
+
+## Contrato de app enchufable
+
+| Qué | Dónde | Acceso |
+|---|---|---|
+| Interfaz web | `/` | pública (el login lo hace la propia interfaz) |
+| Manifiesto para el portal | `GET /manifest` | público |
+| API REST | `/api/v1/...` | token de Auth0 |
+| OpenAPI | `/v3/api-docs`, `/swagger-ui.html` | público |
+| Salud y métricas | `:9091/actuator/health` (`/liveness`, `/readiness`), `:9091/actuator/prometheus` | puerto de gestión, solo red interna |
+| Base de datos propia | PostgreSQL, migraciones Flyway | solo la app |
+| Sesión dentro del portal | pide el token al portal por `postMessage` (ADR-004 del paraguas) | sin login propio ni ventanas emergentes |
+
+## API
+
+Toda la API exige el rol `HOGAR`, también para leer. Además, cada persona solo ve los espacios de los que es miembro:
+para quien no lo es, un espacio o un objeto ajeno responde 404, como si no existiera.
+
+| Método | Ruta | Quién | Notas |
+|---|---|---|---|
+| `GET`, `POST` | `/api/v1/spaces` | cualquiera | mis espacios; crear uno (quien lo crea es propietario) |
+| `POST` | `/api/v1/spaces/join` | cualquiera | entrar con un código |
+| `PUT`, `DELETE` | `/api/v1/spaces/{id}` | propietarios | cambiar nombre y tipo; borrar con todo su contenido |
+| `POST` | `/api/v1/spaces/{id}/invitations` | propietarios | código de un solo uso, 7 días |
+| `GET` | `/api/v1/spaces/{id}/members` | miembros | |
+| `PUT`, `DELETE` | `/api/v1/spaces/{id}/members/{memberId}` | propietarios | cambiar el rol; sacar. Cualquiera puede salir él mismo |
+| `GET` | `/api/v1/spaces/{id}/fields` | miembros | campos propios |
+| `POST`, `DELETE` | `/api/v1/spaces/{id}/fields[/{fieldId}]` | propietarios | borrar uno borra sus valores |
+| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&low=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas |
+| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías y lugares en uso, y cuántos objetos quedan poco |
+| `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
+| `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
+| `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
+| `GET` | `/search?q=&limit=` | cualquiera | buscador universal (ADR-006 de VitaTools), en todos mis espacios |
+
+Los errores siguen Problem Details (RFC 9457), con `errors` por campo y `traceId`.
+
+## Arrancarla sola con Docker
+
+```bash
+cp .env.example .env        # pon una contraseña
+docker compose up --build
+```
+
+Abre <http://localhost:8091/>. La base de datos no publica puerto: solo la app llega a ella.
+
+## Desarrollo
+
+Requisitos: Java 21, Node 22 y PostgreSQL (o Docker).
+
+```bash
+# Base de datos local en el puerto 5434
+docker run -d --name almacen-db -p 5434:5432 -e POSTGRES_DB=almacen \
+  -e POSTGRES_USER=almacen -e POSTGRES_PASSWORD=dev postgres:16-alpine
+
+# API en http://localhost:8091
+DATABASE_PASSWORD=dev ./mvnw spring-boot:run
+
+# Interfaz con recarga en caliente en http://localhost:4200 (redirige /api a 8091)
+cd ui && npm ci && npm start
+```
+
+Pruebas:
+
+```bash
+./mvnw verify          # formato (Spotless), unitarias, API con seguridad (H2) y PostgreSQL real (Testcontainers)
+./mvnw spotless:apply  # corrige el formato Java
+cd ui && npm test      # interfaz (Vitest)
+npm run format         # corrige el formato de la interfaz (Prettier)
+```
+
+## Operación
+
+| Qué | Dónde |
+|---|---|
+| Salud | `http://<app>:9091/actuator/health/liveness` y `/readiness` (la usa el `HEALTHCHECK` de la imagen) |
+| Métricas | `http://<app>:9091/actuator/prometheus`, con la etiqueta `application` e histograma de tiempos |
+| Logs | salida estándar; en la imagen, JSON (ECS) con `traceId` y `spanId`. Sin nombres, códigos ni consultas: solo identificadores |
+| Trazas | OpenTelemetry; se envían si se define `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` |
+
+El puerto de gestión (`MANAGEMENT_PORT`, 9091) no se publica ni pasa por el gateway. En el puerto público
+`/actuator` no existe. El panel de Grafana y la guía de operación están en el repo paraguas
+(`docs/operacion.md`).
+
+## Publicación
+
+La CI publica `ghcr.io/leined18/hometools-almacen` al fusionar en `main` (`sha-<commit>`, `main`) y
+al etiquetar `v1.2.3` (`1.2.3`, `1.2`), tras analizar la imagen con Grype. La firma con cosign es opcional:
+crea las claves con `cosign generate-key-pair` y guarda `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` en los
+secretos del repo (detalles en `docs/operacion.md` del paraguas).
+
+## Auth0
+
+Usa la misma aplicación SPA que el portal, así que la sesión es la misma. En el panel de Auth0, la
+aplicación necesita estas URLs además de las del portal:
+
+- **Allowed Callback URLs** y **Allowed Logout URLs**: `http://localhost:8080/apps/almacen/`, `http://localhost:8091/`
+- **Allowed Web Origins**: `http://localhost:8091`
+
+Dentro del portal el login se abre en una ventana emergente (una redirección sacaría al usuario del marco).
+
+## Configuración
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `DATABASE_URL` / `DATABASE_USER` / `DATABASE_PASSWORD` | `jdbc:postgresql://localhost:5434/almacen`, `almacen`, vacío | base de datos |
+| `AUTH0_ISSUER_URI` | `https://leined-dev.eu.auth0.com/` | emisor de tokens (https obligatorio) |
+| `AUTH0_AUDIENCE` | `https://health-tools-api` | audiencia exigida |
+| `API_DOCS_ENABLED` | `true` | OpenAPI y Swagger UI; `false` en un servidor público |
+| `AUTH0_ROLES_CLAIM` | `permissions` | claim con los roles |
+| `AUTH0_JWK_SET_URI` | `<emisor>/.well-known/jwks.json` | otra URL para las claves públicas |
+| `HOMETOOLS_CORS_ALLOWED_ORIGINS` | 4200, 8080, 8091 de localhost | orígenes permitidos |
+| `MANAGEMENT_PORT` | `9091` | puerto interno de Actuator (salud y métricas) |
+| `DATABASE_CONNECTION_TIMEOUT_MS` | `5000` | cuánto espera una conexión a la base de datos antes de fallar |
+| `TRACING_SAMPLING_PROBABILITY` | `1.0` | proporción de peticiones con traza |
+| `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` | vacío (no envía) | destino OTLP de las trazas; no la definas vacía |
+| `OTLP_METRICS_ENABLED` | `false` | envía también las métricas por OTLP |
+| `ALMACEN_PUBLIC_ROUTE` | `/apps/almacen/` | ruta que anuncia el manifiesto |
+
+## Arquitectura
+
+Hexagonal: el dominio no depende de Spring.
+
+```
+domain/          Space, Member, InvitationCode, CustomField, Item... y los puertos de salida
+application/     SpaceService, CustomFieldService, ItemService (casos de uso) y SpaceAccess (quién puede qué)
+infrastructure/
+  persistence/   JPA y los adaptadores de los puertos
+  web/           controladores REST, buscador, manifiesto, Problem Details, ETags
+  config/        seguridad OIDC, CORS, OpenAPI
+ui/              Angular 22 sin router: almacen (marco), inventory (objetos), space-* (espacios)
+```
+
+Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones).
+
+## Datos y privacidad
+
+- Se guarda lo mínimo de cada persona: su identificador de Auth0 (`sub`) y el nombre que elija para su grupo. Al salir
+  del espacio se borran los dos. El correo no se pide ni se guarda, y el `sub` no se expone en la API.
+- De las invitaciones solo se guarda la huella SHA-256 del código.
+- El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
+- Lo que se busca no se guarda ni se escribe en los logs.
+- Los objetos se guardan sin cifrar por campo (no son datos de salud): cifra el disco del servidor.
+- Cabeceras de seguridad: CSP estricta sin scripts en línea y `frame-ancestors` limitado al portal, sin cookies de sesión.

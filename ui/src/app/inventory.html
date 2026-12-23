@@ -1,0 +1,183 @@
+<p class="ht-visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+<section class="toolbar" aria-label="Buscar y filtrar">
+  <label class="search">
+    <span class="ht-visually-hidden">Buscar objetos</span>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+      <path
+        fill="currentColor"
+        d="M10 4a6 6 0 1 0 3.5 10.9l4.3 4.3 1.4-1.4-4.3-4.3A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"
+      />
+    </svg>
+    <input
+      #search
+      type="search"
+      placeholder="Buscar por nombre, lugar, notas…"
+      autocomplete="off"
+      (input)="onType(search.value)"
+    />
+  </label>
+
+  @if (facets().categories.length > 0) {
+    <label class="filter">
+      <span class="ht-visually-hidden">Categoría</span>
+      <select (change)="filter({ category: $any($event.target).value })">
+        <option value="" [selected]="!query().category">Categoría</option>
+        @for (value of facets().categories; track value) {
+          <option [value]="value" [selected]="value === query().category">{{ value }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (facets().locations.length > 0) {
+    <label class="filter">
+      <span class="ht-visually-hidden">Lugar</span>
+      <select (change)="filter({ location: $any($event.target).value })">
+        <option value="" [selected]="!query().location">Lugar</option>
+        @for (value of facets().locations; track value) {
+          <option [value]="value" [selected]="value === query().location">{{ value }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (facets().lowCount > 0 || query().low) {
+    <button
+      type="button"
+      class="button low-filter"
+      [attr.aria-pressed]="query().low"
+      (click)="filter({ low: !query().low })"
+    >
+      Queda poco ({{ facets().lowCount }})
+    </button>
+  }
+  @if (filtered()) {
+    <button type="button" class="button button-ghost" (click)="clearFilters(search)">
+      Quitar filtros
+    </button>
+  }
+  <button type="button" class="button button-primary toolbar-new" (click)="startForm(null)">
+    <span aria-hidden="true">＋</span> Añadir objeto
+  </button>
+</section>
+
+@if (problem(); as p) {
+  <div class="placeholder" role="alert">
+    <p>{{ p.message }}</p>
+    <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
+  </div>
+} @else if (page(); as p) {
+  @if (p.items.length === 0) {
+    <div class="placeholder">
+      @if (filtered()) {
+        <p>No hay nada que coincida.</p>
+      } @else {
+        <p>Aún no hay objetos. Empieza por algo que siempre acabas buscando.</p>
+        <button type="button" class="button button-primary" (click)="startForm(null)">
+          Añadir el primero
+        </button>
+      }
+    </div>
+  } @else {
+    <p class="result-count">{{ p.totalItems }} {{ p.totalItems === 1 ? 'objeto' : 'objetos' }}</p>
+    <ul class="items">
+      @for (item of p.items; track item.id) {
+        <li class="item">
+          <button type="button" class="item-open" (click)="open(item)">
+            <span class="item-name">{{ item.name }}</span>
+            <span class="item-place">{{ item.location ?? 'Sin lugar indicado' }}</span>
+            <span class="item-chips">
+              @if (item.category) {
+                <span class="chip">{{ item.category }}</span>
+              }
+              @if (item.low) {
+                <span class="chip chip-low">Queda poco</span>
+              }
+            </span>
+          </button>
+          <div class="stepper" role="group" [attr.aria-label]="'Cantidad de ' + item.name">
+            <button
+              type="button"
+              aria-label="Quitar uno"
+              [disabled]="item.quantity === 0"
+              (click)="adjust(item, -1)"
+            >
+              −
+            </button>
+            <output>{{ item.quantity }}</output>
+            <button type="button" aria-label="Añadir uno" (click)="adjust(item, 1)">+</button>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (p.totalPages > 1) {
+      <nav class="pager" aria-label="Paginación">
+        <button
+          type="button"
+          class="button button-ghost"
+          [disabled]="p.page === 0"
+          (click)="goTo(p.page - 1)"
+        >
+          ← Anterior
+        </button>
+        <span>Página {{ p.page + 1 }} de {{ p.totalPages }}</span>
+        <button
+          type="button"
+          class="button button-ghost"
+          [disabled]="p.page + 1 >= p.totalPages"
+          (click)="goTo(p.page + 1)"
+        >
+          Siguiente →
+        </button>
+      </nav>
+    }
+  }
+} @else {
+  <ul class="items" aria-hidden="true">
+    @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+      <li class="item skeleton"></li>
+    }
+  </ul>
+}
+
+<ht-dialog #detailDialog [heading]="selected()?.name ?? ''">
+  @if (selected(); as item) {
+    <ht-item-detail [item]="item" [fields]="fields()" />
+    <footer class="dialog-actions">
+      <button type="button" class="button button-danger-ghost" (click)="askDelete()">Borrar</button>
+      <button type="button" class="button button-primary" (click)="startForm(item)">Editar</button>
+    </footer>
+  }
+</ht-dialog>
+
+<ht-dialog #formDialog size="wide" [heading]="editing() ? 'Editar objeto' : 'Añadir objeto'">
+  <ht-item-form
+    [busy]="busy()"
+    [problem]="dialogProblem()"
+    [facets]="facets()"
+    [fields]="fields()"
+    (submitted)="save($event)"
+    (cancelled)="formDialog.close()"
+  />
+</ht-dialog>
+
+<ht-dialog #deleteDialog size="narrow" [heading]="'¿Borrar «' + (selected()?.name ?? '') + '»?'">
+  @if (selected(); as item) {
+    <p>Desaparecerá para todas las personas de {{ space().name }}. No se puede deshacer.</p>
+    @if (dialogProblem(); as p) {
+      <p class="alert alert-error" role="alert">{{ p.message }}</p>
+    }
+    <footer class="dialog-actions">
+      <button type="button" class="button button-ghost" (click)="deleteDialog.close()">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="button button-danger"
+        [disabled]="busy()"
+        (click)="confirmDelete(item)"
+      >
+        Borrar
+      </button>
+    </footer>
+  }
+</ht-dialog>

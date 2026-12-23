@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+.toolbar-new {
+  margin-left: auto;
+  min-height: 44px;
+}
+.filter select {
+  max-width: 190px;
+}
+.low-filter {
+  min-height: 44px;
+  border-color: var(--ht-color-warning-border);
+  color: var(--ht-color-warning);
+  background: var(--ht-color-warning-soft);
+}
+.low-filter[aria-pressed='true'] {
+  color: var(--ht-color-bg);
+  background: var(--ht-color-warning);
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 104px;
+  padding-right: 14px;
+  background: var(--ht-color-surface);
+  border: 1px solid var(--ht-color-border);
+  border-radius: var(--ht-radius-md);
+  transition: border-color 0.15s;
+}
+.item:hover {
+  border-color: var(--ht-color-primary);
+}
+.item-open {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 0 14px 16px;
+  border: 0;
+  border-radius: var(--ht-radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.item-name,
+.item-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-name {
+  font-weight: 650;
+}
+.item-place {
+  color: var(--ht-color-text-muted);
+  font-size: 0.88rem;
+}
+.item-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 12px;
+}
+.stepper button {
+  width: 40px;
+  height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.stepper button:hover:not(:disabled) {
+  background: var(--ht-color-primary-soft);
+}
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.stepper output {
+  min-width: 2.2ch;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .toolbar-new {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
+  .filter,
+  .filter select {
+    flex: 1 1 100%;
+    max-width: none;
+    width: 100%;
+  }
+}

@@ -1,0 +1,107 @@
+package com.hometools.apps.almacen.infrastructure.persistence;
+
+import com.hometools.apps.almacen.domain.model.CustomField;
+import com.hometools.apps.almacen.domain.model.Item;
+import com.hometools.apps.almacen.domain.model.ItemDetails;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+@Entity
+@Table(name = "item")
+class ItemJpaEntity {
+
+    static final int SEARCH_TEXT_MAX = 12_000;
+
+    @Id
+    UUID id;
+
+    @Column(name = "space_id", nullable = false, updatable = false)
+    UUID spaceId;
+
+    @Column(name = "item_number", nullable = false, updatable = false)
+    int number;
+
+    @Column(nullable = false, length = ItemDetails.NAME_MAX)
+    String name;
+
+    @Column(length = ItemDetails.CATEGORY_MAX)
+    String category;
+
+    @Column(length = ItemDetails.LOCATION_MAX)
+    String location;
+
+    @Column(length = ItemDetails.NOTES_MAX)
+    String notes;
+
+    @Column(nullable = false)
+    int quantity;
+
+    @Column(name = "min_quantity")
+    Integer minQuantity;
+
+    @Column(precision = 9, scale = 2)
+    BigDecimal price;
+
+    /** Copia normalizada para buscar y ordenar (ver {@link Item#searchText()}). */
+    @Column(name = "search_text", nullable = false, length = SEARCH_TEXT_MAX)
+    String searchText;
+
+    @ElementCollection
+    @CollectionTable(name = "item_field_value", joinColumns = @JoinColumn(name = "item_id"))
+    @MapKeyColumn(name = "field_id")
+    @Column(name = "field_value", nullable = false, length = CustomField.VALUE_MAX)
+    Map<UUID, String> customValues = new HashMap<>();
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    Instant updatedAt;
+
+    @Version
+    long version;
+
+    protected ItemJpaEntity() {}
+
+    static ItemJpaEntity newFrom(Item item) {
+        ItemJpaEntity entity = new ItemJpaEntity();
+        entity.id = item.id();
+        entity.spaceId = item.spaceId();
+        entity.number = item.number();
+        entity.createdAt = item.createdAt();
+        return entity;
+    }
+
+    void copyFrom(Item item) {
+        ItemDetails details = item.details();
+        name = details.name();
+        category = details.category();
+        location = details.location();
+        notes = details.notes();
+        quantity = details.quantity();
+        minQuantity = details.minQuantity();
+        price = details.price();
+        searchText = item.searchText();
+        customValues.keySet().retainAll(details.customValues().keySet());
+        customValues.putAll(details.customValues());
+        updatedAt = item.updatedAt();
+    }
+
+    Item toDomain() {
+        ItemDetails details =
+                new ItemDetails(name, category, location, notes, quantity, minQuantity, price, customValues);
+        return new Item(id, spaceId, number, details, createdAt, updatedAt, version);
+    }
+}

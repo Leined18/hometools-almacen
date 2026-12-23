@@ -1,0 +1,33 @@
+package com.hometools.apps.almacen.domain.port;
+
+import com.hometools.apps.almacen.domain.model.Item;
+import com.hometools.apps.almacen.domain.model.ItemFacets;
+import com.hometools.apps.almacen.domain.model.ItemSearch;
+import com.hometools.apps.almacen.domain.model.Page;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Puerto de salida: objetos de los almacenes. */
+public interface ItemRepository {
+
+    /** @throws com.hometools.apps.almacen.application.StaleVersionException si alguien lo cambió antes */
+    Item save(Item item);
+
+    Optional<Item> findById(UUID id);
+
+    /** Como {@link #findById}, pero nadie más puede cambiarlo hasta que acabe la transacción. */
+    Optional<Item> findByIdForUpdate(UUID id);
+
+    Page<Item> search(UUID spaceId, ItemSearch search);
+
+    /** Objetos de esos espacios que contienen alguno de los términos, ya normalizados. */
+    List<Item> findMatching(Collection<UUID> spaceIds, List<String> terms, int limit);
+
+    List<Item> findWithField(UUID fieldId);
+
+    ItemFacets facets(UUID spaceId);
+
+    void delete(UUID id);
+}

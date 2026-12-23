@@ -1,0 +1,97 @@
+package com.hometools.apps.almacen.infrastructure.persistence;
+
+import com.hometools.apps.almacen.application.StaleVersionException;
+import com.hometools.apps.almacen.domain.model.Item;
+import com.hometools.apps.almacen.domain.model.ItemFacets;
+import com.hometools.apps.almacen.domain.model.ItemSearch;
+import com.hometools.apps.almacen.domain.model.Page;
+import com.hometools.apps.almacen.domain.model.SearchText;
+import com.hometools.apps.almacen.domain.port.ItemRepository;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.stereotype.Component;
+
+/** Adaptador de salida: objetos con Spring Data JPA. */
+@Component
+class ItemRepositoryAdapter implements ItemRepository {
+
+    private static final Sort BY_NAME = Sort.by("searchText", "number");
+
+    private final ItemJpaRepository jpa;
+
+    ItemRepositoryAdapter(ItemJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    @Override
+    public Item save(Item item) {
+        ItemJpaEntity entity = jpa.findById(item.id()).orElseGet(() -> ItemJpaEntity.newFrom(item));
+        if (entity.version != item.version()) {
+            throw new StaleVersionException();
+        }
+        entity.copyFrom(item);
+        try {
+            return jpa.saveAndFlush(entity).toDomain();
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new StaleVersionException();
+        }
+    }
+
+    @Override
+    public Optional<Item> findById(UUID id) {
+        return jpa.findById(id).map(ItemJpaEntity::toDomain);
+    }
+
+    @Override
+    public Optional<Item> findByIdForUpdate(UUID id) {
+        return jpa.findByIdForUpdate(id).map(ItemJpaEntity::toDomain);
+    }
+
+    @Override
+    public Page<Item> search(UUID spaceId, ItemSearch search) {
+        var result = jpa.findAll(
+                ItemSpecifications.matching(spaceId, search), PageRequest.of(search.page(), search.size(), BY_NAME));
+        return new Page<>(toDomain(result.getContent()), search.page(), search.size(), result.getTotalElements());
+    }
+
+    @Override
+    public List<Item> findMatching(Collection<UUID> spaceIds, List<String> terms, int limit) {
+        var result = jpa.findAll(
+                ItemSpecifications.inSpaces(spaceIds).and(ItemSpecifications.containingAny(terms)),
+                PageRequest.of(0, limit, BY_NAME));
+        return toDomain(result.getContent());
+    }
+
+    @Override
+    public List<Item> findWithField(UUID fieldId) {
+        return toDomain(jpa.findWithField(fieldId));
+    }
+
+    @Override
+    public ItemFacets facets(UUID spaceId) {
+        return new ItemFacets(
+                sorted(jpa.findCategories(spaceId)),
+                sorted(jpa.findLocations(spaceId)),
+                jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())));
+    }
+
+    @Override
+    public void delete(UUID id) {
+        jpa.deleteById(id);
+    }
+
+    private static List<Item> toDomain(List<ItemJpaEntity> entities) {
+        return entities.stream().map(ItemJpaEntity::toDomain).toList();
+    }
+
+    /** En Java y no en SQL: el orden con tildes de PostgreSQL depende de cómo se creó la base de datos. */
+    private static List<String> sorted(List<String> values) {
+        return values.stream().sorted(Comparator.comparing(SearchText::fold)).toList();
+    }
+}
