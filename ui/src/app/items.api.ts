@@ -1,0 +1,98 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+export interface ItemInput {
+  name: string;
+  category: string | null;
+  location: string | null;
+  notes: string | null;
+  quantity: number;
+  /** Con esta cantidad o menos, «queda poco». */
+  minQuantity: number | null;
+  price: number | null;
+  /** Valores de los campos propios, por id de campo. */
+  customValues: Record<string, string>;
+}
+
+export interface Item extends ItemInput {
+  id: string;
+  spaceId: string;
+  number: number;
+  low: boolean;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface PageOf<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface ItemQuery {
+  q: string;
+  category: string;
+  location: string;
+  low: boolean;
+  page: number;
+  size: number;
+}
+
+/** Valores en uso en el espacio, para los filtros y las sugerencias. */
+export interface Facets {
+  categories: string[];
+  locations: string[];
+  lowCount: number;
+}
+
+/** Cliente de la API del inventario. Rutas relativas: funciona sola y detrás del gateway. */
+@Injectable({ providedIn: 'root' })
+export class ItemsApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = 'api/v1';
+
+  search(spaceId: string, query: ItemQuery): Observable<PageOf<Item>> {
+    let params = new HttpParams().set('page', query.page).set('size', query.size);
+    for (const key of ['q', 'category', 'location'] as const) {
+      const value = query[key].trim();
+      if (value) {
+        params = params.set(key, value);
+      }
+    }
+    if (query.low) {
+      params = params.set('low', true);
+    }
+    return this.http.get<PageOf<Item>>(`${this.base}/spaces/${spaceId}/items`, { params });
+  }
+
+  facets(spaceId: string): Observable<Facets> {
+    return this.http.get<Facets>(`${this.base}/spaces/${spaceId}/facets`);
+  }
+
+  get(id: string): Observable<Item> {
+    return this.http.get<Item>(`${this.base}/items/${encodeURIComponent(id)}`);
+  }
+
+  create(spaceId: string, input: ItemInput): Observable<Item> {
+    return this.http.post<Item>(`${this.base}/spaces/${spaceId}/items`, input);
+  }
+
+  /** Envía la versión que se editó: si otra persona guardó antes, la API responde 412. */
+  update(item: Item, input: ItemInput): Observable<Item> {
+    return this.http.put<Item>(`${this.base}/items/${item.id}`, input, {
+      headers: { 'If-Match': `"${item.version}"` },
+    });
+  }
+
+  adjustQuantity(item: Item, delta: number): Observable<Item> {
+    return this.http.post<Item>(`${this.base}/items/${item.id}/quantity`, { delta });
+  }
+
+  delete(item: Item): Observable<void> {
+    return this.http.delete<void>(`${this.base}/items/${item.id}`);
+  }
+}

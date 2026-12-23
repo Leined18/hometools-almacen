@@ -1,0 +1,58 @@
+package com.hometools.apps.almacen.infrastructure.config;
+
+import com.hometools.apps.almacen.application.CustomFieldService;
+import com.hometools.apps.almacen.application.ItemService;
+import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
+import com.hometools.apps.almacen.domain.port.ItemRepository;
+import com.hometools.apps.almacen.domain.port.SpaceRepository;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Cablea los casos de uso (que no dependen de Spring para instanciarse) y la descripción OpenAPI. */
+@Configuration
+class ApplicationConfig {
+
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
+    SpaceService spaceService(SpaceRepository spaces, Clock clock) {
+        return new SpaceService(spaces, clock);
+    }
+
+    @Bean
+    CustomFieldService customFieldService(
+            CustomFieldRepository fields, ItemRepository items, SpaceRepository spaces, Clock clock) {
+        return new CustomFieldService(fields, items, spaces, clock);
+    }
+
+    @Bean
+    ItemService itemService(ItemRepository items, CustomFieldRepository fields, SpaceRepository spaces, Clock clock) {
+        return new ItemService(items, fields, spaces, clock);
+    }
+
+    @Bean
+    OpenAPI openApi() {
+        return new OpenAPI()
+                .info(new Info()
+                        .title("HomeTools Almacén API")
+                        .version("v1")
+                        .description("Inventario compartido por una casa o una empresa. Exige el rol HOGAR; cada"
+                                + " persona solo ve los espacios de los que es miembro."))
+                .components(new Components()
+                        .addSecuritySchemes(
+                                "bearer",
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")));
+    }
+}

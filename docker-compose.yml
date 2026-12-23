@@ -1,0 +1,46 @@
+# Almacén como aplicación independiente (sin portal ni gateway).
+#   cp .env.example .env   # y pon una contraseña
+#   docker compose up --build
+#   abre http://localhost:8091/
+name: hometools-almacen
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        REGISTRY: ${REGISTRY:-docker.io/library}
+    image: hometools-almacen:local
+    ports:
+      - "${ALMACEN_PORT:-8091}:8091"
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/almacen
+      DATABASE_USER: almacen
+      DATABASE_PASSWORD: ${ALMACEN_DB_PASSWORD:?Define ALMACEN_DB_PASSWORD en .env}
+      AUTH0_ISSUER_URI: ${AUTH0_ISSUER_URI:-https://leined-dev.eu.auth0.com/}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-https://health-tools-api}
+      # Sola, la app vive en la raíz; detrás del gateway, en /apps/almacen/.
+      ALMACEN_PUBLIC_ROUTE: /
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: ${REGISTRY:-docker.io/library}/postgres:16-alpine
+    environment:
+      POSTGRES_DB: almacen
+      POSTGRES_USER: almacen
+      POSTGRES_PASSWORD: ${ALMACEN_DB_PASSWORD:?Define ALMACEN_DB_PASSWORD en .env}
+    volumes:
+      - almacen-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U almacen -d almacen"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # Sin puerto publicado: solo la app llega a la base de datos.
+
+volumes:
+  almacen-data:
