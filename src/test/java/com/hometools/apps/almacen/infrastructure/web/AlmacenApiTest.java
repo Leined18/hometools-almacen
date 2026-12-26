@@ -295,7 +295,7 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.category").value("Comida"))
                 .andExpect(jsonPath("$.estimate").value(2.20))
                 .andExpect(jsonPath("$.automatic").value(false));
-        String again = purchase(entryId("leche"), "{\"quantity\": 2}");
+        String again = purchase(entryId("Leche"), "{\"quantity\": 2}");
 
         assertThat(again).isEqualTo(milk);
         as("ana", get(milk))

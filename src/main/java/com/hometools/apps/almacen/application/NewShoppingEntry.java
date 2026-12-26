@@ -25,7 +25,7 @@ public record NewShoppingEntry(
         ItemDetails item = known == null ? null : known.details();
         MeasureUnit measured = unit != null ? unit : item != null ? item.unit() : MeasureUnit.UNIT;
         return new ShoppingDetails(
-                name,
+                item == null ? name : item.name(),
                 category == null && item != null ? item.category() : category,
                 location == null && item != null ? item.location() : location,
                 quantity == null ? measured.priceQuantity() : quantity,
