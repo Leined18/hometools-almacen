@@ -1,4 +1,6 @@
-<a class="ht-skip-link" href="#contenido">Saltar al contenido</a>
+<a class="ht-skip-link" href="#contenido" (click)="$event.preventDefault(); main.focus()"
+  >Saltar al contenido</a
+>
 
 <header class="topbar" [class.topbar-embedded]="session.embedded">
   <div class="brand">
@@ -22,8 +24,9 @@
     </div>
   </div>
 
+  <!-- Dentro del portal, quién eres ya lo dice su barra. -->
   <div class="session">
-    @if (session.authenticated()) {
+    @if (session.authenticated() && !session.embedded) {
       <span class="avatar" aria-hidden="true">{{ initials(session.user()?.name) }}</span>
       <span class="session-name">
         {{ session.user()?.name ?? 'Usuario' }}
@@ -31,12 +34,10 @@
           <small>Sin acceso</small>
         }
       </span>
-      @if (!session.embedded) {
-        <button type="button" class="button button-ghost" (click)="session.logout()">
-          Cerrar sesión
-        </button>
-      }
-    } @else if (!session.loading()) {
+      <button type="button" class="button button-ghost" (click)="session.logout()">
+        Cerrar sesión
+      </button>
+    } @else if (!session.authenticated() && !session.loading()) {
       <button type="button" class="button button-primary" (click)="session.login()">
         Iniciar sesión
       </button>
@@ -44,7 +45,7 @@
   </div>
 </header>
 
-<main id="contenido" class="content" tabindex="-1">
+<main #main id="contenido" class="content" tabindex="-1">
   @if (session.error(); as e) {
     <p class="alert alert-error" role="alert">{{ e }}</p>
   }

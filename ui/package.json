@@ -18,7 +18,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@auth0/auth0-angular": "^2.17.0",
-    "@healthtools/design-system": "https://codeload.github.com/Leined18/healthtools-design-system/tar.gz/e181d10af4ff7abae86c7b3d9fc8fe3deb1a2708",
+    "@healthtools/design-system": "https://codeload.github.com/Leined18/healthtools-design-system/tar.gz/bb26500c22bc1c57cd1ee3eaaff4fdeb5a9f4c5c",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
