@@ -6,9 +6,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 class SecurityConfigTest {
+
+    @Test
+    void mapsKnownRolesFromTheClaimAndIgnoresTheRest() {
+        Jwt jwt = jwt("permissions", List.of("hogar ", "ROLE_HOGAR", "read:items", "ADMIN", "THERAPIST"));
+
+        assertThat(SecurityConfig.rolesFrom(jwt, "permissions"))
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_HOGAR");
+    }
+
+    @Test
+    void acceptsASingleStringClaimAndToleratesAMissingOne() {
+        assertThat(SecurityConfig.rolesFrom(jwt("permissions", "HOGAR"), "permissions"))
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_HOGAR");
+        assertThat(SecurityConfig.rolesFrom(jwt("other", "HOGAR"), "permissions"))
+                .isEmpty();
+    }
 
     @Test
     void validatesTheAudience() {
@@ -20,6 +39,16 @@ class SecurityConfigTest {
                 .isFalse();
         assertThat(validator.validate(jwtWithAudience("https://otra-api")).hasErrors())
                 .isTrue();
+    }
+
+    private static Jwt jwt(String claim, Object value) {
+        return Jwt.withTokenValue("t")
+                .header("alg", "RS256")
+                .subject("auth0|x")
+                .claim(claim, value)
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
     }
 
     private static Jwt jwtWithAudience(String audience) {

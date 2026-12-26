@@ -30,6 +30,9 @@
       <span class="avatar" aria-hidden="true">{{ initials(session.user()?.name) }}</span>
       <span class="session-name">
         {{ session.user()?.name ?? 'Usuario' }}
+        @if (!session.canEdit()) {
+          <small>Sin acceso</small>
+        }
       </span>
       <button type="button" class="button button-ghost" (click)="session.logout()">
         Cerrar sesión

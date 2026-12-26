@@ -6,6 +6,7 @@ export const AUTH0_CONFIG = {
   domain: 'leined-dev.eu.auth0.com',
   clientId: 'hCrgTMA2DzGMovJc3pBiTbPDci6GkSKQ',
   audience: 'https://health-tools-api',
+  rolesClaim: 'permissions',
 } as const;
 
 /** URL de la carpeta donde vive la app: http://localhost:8091/ sola, o .../apps/almacen/ en el portal. */
