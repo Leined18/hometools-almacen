@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { MeasureUnit } from './units';
 
 export interface Expiry {
@@ -90,6 +90,14 @@ export class ItemsApi {
       params = params.set('expiring', true);
     }
     return this.http.get<PageOf<Item>>(`${this.base}/spaces/${spaceId}/items`, { params });
+  }
+
+  /** Cuántos objetos tiene el espacio. */
+  count(spaceId: string): Observable<number> {
+    const params = new HttpParams().set('page', 0).set('size', 1);
+    return this.http
+      .get<PageOf<Item>>(`${this.base}/spaces/${spaceId}/items`, { params })
+      .pipe(map((page) => page.totalItems));
   }
 
   facets(spaceId: string): Observable<Facets> {

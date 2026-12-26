@@ -68,6 +68,7 @@
 } @else if (entries()) {
   @if (shown().length === 0) {
     <div class="placeholder">
+      <span class="tile tile-lg"><ht-icon name="basket" /></span>
       @if (filtered()) {
         <p>No hay nada pendiente con estos filtros.</p>
         <button type="button" class="button button-ghost" (click)="show(filter().later)">
@@ -80,30 +81,34 @@
       }
     </div>
   } @else {
-    <p class="summary">
-      <strong>{{ shown().length }} {{ shown().length === 1 ? 'cosa' : 'cosas' }}</strong>
-      @if (total().amount > 0) {
-        <span>· {{ total().amount | currency: 'EUR' }} aproximadamente</span>
-      }
-      @if (total().unpriced > 0) {
-        <span class="muted">· {{ total().unpriced }} sin precio</span>
-      }
-    </p>
-    @if (balance(); as b) {
+    <div class="totals">
       <p class="summary">
-        <span>
-          Quedan
-          <strong [class.over]="b.available! < 0">{{ b.available | currency: 'EUR' }}</strong>
-          este mes
-        </span>
-        <span [class.over]="b.afterList! < 0">
-          · {{ b.afterList | currency: 'EUR' }} si lo compras todo
-        </span>
+        <strong class="big"
+          >{{ shown().length }} {{ shown().length === 1 ? 'cosa' : 'cosas' }}</strong
+        >
+        @if (total().amount > 0) {
+          <span>· {{ total().amount | currency: 'EUR' }} aproximadamente</span>
+        }
+        @if (total().unpriced > 0) {
+          <span class="muted">· {{ total().unpriced }} sin precio</span>
+        }
       </p>
-    }
+      @if (balance(); as b) {
+        <p class="summary">
+          <span>
+            Quedan
+            <strong [class.over]="b.available! < 0">{{ b.available | currency: 'EUR' }}</strong>
+            este mes
+          </span>
+          <span [class.over]="b.afterList! < 0">
+            · {{ b.afterList | currency: 'EUR' }} si lo compras todo
+          </span>
+        </p>
+      }
+    </div>
     @for (group of groups(); track group.title) {
       @if (group.title) {
-        <h3 class="group-title">{{ group.title }}</h3>
+        <h3 class="group-title"><ht-icon [name]="pictogram(group.title)" /> {{ group.title }}</h3>
       }
       <ul class="list">
         @for (entry of group.entries; track entry.id) {

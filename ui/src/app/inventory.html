@@ -29,18 +29,12 @@
       </select>
     </label>
   }
-  @if (facets().locations.length > 0) {
-    <label class="filter">
-      <span class="ht-visually-hidden">Lugar</span>
-      <select (change)="filterPlace($any($event.target).value)">
-        <option value="" [selected]="!query().location && !query().unplaced">Lugar</option>
-        @for (value of facets().locations; track value) {
-          <option [value]="value" [selected]="value === query().location">{{ value }}</option>
-        }
-        <option [value]="noPlace" [selected]="query().unplaced">Sin colocar</option>
-      </select>
-    </label>
-  }
+  <button type="button" class="button button-primary toolbar-new" (click)="startForm(null)">
+    <ht-icon name="plus" /> Añadir objeto
+  </button>
+</section>
+
+<section class="places" aria-label="Filtrar por lugar y avisos">
   @if (facets().lowCount > 0 || query().low) {
     <button
       type="button"
@@ -48,7 +42,7 @@
       [attr.aria-pressed]="query().low"
       (click)="filter({ low: !query().low })"
     >
-      Queda poco ({{ facets().lowCount }})
+      <ht-icon name="basket" /> Queda poco ({{ facets().lowCount }})
     </button>
   }
   @if (facets().expiringCount > 0 || query().expiring) {
@@ -58,17 +52,29 @@
       [attr.aria-pressed]="query().expiring"
       (click)="filter({ expiring: !query().expiring })"
     >
-      Caduca pronto ({{ facets().expiringCount }})
+      <ht-icon name="clock" /> Caduca pronto ({{ facets().expiringCount }})
     </button>
   }
-  @if (filtered()) {
-    <button type="button" class="button button-ghost" (click)="clearFilters(search)">
-      Quitar filtros
+  @if (facets().locations.length > 0) {
+    @for (value of facets().locations; track value) {
+      <button
+        type="button"
+        class="button place"
+        [attr.aria-pressed]="query().location === value"
+        (click)="filterPlace(query().location === value ? '' : value)"
+      >
+        <ht-icon [name]="pictogram(value)" /> {{ value }}
+      </button>
+    }
+    <button
+      type="button"
+      class="button place"
+      [attr.aria-pressed]="query().unplaced"
+      (click)="filterPlace(query().unplaced ? '' : noPlace)"
+    >
+      Sin colocar
     </button>
   }
-  <button type="button" class="button button-primary toolbar-new" (click)="startForm(null)">
-    <span aria-hidden="true">＋</span> Añadir objeto
-  </button>
 </section>
 
 @if (problem(); as p) {
@@ -79,8 +85,12 @@
 } @else if (page(); as p) {
   @if (p.items.length === 0) {
     <div class="placeholder">
+      <span class="tile tile-lg"><ht-icon name="box" /></span>
       @if (filtered()) {
         <p>No hay nada que coincida.</p>
+        <button type="button" class="button button-ghost" (click)="clearFilters(search)">
+          Quitar filtros
+        </button>
       } @else {
         <p>Aún no hay objetos. Empieza por algo que siempre acabas buscando.</p>
         <button type="button" class="button button-primary" (click)="startForm(null)">
@@ -89,23 +99,38 @@
       }
     </div>
   } @else {
-    <p class="result-count">{{ p.totalItems }} {{ p.totalItems === 1 ? 'objeto' : 'objetos' }}</p>
+    <p class="result-count">
+      {{ p.totalItems }} {{ p.totalItems === 1 ? 'objeto' : 'objetos' }}
+      @if (filtered()) {
+        <button type="button" class="link" (click)="clearFilters(search)">Quitar filtros</button>
+      }
+    </p>
     <ul class="items">
       @for (item of p.items; track item.id) {
         <li class="item">
           <button type="button" class="item-open" (click)="open(item)">
-            <span class="item-name">{{ item.name }}</span>
-            <span class="item-place">{{ item.location ?? 'Sin colocar' }}</span>
-            <span class="item-chips">
-              @if (item.category) {
-                <span class="chip">{{ item.category }}</span>
-              }
-              @if (item.low) {
-                <span class="chip chip-low">Queda poco</span>
-              }
-              @if (item.expiries.length > 0 && expiryLabel(item.expiries[0].expiresOn); as label) {
-                <span class="chip chip-low">{{ label }}</span>
-              }
+            <span class="tile" [attr.data-tone]="tone(item.category ?? item.name)">
+              <ht-icon [name]="pictogram(item.name, item.category, item.location)" />
+            </span>
+            <span class="item-text">
+              <span class="item-name">{{ item.name }}</span>
+              <span class="item-place">
+                {{ item.location ?? 'Sin colocar' }}
+                @if (item.category) {
+                  · {{ item.category }}
+                }
+              </span>
+              <span class="item-chips">
+                @if (item.low) {
+                  <span class="chip chip-low">Queda poco</span>
+                }
+                @if (
+                  item.expiries.length > 0 && expiryLabel(item.expiries[0].expiresOn);
+                  as label
+                ) {
+                  <span class="chip chip-low">{{ label }}</span>
+                }
+              </span>
             </span>
           </button>
           <div class="stepper" role="group" [attr.aria-label]="'Cantidad de ' + item.name">

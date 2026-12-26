@@ -9,12 +9,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, Observable, switchMap } from 'rxjs';
+import { Icon } from './icon';
+import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem } from './problem';
 import { Place, Space, SpacesApi } from './spaces.api';
 
 /** Lugares del espacio. Se crean solos al usarlos; aquí se ordenan: cambiar el nombre, juntarlos o borrarlos. */
 @Component({
   selector: 'ht-space-places',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>Lugares</h3>
@@ -68,23 +71,28 @@ import { Place, Space, SpacesApi } from './spaces.api';
               Cancelar
             </button>
           } @else {
+            <span class="tile tile-sm" [attr.data-tone]="tone(place.name)">
+              <ht-icon [name]="pictogram(place.name)" />
+            </span>
             <span class="row-main">{{ place.name }}</span>
             @if (owner()) {
               <button
                 type="button"
-                class="button button-ghost button-sm"
+                class="icon-button"
+                title="Renombrar"
                 [attr.aria-label]="'Cambiar el nombre de ' + place.name"
                 (click)="startRename(place)"
               >
-                Renombrar
+                <ht-icon name="pencil" />
               </button>
               <button
                 type="button"
-                class="button button-danger-ghost button-sm"
+                class="icon-button icon-danger"
+                title="Borrar"
                 [attr.aria-label]="'Borrar el lugar ' + place.name"
                 (click)="startDelete(place)"
               >
-                Borrar
+                <ht-icon name="trash" />
               </button>
             }
           }
@@ -111,6 +119,8 @@ export class SpacePlaces {
   private readonly api = inject(SpacesApi);
   private readonly spaceId = computed(() => this.space().id);
   private readonly refresh = signal(0);
+  protected readonly pictogram = pictogramFor;
+  protected readonly tone = tileTone;
   protected readonly owner = computed(() => this.space().role === 'OWNER');
   protected readonly places = signal<Place[]>([]);
   protected readonly renaming = signal<string | null>(null);

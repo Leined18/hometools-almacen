@@ -1,12 +1,33 @@
 /* Fuentes, tokens, tema Atardecer (el del portal) y base común: @healthtools/design-system (ver angular.json). */
 
-/* Cielo de atardecer, igual que el portal: violeta arriba, luz cálida en el horizonte y noche abajo. */
+/*
+ * Almacén es el Atardecer del portal con las luces de casa encendidas: ciruela más cálido y botones albaricoque.
+ * Solo cambia valores de los tokens; los pares de texto y fondo siguen cumpliendo WCAG AA.
+ */
+:root {
+  --ht-color-bg: #1b1129;
+  --ht-color-surface: #281a3a;
+  --ht-color-surface-muted: #352349;
+  --ht-color-text: #fff6ee;
+  --ht-color-text-muted: #d8c5d8;
+  --ht-color-text-on-primary: #2b1430;
+  --ht-color-border: #56406a;
+
+  --ht-color-primary: #ffb98a;
+  --ht-color-primary-strong: #ffe0c8;
+  --ht-color-primary-soft: #4b2c4a;
+  --ht-color-selection: #ffb98a;
+
+  --ht-color-warning: #ffe08a;
+  --ht-color-warning-soft: #3d3016;
+  --ht-color-warning-border: #75602a;
+  --ht-focus-ring: 0 0 0 2px #1b1129, 0 0 0 4px #ffe0c8;
+}
 body {
   background:
-    radial-gradient(60rem 26rem at 70% 58%, rgb(255 168 120 / 22%), transparent 70%),
-    radial-gradient(40rem 22rem at 30% 62%, rgb(231 127 181 / 18%), transparent 70%),
-    radial-gradient(70rem 40rem at 50% -10%, rgb(124 92 214 / 45%), transparent 70%),
-    linear-gradient(180deg, #1a1440 0%, #2b1e5e 38%, #2a1d55 60%, #120f24 90%);
+    radial-gradient(56rem 30rem at 85% -6rem, rgb(214 104 118 / 26%), transparent 70%),
+    radial-gradient(50rem 34rem at 0% 20rem, rgb(112 70 168 / 30%), transparent 70%),
+    var(--ht-color-bg);
   background-attachment: fixed;
 }
 h1,
@@ -20,10 +41,10 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 10px;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 14px;
   border: 1px solid transparent;
   font-weight: 600;
   cursor: pointer;
@@ -78,9 +99,9 @@ h3 {
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   border: 0;
   background: none;
   cursor: pointer;
@@ -88,8 +109,12 @@ h3 {
   font-size: 1rem;
 }
 .icon-button:hover {
-  background: var(--ht-color-bg);
+  background: var(--ht-color-surface-muted);
   color: var(--ht-color-text);
+}
+.icon-danger:hover {
+  color: var(--ht-color-danger);
+  background: var(--ht-color-danger-soft);
 }
 
 /* Avisos */
@@ -132,10 +157,10 @@ h3 {
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  min-height: 44px;
+  min-height: 50px;
   background: var(--ht-color-surface);
   border: 1px solid var(--ht-color-border);
-  border-radius: 12px;
+  border-radius: 16px;
   color: var(--ht-color-text-muted);
 }
 .search:focus-within {
@@ -153,12 +178,23 @@ h3 {
 }
 .filter select {
   min-height: 44px;
-  padding: 0 36px 0 12px;
+  padding: 0 36px 0 14px;
   border: 1px solid var(--ht-color-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--ht-color-surface);
   cursor: pointer;
   max-width: 260px;
+}
+.link {
+  min-height: 32px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ht-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 .result-count {
   margin: 0 0 12px;
@@ -194,13 +230,13 @@ h3 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 48px 16px;
+  gap: 16px;
+  padding: 56px 20px;
   text-align: center;
   color: var(--ht-color-text-muted);
   background: var(--ht-color-surface);
-  border: 1px dashed var(--ht-color-border);
-  border-radius: 16px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 24px;
 }
 .placeholder p {
   margin: 0;
@@ -218,6 +254,10 @@ h3 {
     transform: rotate(360deg);
   }
 }
+.alert-warning {
+  color: var(--ht-color-warning);
+  background: var(--ht-color-warning-soft);
+}
 .alert-info {
   color: var(--ht-color-text);
   background: var(--ht-color-primary-soft);
@@ -231,8 +271,8 @@ h3 {
 .dialog {
   width: min(560px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
-  padding: 24px;
-  border-radius: 16px;
+  padding: 26px;
+  border-radius: 26px;
   color: var(--ht-color-text);
   background: var(--ht-color-surface);
 }
@@ -292,10 +332,10 @@ h3 {
 .field textarea {
   width: 100%;
   min-height: 42px;
-  padding: 9px 12px;
+  padding: 9px 14px;
   border: 1px solid var(--ht-color-border);
-  border-radius: 10px;
-  background: var(--ht-color-surface);
+  border-radius: 14px;
+  background: var(--ht-color-surface-muted);
 }
 .field textarea {
   resize: vertical;
@@ -364,54 +404,180 @@ h3 {
   white-space: pre-wrap;
 }
 
-/* Espacios: barra, primer paso y ajustes */
-.space-bar {
+/* Portada del espacio */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 20px;
+  min-height: 250px;
+  padding: clamp(18px, 3vw, 28px);
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow: var(--ht-shadow-md);
+}
+.hero-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+/* Velo para que el nombre y los botones se lean sobre cualquier cielo. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(24 13 38 / 78%), rgb(24 13 38 / 40%) 45%, transparent 70%);
+}
+.hero-text {
+  max-width: 60%;
+}
+.hero h2 {
+  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.hero p {
+  margin: 8px 0 0;
+  color: #f3e4ea;
+}
+.hero-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 10px;
-  margin-bottom: 20px;
 }
-.space-select {
-  max-width: 100%;
+.button-glass {
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--ht-color-border);
-  border-radius: 12px;
-  background: var(--ht-color-surface);
-  font-size: 1.1rem;
-  font-weight: 650;
-  cursor: pointer;
+  border-color: rgb(255 246 238 / 26%);
+  background: rgb(32 18 48 / 82%);
 }
+.button-glass:hover {
+  border-color: var(--ht-color-primary);
+  background: rgb(32 18 48 / 95%);
+}
+
+/* Secciones */
 .views {
-  width: fit-content;
-  max-width: 100%;
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 16px 0 24px;
+  padding: 6px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 20px;
+  background: var(--ht-color-surface);
 }
-.views .tab {
-  flex: 1 1 auto;
-  padding: 0 clamp(10px, 3vw, 18px);
-  white-space: nowrap;
+.view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--ht-color-text-muted);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--ht-duration-fast),
+    color var(--ht-duration-fast);
 }
-@media (max-width: 560px) {
-  .tab-more {
-    display: none;
-  }
-  .views {
-    overflow-x: auto;
-  }
-  .views .tab {
-    padding: 0 7px;
-    font-size: 0.95rem;
-  }
+.view:hover {
+  color: var(--ht-color-text);
+  background: var(--ht-color-surface-muted);
 }
+.view[aria-pressed='true'] {
+  color: var(--ht-color-text-on-primary);
+  background: var(--ht-color-primary);
+}
+
+/* Recuadro con dibujo: el color sale del nombre, para reconocer cada cosa sin leer. */
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  font-size: 1.35rem;
+  color: var(--tile, var(--ht-color-primary));
+  background: color-mix(in srgb, var(--tile, var(--ht-color-primary)) 20%, transparent);
+}
+.tile[data-tone='0'] {
+  --tile: #ffb98a;
+}
+.tile[data-tone='1'] {
+  --tile: #ff9fb8;
+}
+.tile[data-tone='2'] {
+  --tile: #c9a7ff;
+}
+.tile[data-tone='3'] {
+  --tile: #8fd0ff;
+}
+.tile[data-tone='4'] {
+  --tile: #8fe0bd;
+}
+.tile[data-tone='5'] {
+  --tile: #ffdf8e;
+}
+.tile-sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 1.05rem;
+}
+.tile-lg {
+  width: 76px;
+  height: 76px;
+  border-radius: 24px;
+  font-size: 2rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 24px;
+  color: var(--ht-color-text-on-primary);
+  background: var(--ht-color-primary-strong);
+  box-shadow: var(--ht-shadow-lg);
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition:
+    opacity var(--ht-duration-normal),
+    transform var(--ht-duration-normal) var(--ht-ease);
+}
+.toast-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Primer paso y ajustes */
 .start {
   max-width: 480px;
-  margin: 32px auto;
+  margin: 24px auto;
   padding: 28px;
   background: var(--ht-color-surface);
   border: 1px solid var(--ht-color-border);
-  border-radius: 16px;
+  border-radius: 26px;
+}
+.start-scene {
+  height: 170px;
+  margin: -28px -28px 24px;
+  border-radius: 25px 25px 0 0;
 }
 .start p {
   color: var(--ht-color-text-muted);
@@ -527,9 +693,66 @@ h3 {
   margin: 0;
 }
 
+.dialog[open] {
+  animation: rise var(--ht-duration-normal) var(--ht-ease);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
 @media (max-width: 560px) {
+  /* El dibujo arriba y los botones debajo, sin taparlo. */
+  .hero {
+    min-height: 270px;
+    align-content: space-between;
+    padding-bottom: 12px;
+    background: var(--ht-color-surface);
+  }
+  .hero-scene,
+  .hero::before {
+    bottom: 66px;
+  }
+  .hero::before {
+    background: linear-gradient(180deg, rgb(24 13 38 / 72%), transparent 55%);
+  }
+  .hero-text {
+    max-width: 100%;
+  }
+  .hero-actions {
+    justify-self: stretch;
+    flex-wrap: nowrap;
+  }
+  .hero-actions .button > span::first-letter {
+    text-transform: uppercase;
+  }
+  .hero-actions .button > span {
+    display: block;
+  }
+  .hero-actions .button {
+    flex: 1;
+    padding: 0 10px;
+  }
+  .hero-more,
+  .view-more {
+    display: none;
+  }
+  .view {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 58px;
+    padding: 0 2px;
+    font-size: 0.82rem;
+  }
+  /* En el móvil, los diálogos suben desde abajo: los botones quedan junto al pulgar. */
   .dialog {
-    padding: 18px;
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
   }
   .form-grid,
   .detail {
