@@ -28,6 +28,9 @@ final class ItemSpecifications {
         if (search.location() != null) {
             spec = spec.and(equalIgnoringCase("location", search.location()));
         }
+        if (search.unplaced()) {
+            spec = spec.and((root, query, cb) -> cb.isNull(root.get("location")));
+        }
         return search.onlyLow() ? spec.and(low()) : spec;
     }
 

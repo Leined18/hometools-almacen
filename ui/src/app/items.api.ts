@@ -1,15 +1,19 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { MeasureUnit } from './units';
 
 export interface ItemInput {
   name: string;
   category: string | null;
   location: string | null;
   notes: string | null;
+  /** Un entero: unidades, gramos o mililitros, según `unit`. */
   quantity: number;
+  unit: MeasureUnit;
   /** Con esta cantidad o menos, «queda poco». */
   minQuantity: number | null;
+  /** Precio por unidad, kilo o litro. */
   price: number | null;
   /** Valores de los campos propios, por id de campo. */
   customValues: Record<string, string>;
@@ -37,12 +41,14 @@ export interface ItemQuery {
   q: string;
   category: string;
   location: string;
+  /** Solo lo que no tiene lugar. */
+  unplaced: boolean;
   low: boolean;
   page: number;
   size: number;
 }
 
-/** Valores en uso en el espacio, para los filtros y las sugerencias. */
+/** Categorías en uso y lugares del espacio, para los filtros y las sugerencias. */
 export interface Facets {
   categories: string[];
   locations: string[];
@@ -62,6 +68,9 @@ export class ItemsApi {
       if (value) {
         params = params.set(key, value);
       }
+    }
+    if (query.unplaced) {
+      params = params.set('unplaced', true);
     }
     if (query.low) {
       params = params.set('low', true);

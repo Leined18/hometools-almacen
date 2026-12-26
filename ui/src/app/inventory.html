@@ -32,11 +32,12 @@
   @if (facets().locations.length > 0) {
     <label class="filter">
       <span class="ht-visually-hidden">Lugar</span>
-      <select (change)="filter({ location: $any($event.target).value })">
-        <option value="" [selected]="!query().location">Lugar</option>
+      <select (change)="filterPlace($any($event.target).value)">
+        <option value="" [selected]="!query().location && !query().unplaced">Lugar</option>
         @for (value of facets().locations; track value) {
           <option [value]="value" [selected]="value === query().location">{{ value }}</option>
         }
+        <option [value]="noPlace" [selected]="query().unplaced">Sin colocar</option>
       </select>
     </label>
   }
@@ -84,7 +85,7 @@
         <li class="item">
           <button type="button" class="item-open" (click)="open(item)">
             <span class="item-name">{{ item.name }}</span>
-            <span class="item-place">{{ item.location ?? 'Sin lugar indicado' }}</span>
+            <span class="item-place">{{ item.location ?? 'Sin colocar' }}</span>
             <span class="item-chips">
               @if (item.category) {
                 <span class="chip">{{ item.category }}</span>
@@ -97,14 +98,30 @@
           <div class="stepper" role="group" [attr.aria-label]="'Cantidad de ' + item.name">
             <button
               type="button"
-              aria-label="Quitar uno"
+              [attr.aria-label]="
+                item.unit === 'UNIT'
+                  ? 'Quitar uno'
+                  : 'Quitar 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
+              "
               [disabled]="item.quantity === 0"
-              (click)="adjust(item, -1)"
+              (click)="step(item, -1)"
             >
               −
             </button>
-            <output>{{ item.quantity }}</output>
-            <button type="button" aria-label="Añadir uno" (click)="adjust(item, 1)">+</button>
+            <output>{{
+              item.unit === 'UNIT' ? item.quantity : quantity(item.quantity, item.unit)
+            }}</output>
+            <button
+              type="button"
+              [attr.aria-label]="
+                item.unit === 'UNIT'
+                  ? 'Añadir uno'
+                  : 'Añadir 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
+              "
+              (click)="step(item, 1)"
+            >
+              +
+            </button>
           </div>
         </li>
       }
@@ -142,8 +159,12 @@
 <ht-dialog #detailDialog [heading]="selected()?.name ?? ''">
   @if (selected(); as item) {
     <ht-item-detail [item]="item" [fields]="fields()" />
+    <p class="field-hint" role="status">{{ listed() }}</p>
     <footer class="dialog-actions">
       <button type="button" class="button button-danger-ghost" (click)="askDelete()">Borrar</button>
+      <button type="button" class="button button-ghost" (click)="addToList(item)">
+        Añadir a la lista
+      </button>
       <button type="button" class="button button-primary" (click)="startForm(item)">Editar</button>
     </footer>
   }

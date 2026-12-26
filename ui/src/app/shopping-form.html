@@ -1,0 +1,118 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  @if (problem(); as p) {
+    <p class="alert alert-error" role="alert">{{ p.message }}</p>
+  }
+  <div class="form-grid">
+    <label class="field field-wide">
+      <span>Qué hay que comprar <abbr title="obligatorio">*</abbr></span>
+      <input
+        formControlName="name"
+        maxlength="120"
+        autocomplete="off"
+        placeholder="Ej.: Leche"
+        [attr.aria-invalid]="!!errorFor('name')"
+        aria-describedby="err-shop-name"
+      />
+      <small id="err-shop-name" class="field-error">{{ errorFor('name') }}</small>
+    </label>
+    <div class="field">
+      <span id="shop-amount">Cantidad <abbr title="obligatorio">*</abbr></span>
+      <div class="amount">
+        <input
+          formControlName="amount"
+          inputmode="decimal"
+          autocomplete="off"
+          aria-labelledby="shop-amount"
+          [attr.aria-invalid]="!!(errorFor('quantity') || errorFor('unit'))"
+          aria-describedby="err-shop-quantity"
+        />
+        <select formControlName="unit" aria-label="Medida">
+          @for (key of unitKeys; track key) {
+            <option [value]="key">{{ units[key].label }}</option>
+          }
+        </select>
+      </div>
+      <small id="err-shop-quantity" class="field-error">{{
+        errorFor('quantity') || errorFor('unit')
+      }}</small>
+    </div>
+    <label class="field">
+      <span>Precio {{ priceLabel() }} (€)</span>
+      <input
+        formControlName="price"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="Si lo sabes"
+        [attr.aria-invalid]="!!errorFor('price')"
+        aria-describedby="err-shop-price"
+      />
+      <small id="err-shop-price" class="field-error">{{ errorFor('price') }}</small>
+    </label>
+    <label class="field">
+      <span>Lugar donde se guarda</span>
+      <input
+        formControlName="location"
+        maxlength="120"
+        list="ht-shop-locations"
+        placeholder="Ej.: Cocina"
+        aria-describedby="err-shop-location"
+      />
+      <small id="err-shop-location" class="field-error">{{ errorFor('location') }}</small>
+    </label>
+    <label class="field">
+      <span>Categoría</span>
+      <input
+        formControlName="category"
+        maxlength="80"
+        list="ht-shop-categories"
+        placeholder="Ej.: Higiene"
+        aria-describedby="err-shop-category"
+      />
+      <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>
+    </label>
+    <label class="field">
+      <span>Prioridad</span>
+      <select formControlName="priority">
+        <option value="HIGH">Urgente</option>
+        <option value="NORMAL">Normal</option>
+        <option value="LOW">Sin prisa</option>
+      </select>
+      <small class="field-error"></small>
+    </label>
+    <label class="field">
+      <span>Fecha límite</span>
+      <input type="date" formControlName="neededBy" />
+      <small class="field-error"></small>
+    </label>
+    <label class="check field-wide">
+      <input type="checkbox" formControlName="later" />
+      <span>Es para más adelante: no cuenta en la compra de este mes</span>
+    </label>
+  </div>
+  <datalist id="ht-shop-categories">
+    @for (value of facets().categories; track value) {
+      <option [value]="value"></option>
+    }
+  </datalist>
+  <datalist id="ht-shop-locations">
+    @for (value of facets().locations; track value) {
+      <option [value]="value"></option>
+    }
+  </datalist>
+  <footer class="dialog-actions">
+    @if (editing()) {
+      <button
+        type="button"
+        class="button button-danger-ghost push-left"
+        [disabled]="busy()"
+        (click)="removed.emit()"
+      >
+        Quitar de la lista
+      </button>
+    }
+    <button type="button" class="button button-ghost" (click)="cancelled.emit()">Cancelar</button>
+    <button type="submit" class="button button-primary" [disabled]="busy()">
+      {{ busy() ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </footer>
+</form>

@@ -1,0 +1,113 @@
+package com.hometools.apps.almacen.infrastructure.web;
+
+import com.hometools.apps.almacen.application.ShoppingService;
+import com.hometools.apps.almacen.domain.model.Item;
+import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.infrastructure.web.dto.ItemDtos.ItemResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.PageResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.AddShoppingRequest;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.EditShoppingRequest;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseRequest;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.ShoppingResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Adaptador de entrada REST de la lista de compras y su histórico. */
+@RestController
+@RequestMapping("/api/v1")
+@Tag(name = "Compras")
+@SecurityRequirement(name = "bearer")
+class ShoppingController {
+
+    private final ShoppingService service;
+
+    ShoppingController(ShoppingService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/spaces/{spaceId}/shopping")
+    @Operation(summary = "Todo lo pendiente de comprar")
+    List<ShoppingResponse> list(@PathVariable UUID spaceId, @AuthenticationPrincipal Jwt jwt) {
+        return service.list(spaceId, jwt.getSubject()).stream()
+                .map(ShoppingResponse::from)
+                .toList();
+    }
+
+    @PostMapping("/spaces/{spaceId}/shopping")
+    @Operation(summary = "Añadir a la lista", description = "409 si ya hay algo pendiente con ese nombre")
+    ResponseEntity<ShoppingResponse> add(
+            @PathVariable UUID spaceId,
+            @Valid @RequestBody AddShoppingRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return withETag(
+                ResponseEntity.status(HttpStatus.CREATED),
+                service.add(spaceId, request.toNewEntry(), jwt.getSubject()));
+    }
+
+    @PutMapping("/shopping/{id}")
+    @Operation(
+            summary = "Modificar algo de la lista",
+            description = "Envía en If-Match el ETag que leíste para no pisar cambios de otra persona (412)")
+    ResponseEntity<ShoppingResponse> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody EditShoppingRequest request,
+            @RequestHeader(name = "If-Match", required = false) String ifMatch,
+            @AuthenticationPrincipal Jwt jwt) {
+        return withETag(
+                ResponseEntity.ok(),
+                service.update(id, request.toDetails(), ETags.parseVersion(ifMatch), jwt.getSubject()));
+    }
+
+    @DeleteMapping("/shopping/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Quitar de la lista sin comprarlo")
+    void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        service.delete(id, jwt.getSubject());
+    }
+
+    @PostMapping("/shopping/{id}/purchase")
+    @Operation(
+            summary = "Marcar como comprado",
+            description =
+                    "Lo guarda en el almacén, lo apunta en el histórico y lo quita de la lista. Devuelve el objeto")
+    ResponseEntity<ItemResponse> purchase(
+            @PathVariable UUID id, @Valid @RequestBody PurchaseRequest request, @AuthenticationPrincipal Jwt jwt) {
+        Item item = service.purchase(id, request.quantity(), request.total(), request.location(), jwt.getSubject());
+        return ResponseEntity.ok().eTag(ETags.of(item.version())).body(ItemResponse.from(item));
+    }
+
+    @GetMapping("/spaces/{spaceId}/purchases")
+    @Operation(summary = "Histórico de compras", description = "Primero lo más reciente")
+    PageResponse<PurchaseResponse> history(
+            @PathVariable UUID spaceId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "24") int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return PageResponse.from(
+                service.history(spaceId, page, size, jwt.getSubject()).map(PurchaseResponse::from));
+    }
+
+    private static ResponseEntity<ShoppingResponse> withETag(ResponseEntity.BodyBuilder builder, ShoppingEntry entry) {
+        return builder.eTag(ETags.of(entry.version())).body(ShoppingResponse.from(entry));
+    }
+}

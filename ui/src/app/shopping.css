@@ -1,0 +1,141 @@
+:host {
+  display: block;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.quick input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 12px;
+  background: var(--ht-color-surface);
+}
+.quick input:focus {
+  border-color: var(--ht-color-primary);
+  box-shadow: var(--ht-focus-ring);
+  outline: none;
+}
+.quick .button {
+  min-height: 48px;
+}
+.quick-error {
+  min-height: 1.3em;
+  margin: 6px 0 10px;
+  color: var(--ht-color-danger);
+  font-size: 0.88rem;
+}
+.tabs .tab {
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0 0 12px;
+}
+.muted {
+  color: var(--ht-color-text-muted);
+}
+.group-title {
+  margin: 20px 0 8px;
+  font-size: 1rem;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ht-color-border);
+  border-radius: var(--ht-radius-md);
+  background: var(--ht-color-surface);
+}
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 0 8px;
+}
+.entry + .entry {
+  border-top: 1px solid var(--ht-color-border);
+}
+.tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tick span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ht-color-text-muted);
+  border-radius: 50%;
+  color: transparent;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.tick:hover span,
+.tick:focus-visible span {
+  border-color: var(--ht-color-primary);
+  color: var(--ht-color-primary);
+}
+.entry-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 60px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.entry-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.entry-meta {
+  color: var(--ht-color-text-muted);
+  font-size: 0.9rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .quick .button,
+  .toolbar .tabs {
+    flex: 1 1 auto;
+  }
+  .filter {
+    flex: 1 1 auto;
+  }
+  .filter select {
+    width: 100%;
+    padding-right: 8px;
+    max-width: none;
+  }
+  .entry-name {
+    flex: 1 1 100%;
+  }
+}

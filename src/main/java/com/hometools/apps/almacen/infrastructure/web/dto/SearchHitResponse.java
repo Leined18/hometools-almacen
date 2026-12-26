@@ -32,7 +32,7 @@ public record SearchHitResponse(
         ItemDetails d = match.item().details();
         String summary = Stream.of(
                         d.location(),
-                        d.quantity() + (d.quantity() == 1 ? " ud." : " uds."),
+                        d.unit().format(d.quantity()),
                         match.space().name())
                 .filter(Objects::nonNull)
                 .collect(Collectors.joining(" · "));

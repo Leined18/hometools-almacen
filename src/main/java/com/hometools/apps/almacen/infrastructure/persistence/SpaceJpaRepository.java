@@ -22,8 +22,19 @@ interface SpaceJpaRepository extends JpaRepository<SpaceJpaEntity, UUID> {
     @Query("select s.lastItemNumber from SpaceJpaEntity s where s.id = :id")
     int lastItemNumber(UUID id);
 
-    /** En SQL directo: las claves foráneas borran en cascada miembros, invitaciones, campos y objetos. */
+    /**
+     * En SQL directo: las claves foráneas borran en cascada casi todo. Los objetos y la lista van antes porque
+     * impiden borrar los lugares que usan.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "delete from shopping_entry where space_id = :id", nativeQuery = true)
+    void deleteShopping(UUID id);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "delete from item where space_id = :id", nativeQuery = true)
+    void deleteItems(UUID id);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "delete from space where id = :id", nativeQuery = true)
-    void deleteWithContents(UUID id);
+    void deleteRest(UUID id);
 }

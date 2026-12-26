@@ -24,9 +24,11 @@ class ItemRepositoryAdapter implements ItemRepository {
     private static final Sort BY_NAME = Sort.by("searchText", "number");
 
     private final ItemJpaRepository jpa;
+    private final PlaceJpaRepository places;
 
-    ItemRepositoryAdapter(ItemJpaRepository jpa) {
+    ItemRepositoryAdapter(ItemJpaRepository jpa, PlaceJpaRepository places) {
         this.jpa = jpa;
+        this.places = places;
     }
 
     @Override
@@ -69,6 +71,18 @@ class ItemRepositoryAdapter implements ItemRepository {
     }
 
     @Override
+    public Optional<Item> findByName(UUID spaceId, String name) {
+        // El texto de búsqueda empieza por el nombre y un salto de línea (ver Item.searchText).
+        String pattern = ItemSpecifications.escapeLike(SearchText.fold(name).strip()) + " \n%";
+        return jpa.findLatestLike(spaceId, pattern).map(ItemJpaEntity::toDomain);
+    }
+
+    @Override
+    public List<Item> findInPlace(UUID spaceId, String location) {
+        return toDomain(jpa.findBySpaceIdAndLocation(spaceId, location));
+    }
+
+    @Override
     public List<Item> findWithField(UUID fieldId) {
         return toDomain(jpa.findWithField(fieldId));
     }
@@ -77,7 +91,7 @@ class ItemRepositoryAdapter implements ItemRepository {
     public ItemFacets facets(UUID spaceId) {
         return new ItemFacets(
                 sorted(jpa.findCategories(spaceId)),
-                sorted(jpa.findLocations(spaceId)),
+                sorted(places.findNames(spaceId)),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())));
     }
 

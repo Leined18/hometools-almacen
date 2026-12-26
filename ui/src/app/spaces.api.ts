@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -31,6 +31,12 @@ export interface CustomField {
   id: string;
   name: string;
   type: FieldType;
+}
+
+/** Dónde se guardan las cosas: cocina, baño... */
+export interface Place {
+  id: string;
+  name: string;
 }
 
 /** Cliente de la API de espacios. Rutas relativas: funciona sola y detrás del gateway. */
@@ -73,6 +79,24 @@ export class SpacesApi {
 
   removeMember(spaceId: string, memberId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${spaceId}/members/${memberId}`);
+  }
+
+  places(spaceId: string): Observable<Place[]> {
+    return this.http.get<Place[]>(`${this.base}/${spaceId}/places`);
+  }
+
+  addPlace(spaceId: string, name: string): Observable<Place> {
+    return this.http.post<Place>(`${this.base}/${spaceId}/places`, { name });
+  }
+
+  renamePlace(spaceId: string, placeId: string, name: string): Observable<Place> {
+    return this.http.put<Place>(`${this.base}/${spaceId}/places/${placeId}`, { name });
+  }
+
+  /** @param moveTo lugar al que pasan sus cosas; `null` para dejarlas sin colocar */
+  deletePlace(spaceId: string, placeId: string, moveTo: string | null): Observable<void> {
+    const params = moveTo ? new HttpParams().set('moveTo', moveTo) : undefined;
+    return this.http.delete<void>(`${this.base}/${spaceId}/places/${placeId}`, { params });
   }
 
   fields(spaceId: string): Observable<CustomField[]> {

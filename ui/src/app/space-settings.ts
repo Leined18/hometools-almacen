@@ -10,13 +10,14 @@ import {
 import { toUiProblem } from './problem';
 import { SpaceFields } from './space-fields';
 import { SpaceMembers } from './space-members';
+import { SpacePlaces } from './space-places';
 import { CustomField, Space, SpaceKind, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-/** Ajustes de un espacio: nombre, personas, campos propios, y salir o borrarlo. */
+/** Ajustes de un espacio: nombre, personas, lugares, campos propios, y salir o borrarlo. */
 @Component({
   selector: 'ht-space-settings',
-  imports: [SpaceFields, SpaceMembers],
+  imports: [SpaceFields, SpaceMembers, SpacePlaces],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
@@ -39,6 +40,7 @@ import { SpacesStore } from './spaces.store';
       </form>
     }
     <ht-space-members class="section" [space]="space()" (left)="removed.emit()" />
+    <ht-space-places class="section" [space]="space()" (changed)="placesChanged.emit()" />
     <ht-space-fields
       class="section"
       [space]="space()"
@@ -81,6 +83,7 @@ export class SpaceSettings {
   readonly space = input.required<Space>();
   readonly fields = input.required<CustomField[]>();
   readonly fieldsChanged = output<void>();
+  readonly placesChanged = output<void>();
   /** Ya no estoy en el espacio, o ya no existe. */
   readonly removed = output<void>();
 

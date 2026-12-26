@@ -13,6 +13,9 @@ import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
+import com.hometools.apps.almacen.domain.port.PlaceRepository;
+import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.time.Clock;
 import java.util.Comparator;
@@ -42,13 +45,24 @@ public class ItemService {
     private final CustomFieldRepository fields;
     private final SpaceRepository spaces;
     private final SpaceAccess access;
+    private final PlaceDirectory places;
+    private final Restocker restocker;
     private final Clock clock;
 
-    public ItemService(ItemRepository items, CustomFieldRepository fields, SpaceRepository spaces, Clock clock) {
+    public ItemService(
+            ItemRepository items,
+            CustomFieldRepository fields,
+            SpaceRepository spaces,
+            PlaceRepository places,
+            ShoppingRepository shopping,
+            PurchaseRepository purchases,
+            Clock clock) {
         this.items = items;
         this.fields = fields;
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
+        this.places = new PlaceDirectory(places, spaces);
+        this.restocker = new Restocker(shopping, purchases, clock);
         this.clock = clock;
     }
 
@@ -69,8 +83,9 @@ public class ItemService {
     @Transactional
     public Item create(UUID spaceId, ItemDetails details, String userId) {
         access.requireMember(spaceId, userId);
-        ItemDetails valid = withValidFields(spaceId, details);
+        ItemDetails valid = resolved(spaceId, details);
         Item saved = items.save(Item.create(spaceId, spaces.nextItemNumber(spaceId), valid, clock.instant()));
+        restocker.stockChanged(false, saved);
         AUDIT.info("item.created id={} space={} by={}", saved.id(), spaceId, userId);
         return saved;
     }
@@ -84,7 +99,8 @@ public class ItemService {
         if (expectedVersion != null && expectedVersion != item.version()) {
             throw new StaleVersionException();
         }
-        Item saved = items.save(item.withDetails(withValidFields(item.spaceId(), details), clock.instant()));
+        Item saved = items.save(item.withDetails(resolved(item.spaceId(), details), clock.instant()));
+        restocker.stockChanged(item.details().isLow(), saved);
         AUDIT.info("item.updated id={} space={} by={}", id, item.spaceId(), userId);
         return saved;
     }
@@ -101,6 +117,7 @@ public class ItemService {
         }
         int capped = (int) Math.min(quantity, Integer.MAX_VALUE);
         Item saved = items.save(item.withDetails(item.details().withQuantity(capped), clock.instant()));
+        restocker.stockChanged(item.details().isLow(), saved);
         AUDIT.info("item.quantity id={} space={} delta={} by={}", id, item.spaceId(), delta, userId);
         return saved;
     }
@@ -108,6 +125,7 @@ public class ItemService {
     @Transactional
     public void delete(UUID id, String userId) {
         Item item = get(id, userId);
+        restocker.itemDeleted(id);
         items.delete(id);
         AUDIT.info("item.deleted id={} space={} by={}", id, item.spaceId(), userId);
     }
@@ -140,8 +158,11 @@ public class ItemService {
         return spaces.findMembership(item.spaceId(), userId).isPresent();
     }
 
-    /** Comprueba cada valor con el tipo de su campo. Un campo de otro espacio, o ya borrado, no se acepta. */
-    private ItemDetails withValidFields(UUID spaceId, ItemDetails details) {
+    /**
+     * Comprueba cada valor con el tipo de su campo y enlaza el lugar. Un campo de otro espacio, o ya borrado, no se
+     * acepta.
+     */
+    private ItemDetails resolved(UUID spaceId, ItemDetails details) {
         Map<UUID, CustomField> known =
                 fields.findBySpace(spaceId).stream().collect(Collectors.toMap(CustomField::id, Function.identity()));
         Map<UUID, String> values = new HashMap<>();
@@ -155,15 +176,7 @@ public class ItemService {
                 values.put(fieldId, normalized);
             }
         });
-        return new ItemDetails(
-                details.name(),
-                details.category(),
-                details.location(),
-                details.notes(),
-                details.quantity(),
-                details.minQuantity(),
-                details.price(),
-                values);
+        return details.withCustomValues(values).withLocation(places.resolve(spaceId, details.location()));
     }
 
     private static NotFoundException notFound() {

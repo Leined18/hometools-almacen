@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Item } from './items.api';
 import { CustomField } from './spaces.api';
+import { formatQuantity, PRICE_LABELS } from './units';
 
 /** Ficha de un objeto. Solo enseña los datos que tiene. */
 @Component({
@@ -13,7 +14,7 @@ import { CustomField } from './spaces.api';
       <div>
         <dt>Cantidad</dt>
         <dd>
-          {{ item().quantity }}
+          {{ quantity(item().quantity, item().unit) }}
           @if (item().low) {
             <span class="chip chip-low">Queda poco</span>
           }
@@ -32,12 +33,12 @@ import { CustomField } from './spaces.api';
       @if (item().minQuantity; as min) {
         <div>
           <dt>Avisar cuando queden</dt>
-          <dd>{{ min }}</dd>
+          <dd>{{ quantity(min, item().unit) }}</dd>
         </div>
       }
       @if (item().price !== null) {
         <div>
-          <dt>Precio por unidad</dt>
+          <dt>Precio {{ priceLabels[item().unit] }}</dt>
           <dd>{{ item().price | currency: 'EUR' }}</dd>
         </div>
       }
@@ -68,6 +69,8 @@ import { CustomField } from './spaces.api';
 export class ItemDetail {
   readonly item = input.required<Item>();
   readonly fields = input.required<CustomField[]>();
+  protected readonly quantity = formatQuantity;
+  protected readonly priceLabels = PRICE_LABELS;
   protected readonly filled = computed(() =>
     this.fields().filter((field) => this.item().customValues[field.id]),
   );

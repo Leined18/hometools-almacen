@@ -47,11 +47,31 @@ describe('ItemForm', () => {
         location: null,
         notes: null,
         quantity: 1,
+        unit: 'UNIT',
         minQuantity: null,
         price: 89.9,
         customValues: {},
       },
     ]);
+  });
+
+  it('measures in kilos and keeps the warning in the same unit', async () => {
+    fixture.componentInstance.load({
+      name: 'Harina',
+      quantity: 1500,
+      unit: 'GRAM',
+      minQuantity: 200,
+      customValues: {},
+    } as unknown as Item);
+    expect(fixture.componentInstance.form.value).toMatchObject({
+      quantity: '1,5',
+      unit: 'kg',
+      minQuantity: '0,2',
+    });
+
+    await submit();
+
+    expect(sent[0]).toMatchObject({ quantity: 1500, unit: 'GRAM', minQuantity: 200 });
   });
 
   it('loads an item with its custom fields and shows the errors of the API', async () => {

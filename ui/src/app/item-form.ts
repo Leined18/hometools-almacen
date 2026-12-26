@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -10,9 +19,18 @@ import {
 import { Facets, Item, ItemInput } from './items.api';
 import { UiProblem } from './problem';
 import { CustomField } from './spaces.api';
-
-const WHOLE = Validators.pattern(/^\d+$/);
-const MAX_QUANTITY = Validators.max(1_000_000);
+import {
+  INPUT_UNIT_KEYS,
+  INPUT_UNITS,
+  InputUnit,
+  inputUnitFor,
+  parseAmount,
+  parsePrice,
+  PRICE_LABELS,
+  PRICE_PATTERN,
+  toAmount,
+  toPrice,
+} from './units';
 
 /** Formulario de alta y edición. Avisa antes de enviar con las mismas reglas que la API, que valida siempre. */
 @Component({
@@ -38,12 +56,20 @@ export class ItemForm {
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
     category: [''],
     location: [''],
-    quantity: ['1', [Validators.required, WHOLE, MAX_QUANTITY]],
-    minQuantity: ['', [WHOLE, MAX_QUANTITY]],
-    price: ['', Validators.pattern(/^\d{1,7}([.,]\d{1,2})?$/)],
+    quantity: ['1'],
+    unit: ['ud' as InputUnit],
+    minQuantity: [''],
+    price: ['', Validators.pattern(PRICE_PATTERN)],
     notes: [''],
     customValues: new FormRecord<FormControl<string>>({}),
   });
+
+  protected readonly unitKeys = INPUT_UNIT_KEYS;
+  protected readonly units = INPUT_UNITS;
+  private readonly unit = toSignal(this.form.controls.unit.valueChanges, {
+    initialValue: 'ud' as InputUnit,
+  });
+  protected readonly priceLabel = computed(() => PRICE_LABELS[INPUT_UNITS[this.unit()].unit]);
 
   /** Rellena el formulario de forma síncrona, antes de abrir el diálogo. */
   load(item: Item | null): void {
@@ -53,13 +79,16 @@ export class ItemForm {
     }
     this.form.setControl('customValues', custom);
     this.shownFields.set(this.fields());
+    const quantity = item?.quantity ?? 1;
+    const unit = inputUnitFor(quantity, item?.unit ?? 'UNIT');
     this.form.patchValue({
       name: item?.name ?? '',
       category: item?.category ?? '',
       location: item?.location ?? '',
-      quantity: String(item?.quantity ?? 1),
-      minQuantity: item?.minQuantity?.toString() ?? '',
-      price: item?.price?.toFixed(2).replace('.', ',') ?? '',
+      quantity: toAmount(quantity, unit),
+      unit,
+      minQuantity: item?.minQuantity == null ? '' : toAmount(item.minQuantity, unit),
+      price: toPrice(item?.price),
       notes: item?.notes ?? '',
     });
     this.attempted.set(false);
@@ -67,18 +96,27 @@ export class ItemForm {
 
   /** Mensaje de un campo: el de la API si lo hay; si no, el del formulario. */
   protected errorFor(field: string): string {
-    const errors = this.control(field)?.errors;
-    if (this.attempted() && errors) {
-      if (errors['required'] || field === 'name') return 'Este campo es obligatorio';
-      if (field === 'price') return 'Un precio como 12,50';
-      return 'Un número entero, hasta 1.000.000';
+    if (this.attempted()) {
+      const invalidQuantity =
+        (field === 'quantity' && this.quantity() === null) ||
+        (field === 'minQuantity' && this.minQuantity() === undefined);
+      if (invalidQuantity) {
+        return INPUT_UNITS[this.unit()].factor === 1
+          ? 'Un número entero, hasta 1.000.000'
+          : 'Un número como 1,5, hasta 1000';
+      }
+      if (this.control(field)?.errors) {
+        return field === 'price' ? 'Un precio como 12,50' : 'Este campo es obligatorio';
+      }
     }
     return this.problem()?.fieldErrors[field] ?? '';
   }
 
   protected submit(): void {
     this.attempted.set(true);
-    if (this.form.invalid) {
+    const quantity = this.quantity();
+    const minQuantity = this.minQuantity();
+    if (this.form.invalid || quantity === null || minQuantity === undefined) {
       return;
     }
     const v = this.form.getRawValue();
@@ -87,13 +125,24 @@ export class ItemForm {
       category: v.category.trim() || null,
       location: v.location.trim() || null,
       notes: v.notes.trim() || null,
-      quantity: Number(v.quantity),
-      minQuantity: v.minQuantity === '' ? null : Number(v.minQuantity),
-      price: v.price === '' ? null : Number(v.price.replace(',', '.')),
+      quantity,
+      unit: INPUT_UNITS[v.unit].unit,
+      minQuantity,
+      price: parsePrice(v.price),
       customValues: Object.fromEntries(
         Object.entries(v.customValues).filter(([, value]) => value.trim()),
       ),
     });
+  }
+
+  private quantity(): number | null {
+    return parseAmount(this.form.controls.quantity.value, this.form.controls.unit.value);
+  }
+
+  /** `null` si no se quiere aviso; `undefined` si lo escrito no vale. */
+  private minQuantity(): number | null | undefined {
+    const text = this.form.controls.minQuantity.value.trim();
+    return text === '' ? null : (parseAmount(text, this.form.controls.unit.value) ?? undefined);
   }
 
   private control(field: string): AbstractControl | null {

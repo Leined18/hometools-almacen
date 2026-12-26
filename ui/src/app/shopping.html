@@ -1,0 +1,171 @@
+<p class="ht-visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+<form class="quick" (submit)="quickAdd($event, name)">
+  <input
+    #name
+    maxlength="120"
+    autocomplete="off"
+    placeholder="¿Qué hay que comprar?"
+    aria-label="Añadir a la lista"
+    [attr.aria-invalid]="!!addProblem()"
+    aria-describedby="err-quick"
+  />
+  <button type="submit" class="button button-primary" [disabled]="busy()">Añadir</button>
+  <button type="button" class="button button-ghost" (click)="startNew(name)">
+    Añadir con detalles
+  </button>
+</form>
+<p id="err-quick" class="quick-error" role="alert">{{ addProblem() }}</p>
+
+<section class="toolbar" aria-label="Filtrar y ordenar">
+  <div class="tabs" role="group" aria-label="Cuándo">
+    <button type="button" class="tab" [attr.aria-pressed]="!filter().later" (click)="show(false)">
+      Este mes
+    </button>
+    <button type="button" class="tab" [attr.aria-pressed]="filter().later" (click)="show(true)">
+      Más adelante
+    </button>
+  </div>
+  @if (locations().length > 0) {
+    <label class="filter">
+      <span class="ht-visually-hidden">Lugar</span>
+      <select (change)="filterPlace($any($event.target).value)">
+        <option value="" [selected]="filter().location === null">Todos los lugares</option>
+        @for (value of locations(); track value) {
+          <option [value]="value" [selected]="value === filter().location">{{ value }}</option>
+        }
+        <option [value]="noPlace" [selected]="filter().location === ''">Sin lugar</option>
+      </select>
+    </label>
+  }
+  @if (categories().length > 0) {
+    <label class="filter">
+      <span class="ht-visually-hidden">Categoría</span>
+      <select (change)="change({ category: $any($event.target).value })">
+        <option value="" [selected]="!filter().category">Todas las categorías</option>
+        @for (value of categories(); track value) {
+          <option [value]="value" [selected]="value === filter().category">{{ value }}</option>
+        }
+      </select>
+    </label>
+  }
+  <label class="filter">
+    <span class="ht-visually-hidden">Ordenar</span>
+    <select (change)="orderBy($any($event.target).value)">
+      <option value="place" [selected]="filter().order === 'place'">Por lugar</option>
+      <option value="priority" [selected]="filter().order === 'priority'">Por prioridad</option>
+      <option value="date" [selected]="filter().order === 'date'">Por fecha límite</option>
+      <option value="price" [selected]="filter().order === 'price'">Por precio</option>
+    </select>
+  </label>
+</section>
+
+@if (problem(); as p) {
+  <div class="placeholder" role="alert">
+    <p>{{ p.message }}</p>
+    <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
+  </div>
+} @else if (entries()) {
+  @if (shown().length === 0) {
+    <div class="placeholder">
+      @if (filtered()) {
+        <p>No hay nada pendiente con estos filtros.</p>
+        <button type="button" class="button button-ghost" (click)="show(filter().later)">
+          Quitar filtros
+        </button>
+      } @else if (filter().later) {
+        <p>Apunta aquí lo que quieres comprar algún día, como un mueble.</p>
+      } @else {
+        <p>No falta nada. Lo que empiece a escasear en tu almacén aparecerá aquí solo.</p>
+      }
+    </div>
+  } @else {
+    <p class="summary">
+      <strong>{{ shown().length }} {{ shown().length === 1 ? 'cosa' : 'cosas' }}</strong>
+      @if (total().amount > 0) {
+        <span>· {{ total().amount | currency: 'EUR' }} aproximadamente</span>
+      }
+      @if (total().unpriced > 0) {
+        <span class="muted">· {{ total().unpriced }} sin precio</span>
+      }
+    </p>
+    @for (group of groups(); track group.title) {
+      @if (group.title) {
+        <h3 class="group-title">{{ group.title }}</h3>
+      }
+      <ul class="list">
+        @for (entry of group.entries; track entry.id) {
+          <li class="entry">
+            <button
+              type="button"
+              class="tick"
+              [attr.aria-label]="'Marcar ' + entry.name + ' como comprado'"
+              (click)="startPurchase(entry)"
+            >
+              <span aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="entry-open" (click)="edit(entry)">
+              <span class="entry-name">{{ entry.name }}</span>
+              <span class="entry-meta">
+                {{ quantity(entry.quantity, entry.unit) }}
+                @if (entry.category) {
+                  · {{ entry.category }}
+                }
+                @if (!group.title && entry.location) {
+                  · {{ entry.location }}
+                }
+              </span>
+              <span class="chips">
+                @if (entry.priority === 'HIGH') {
+                  <span class="chip chip-low">Urgente</span>
+                }
+                @if (entry.neededBy; as date) {
+                  <span class="chip" [class.chip-low]="date <= today">
+                    Antes del {{ date | date: 'd/M/y' }}
+                  </span>
+                }
+                @if (entry.automatic) {
+                  <span class="chip">Queda poco</span>
+                }
+              </span>
+            </button>
+            <span class="price">
+              @if (entry.estimate !== null) {
+                {{ entry.estimate | currency: 'EUR' }}
+              } @else {
+                <span class="muted">Sin precio</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+} @else {
+  <div class="placeholder" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    Abriendo la lista…
+  </div>
+}
+
+<ht-dialog #formDialog size="wide" [heading]="editing() ? 'Editar' : 'Añadir a la lista'">
+  <ht-shopping-form
+    [busy]="busy()"
+    [problem]="dialogProblem()"
+    [facets]="facets()"
+    [editing]="editing()"
+    (submitted)="save($event)"
+    (removed)="remove()"
+    (cancelled)="formDialog.close()"
+  />
+</ht-dialog>
+
+<ht-dialog #buyDialog [heading]="selected()?.name ?? ''">
+  <ht-purchase-form
+    [busy]="busy()"
+    [problem]="dialogProblem()"
+    [facets]="facets()"
+    (submitted)="purchase($event)"
+    (cancelled)="buyDialog.close()"
+  />
+</ht-dialog>
