@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
-import { filter, from, map, Observable, switchMap, take } from 'rxjs';
+import { EMPTY, filter, from, map, Observable, switchMap, take } from 'rxjs';
 import { appBaseUrl, AUTH0_CONFIG, isEmbedded } from './auth.config';
 import { PortalBridge } from './portal-bridge';
 import { canEdit, rolesFromAccessToken } from './roles';
@@ -14,10 +14,11 @@ import { canEdit, rolesFromAccessToken } from './roles';
  */
 @Injectable({ providedIn: 'root' })
 export class SessionService {
-  private readonly auth = inject(AuthService);
   private readonly bridge = new PortalBridge();
 
   readonly embedded = isEmbedded();
+  /** Solo en la app sola: crear el cliente de Auth0 ya lanza su comprobación de sesión, inútil dentro del portal. */
+  private readonly auth = this.embedded ? null : inject(AuthService);
   readonly roles = signal<string[]>([]);
   readonly canEdit = computed(() => canEdit(this.roles()));
   readonly error = signal<string | null>(null);
@@ -25,11 +26,11 @@ export class SessionService {
   private readonly portalLoading = signal(true);
   private readonly portalAuthenticated = signal(false);
   private readonly portalName = signal<string | null>(null);
-  private readonly auth0Loading = toSignal(this.auth.isLoading$, { initialValue: true });
-  private readonly auth0Authenticated = toSignal(this.auth.isAuthenticated$, {
+  private readonly auth0Loading = toSignal(this.auth?.isLoading$ ?? EMPTY, { initialValue: true });
+  private readonly auth0Authenticated = toSignal(this.auth?.isAuthenticated$ ?? EMPTY, {
     initialValue: false,
   });
-  private readonly auth0User = toSignal(this.auth.user$, { initialValue: null });
+  private readonly auth0User = toSignal(this.auth?.user$ ?? EMPTY, { initialValue: null });
 
   readonly loading = computed(() => (this.embedded ? this.portalLoading() : this.auth0Loading()));
   readonly authenticated = computed(() =>
@@ -40,14 +41,15 @@ export class SessionService {
   );
 
   constructor() {
-    if (this.embedded) {
+    const auth = this.auth;
+    if (!auth) {
       this.loadPortalSession();
       return;
     }
-    this.auth.isAuthenticated$
+    auth.isAuthenticated$
       .pipe(
         filter(Boolean),
-        switchMap(() => this.auth.getAccessTokenSilently()),
+        switchMap(() => auth.getAccessTokenSilently()),
       )
       .subscribe({
         next: (token) => this.roles.set(rolesFromAccessToken(token ?? '', AUTH0_CONFIG.rolesClaim)),
@@ -57,7 +59,7 @@ export class SessionService {
 
   /** Token para la API propia, venga de Auth0 o del portal. */
   accessToken(): Observable<string> {
-    if (!this.embedded) {
+    if (this.auth) {
       return this.auth.getAccessTokenSilently().pipe(
         take(1),
         map((token) => token ?? ''),
@@ -76,7 +78,7 @@ export class SessionService {
   /** Dentro del portal inicia sesión el portal, en la ventana principal. */
   login(): void {
     this.error.set(null);
-    if (this.embedded) {
+    if (!this.auth) {
       this.bridge.requestLogin();
       return;
     }
@@ -86,7 +88,7 @@ export class SessionService {
   }
 
   logout(): void {
-    this.auth.logout({ logoutParams: { returnTo: appBaseUrl() } }).subscribe();
+    this.auth?.logout({ logoutParams: { returnTo: appBaseUrl() } }).subscribe();
   }
 
   private loadPortalSession(): void {

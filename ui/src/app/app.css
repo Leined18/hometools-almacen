@@ -37,6 +37,9 @@
   color: var(--ht-color-text-muted);
   font-size: 0.88rem;
 }
+.session:empty {
+  display: none;
+}
 .session {
   display: flex;
   align-items: center;

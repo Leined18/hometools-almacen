@@ -1,6 +1,10 @@
 server:
   port: ${ALMACEN_PORT:8091}
   shutdown: graceful
+  # La interfaz viaja comprimida (cerca de un tercio de su tamaño). El JSON de la API no: ocupa poco.
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml,application/wasm
   # Detrás del gateway: respeta X-Forwarded-Host/Proto/Prefix para que Location y OpenAPI usen la URL pública.
   request:
     header:
@@ -31,6 +35,13 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # index.html y demás archivos sin hash: guardarlos, pero preguntar siempre si han cambiado (304).
+          # Los que llevan hash se guardan para siempre: ver StaticFilesConfig.
+          no-cache: true
   security:
     oauth2:
       resourceserver:
