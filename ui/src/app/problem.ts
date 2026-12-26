@@ -10,7 +10,7 @@ export interface UiProblem {
 const FALLBACK: Record<number, string> = {
   0: 'No hay conexión con el servidor. Inténtalo de nuevo en unos segundos.',
   401: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
-  403: 'No tienes permiso para hacer esto.',
+  403: 'Tu cuenta no tiene acceso a HomeTools. Cierra sesión y vuelve a entrar.',
   404: 'Ya no existe o no tienes acceso.',
   413: 'El archivo es demasiado grande: como máximo, 5 MB.',
   412: 'Otra persona modificó este objeto mientras lo editabas. Cierra y vuelve a abrirlo para ver los cambios.',
@@ -37,7 +37,7 @@ export function toUiProblem(error: unknown): UiProblem {
   const type = typeof body['type'] === 'string' ? body['type'].split('/').pop()! : '';
   const message =
     BY_TYPE[type] ??
-    // En estos, la API explica el motivo concreto; el 403 genérico no trae motivo.
+    // En estos, la API explica el motivo concreto; el 403 genérico es de quien no tiene el rol.
     (EXPLAINED.has(error.status) || type === 'owner-required' ? detail : null) ??
     FALLBACK[error.status] ??
     detail ??

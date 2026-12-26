@@ -1,12 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
-import { EMPTY, from, map, Observable, take } from 'rxjs';
-import { appBaseUrl, isEmbedded } from './auth.config';
+import { EMPTY, filter, from, map, Observable, switchMap, take } from 'rxjs';
+import { appBaseUrl, AUTH0_CONFIG, isEmbedded } from './auth.config';
 import { PortalBridge } from './portal-bridge';
+import { canEdit, rolesFromAccessToken } from './roles';
 
 /**
- * Estado de sesión para la vista: quién está dentro.
+ * Estado de sesión para la vista: quién está dentro y qué puede hacer.
  *
  * Sola, la app inicia sesión con Auth0. Dentro del portal, usa la sesión del portal (PortalBridge):
  * sin login propio ni ventanas emergentes.
@@ -18,6 +19,10 @@ export class SessionService {
   readonly embedded = isEmbedded();
   /** Solo en la app sola: crear el cliente de Auth0 ya lanza su comprobación de sesión, inútil dentro del portal. */
   private readonly auth = this.embedded ? null : inject(AuthService);
+  readonly roles = signal<string[]>([]);
+  /** Hasta leer el token no se sabe si tiene acceso: mientras tanto, la app sigue «cargando». */
+  private readonly rolesKnown = signal(false);
+  readonly canEdit = computed(() => canEdit(this.roles()));
   readonly error = signal<string | null>(null);
 
   private readonly portalLoading = signal(true);
@@ -29,7 +34,11 @@ export class SessionService {
   });
   private readonly auth0User = toSignal(this.auth?.user$ ?? EMPTY, { initialValue: null });
 
-  readonly loading = computed(() => (this.embedded ? this.portalLoading() : this.auth0Loading()));
+  readonly loading = computed(() =>
+    this.embedded
+      ? this.portalLoading()
+      : this.auth0Loading() || (this.auth0Authenticated() && !this.rolesKnown()),
+  );
   readonly authenticated = computed(() =>
     this.embedded ? this.portalAuthenticated() : this.auth0Authenticated(),
   );
@@ -38,9 +47,26 @@ export class SessionService {
   );
 
   constructor() {
-    if (this.embedded) {
+    const auth = this.auth;
+    if (!auth) {
       this.loadPortalSession();
+      return;
     }
+    auth.isAuthenticated$
+      .pipe(
+        filter(Boolean),
+        switchMap(() => auth.getAccessTokenSilently()),
+      )
+      .subscribe({
+        next: (token) => {
+          this.roles.set(rolesFromAccessToken(token ?? '', AUTH0_CONFIG.rolesClaim));
+          this.rolesKnown.set(true);
+        },
+        error: () => {
+          this.error.set('No se pudo comprobar tu sesión. Recarga la página.');
+          this.rolesKnown.set(true);
+        },
+      });
   }
 
   /** Token para la API propia, venga de Auth0 o del portal. */
@@ -83,6 +109,7 @@ export class SessionService {
       .then((session) => {
         this.portalAuthenticated.set(session.accessToken !== null);
         this.portalName.set(session.name);
+        this.roles.set(rolesFromAccessToken(session.accessToken ?? '', AUTH0_CONFIG.rolesClaim));
       })
       .catch(() => this.error.set('No se pudo recuperar la sesión del portal. Recarga la página.'))
       .finally(() => this.portalLoading.set(false));

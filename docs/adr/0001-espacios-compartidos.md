@@ -27,7 +27,8 @@ compartan un inventario sin ver el de las demás.
 
 ## Consecuencias
 
-- La persona invitada solo necesita una cuenta: el rol `HOGAR` dejó de exigirse ([ADR-0005](0005-sin-rol-hogar.md)).
+- La persona invitada necesita también el rol `HOGAR` en su cuenta. Lo pide desde la app y se lo da un administrador de
+  VitaTools ([ADR-0005](0005-pedir-acceso.md)).
 - El rol `ADMIN` de la plataforma no abre ningún espacio.
 - Si otra app del hogar necesita los mismos grupos, se extraerán a un servicio común. Hacerlo ahora, con una sola app,
   sería adelantarse.
