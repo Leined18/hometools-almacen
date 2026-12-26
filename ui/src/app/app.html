@@ -66,6 +66,8 @@
         Iniciar sesión
       </button>
     </section>
+  } @else if (!session.canEdit()) {
+    <ht-access-request />
   } @else {
     <ht-almacen />
   }

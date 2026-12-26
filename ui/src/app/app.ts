@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { AccessRequest } from './access-request';
 import { Almacen } from './almacen';
 import { SessionService } from './session.service';
 
 /** Marco de la app: cabecera, sesión y almacén. */
 @Component({
   selector: 'ht-root',
-  imports: [Almacen],
+  imports: [AccessRequest, Almacen],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

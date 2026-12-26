@@ -20,6 +20,8 @@ export class SessionService {
   /** Solo en la app sola: crear el cliente de Auth0 ya lanza su comprobación de sesión, inútil dentro del portal. */
   private readonly auth = this.embedded ? null : inject(AuthService);
   readonly roles = signal<string[]>([]);
+  /** Hasta leer el token no se sabe si tiene acceso: mientras tanto, la app sigue «cargando». */
+  private readonly rolesKnown = signal(false);
   readonly canEdit = computed(() => canEdit(this.roles()));
   readonly error = signal<string | null>(null);
 
@@ -32,7 +34,11 @@ export class SessionService {
   });
   private readonly auth0User = toSignal(this.auth?.user$ ?? EMPTY, { initialValue: null });
 
-  readonly loading = computed(() => (this.embedded ? this.portalLoading() : this.auth0Loading()));
+  readonly loading = computed(() =>
+    this.embedded
+      ? this.portalLoading()
+      : this.auth0Loading() || (this.auth0Authenticated() && !this.rolesKnown()),
+  );
   readonly authenticated = computed(() =>
     this.embedded ? this.portalAuthenticated() : this.auth0Authenticated(),
   );
@@ -52,8 +58,14 @@ export class SessionService {
         switchMap(() => auth.getAccessTokenSilently()),
       )
       .subscribe({
-        next: (token) => this.roles.set(rolesFromAccessToken(token ?? '', AUTH0_CONFIG.rolesClaim)),
-        error: () => this.roles.set([]),
+        next: (token) => {
+          this.roles.set(rolesFromAccessToken(token ?? '', AUTH0_CONFIG.rolesClaim));
+          this.rolesKnown.set(true);
+        },
+        error: () => {
+          this.error.set('No se pudo comprobar tu sesión. Recarga la página.');
+          this.rolesKnown.set(true);
+        },
       });
   }
 

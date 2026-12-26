@@ -36,7 +36,8 @@ cada app está en el ADR-001 de ese repo.
 
 ## API
 
-Toda la API exige el rol `HOGAR`, también para leer. Además, cada persona solo ve los espacios de los que es miembro:
+Toda la API exige el rol `HOGAR`, también para leer. Quien no lo tiene puede pedirlo desde la propia app, y un
+administrador lo acepta en Administración ([ADR-0005](docs/adr/0005-pedir-acceso.md)). Además, cada persona solo ve los espacios de los que es miembro:
 para quien no lo es, un espacio o un objeto ajeno responde 404, como si no existiera.
 
 | Método | Ruta | Quién | Notas |
