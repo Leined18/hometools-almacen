@@ -396,6 +396,18 @@ h3 {
   padding: 0 clamp(10px, 3vw, 18px);
   white-space: nowrap;
 }
+@media (max-width: 560px) {
+  .tab-more {
+    display: none;
+  }
+  .views {
+    overflow-x: auto;
+  }
+  .views .tab {
+    padding: 0 7px;
+    font-size: 0.95rem;
+  }
+}
 .start {
   max-width: 480px;
   margin: 32px auto;

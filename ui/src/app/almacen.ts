@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, of, switchMap } from 'rxjs';
+import { Budget } from './budget';
 import { initialHash, itemIdFromHash } from './deep-link';
 import { Dialog } from './dialog';
 import { Inventory } from './inventory';
@@ -19,12 +20,12 @@ import { SpaceStart } from './space-start';
 import { CustomField, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-type View = 'items' | 'shopping' | 'purchases';
+type View = 'items' | 'shopping' | 'purchases' | 'budget';
 
-/** Une las piezas con sesión iniciada: elegir espacio, sus ajustes, su inventario, sus compras y los enlaces directos. */
+/** Une las piezas con sesión iniciada: elegir espacio, sus ajustes, su inventario, sus compras, su presupuesto y los enlaces directos. */
 @Component({
   selector: 'ht-almacen',
-  imports: [Dialog, Inventory, Purchases, Shopping, SpaceSettings, SpaceStart],
+  imports: [Budget, Dialog, Inventory, Purchases, Shopping, SpaceSettings, SpaceStart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (linkError()) {
@@ -75,7 +76,7 @@ type View = 'items' | 'shopping' | 'purchases';
                 [attr.aria-pressed]="view() === option.id"
                 (click)="view.set(option.id)"
               >
-                {{ option.name }}
+                {{ option.name }}<span class="tab-more">{{ option.more }}</span>
               </button>
             }
           </nav>
@@ -96,6 +97,21 @@ type View = 'items' | 'shopping' | 'purchases';
               }
               @case ('purchases') {
                 <ht-purchases [space]="space" />
+              }
+              @case ('budget') {
+                <!-- Se descarga al abrirlo: la app arranca antes. -->
+                @defer (on immediate) {
+                  <ht-budget [space]="space" />
+                } @loading {
+                  <div class="placeholder" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    Abriendo el presupuesto…
+                  </div>
+                } @error {
+                  <p class="alert alert-error" role="alert">
+                    No se pudo abrir el presupuesto. Recarga la página.
+                  </p>
+                }
               }
             }
           }
@@ -139,10 +155,11 @@ export class Almacen {
   protected readonly fields = signal<CustomField[]>([]);
   protected readonly linked = signal<Item | null>(null);
   protected readonly linkError = signal(false);
-  protected readonly views: { id: View; name: string }[] = [
+  protected readonly views: { id: View; name: string; more?: string }[] = [
     { id: 'items', name: 'Objetos' },
-    { id: 'shopping', name: 'Lista de compras' },
+    { id: 'shopping', name: 'Lista', more: ' de compras' },
     { id: 'purchases', name: 'Comprado' },
+    { id: 'budget', name: 'Presupuesto' },
   ];
   protected readonly view = signal<View>('items');
   protected readonly placesVersion = signal(0);

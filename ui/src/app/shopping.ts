@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap } from 'rxjs';
+import { BudgetApi, MonthBudget } from './budget.api';
 import { Dialog } from './dialog';
 import { Facets, ItemsApi } from './items.api';
 import { toUiProblem, UiProblem } from './problem';
@@ -46,6 +47,7 @@ export class Shopping {
 
   private readonly api = inject(ShoppingApi);
   private readonly items = inject(ItemsApi);
+  private readonly budgetApi = inject(BudgetApi);
   private readonly formDialog = viewChild.required<Dialog>('formDialog');
   private readonly buyDialog = viewChild.required<Dialog>('buyDialog');
   private readonly form = viewChild.required(ShoppingForm);
@@ -59,6 +61,7 @@ export class Shopping {
   protected readonly quantity = formatQuantity;
   protected readonly entries = signal<ShoppingEntry[] | null>(null);
   protected readonly facets = signal(NO_FACETS);
+  private readonly budget = signal<MonthBudget | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly addProblem = signal<string | null>(null);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
@@ -71,6 +74,13 @@ export class Shopping {
   protected readonly shown = computed(() => filterEntries(this.entries() ?? [], this.filter()));
   protected readonly groups = computed(() => groupEntries(this.shown(), this.filter().order));
   protected readonly total = computed(() => totalOf(this.shown()));
+  /** Lo que queda este mes: del lugar elegido si tiene parte propia, o de todo. */
+  protected readonly balance = computed(() => {
+    const { later, location } = this.filter();
+    const budget = this.budget();
+    if (later || budget?.budget == null) return null;
+    return budget.shares.find((share) => share.name && share.name === location) ?? budget;
+  });
   protected readonly filtered = computed(
     () => this.filter().location !== null || !!this.filter().category,
   );
@@ -85,6 +95,7 @@ export class Shopping {
           forkJoin([
             this.api.list(id),
             this.items.facets(id).pipe(catchError(() => of(NO_FACETS))),
+            this.budgetApi.month(id).pipe(catchError(() => of(null))),
           ]).pipe(
             catchError((err) => {
               this.problem.set(toUiProblem(err));
@@ -94,10 +105,11 @@ export class Shopping {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(([entries, facets]) => {
+      .subscribe(([entries, facets, budget]) => {
         this.problem.set(null);
         this.entries.set(entries);
         this.facets.set(facets);
+        this.budget.set(budget);
       });
   }
 

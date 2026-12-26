@@ -6,7 +6,7 @@ import { PageOf } from './items.api';
 import { toUiProblem, UiProblem } from './problem';
 import { Purchase, ShoppingApi } from './shopping.api';
 import { Space } from './spaces.api';
-import { formatQuantity } from './units';
+import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
 
 /** Histórico de compras: qué se compró, cuándo y por cuánto. */
 @Component({
@@ -38,13 +38,43 @@ import { formatQuantity } from './units';
                   · {{ purchase.location ?? 'Sin colocar' }}
                 </small>
               </span>
-              <span class="price">
-                @if (purchase.total !== null) {
-                  {{ purchase.total | currency: 'EUR' }}
-                } @else {
-                  <small>Sin precio</small>
-                }
-              </span>
+              @if (editing() === purchase.id) {
+                <form class="inline-form" (submit)="correct($event, purchase, total.value)">
+                  <input
+                    #total
+                    class="total"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="12,50"
+                    [value]="price(purchase.total)"
+                    [attr.aria-label]="'Total pagado por ' + purchase.name + ', en euros'"
+                  />
+                  <button type="submit" class="button button-primary button-sm">Guardar</button>
+                  <button
+                    type="button"
+                    class="button button-ghost button-sm"
+                    (click)="editing.set(null)"
+                  >
+                    Cancelar
+                  </button>
+                  @if (editError(); as message) {
+                    <small class="field-error" role="alert">{{ message }}</small>
+                  }
+                </form>
+              } @else {
+                <button
+                  type="button"
+                  class="price"
+                  [attr.aria-label]="'Corregir lo pagado por ' + purchase.name"
+                  (click)="startCorrection(purchase)"
+                >
+                  @if (purchase.total !== null) {
+                    {{ purchase.total | currency: 'EUR' }}
+                  } @else {
+                    Poner precio
+                  }
+                </button>
+              }
             </li>
           }
         </ul>
@@ -88,8 +118,9 @@ import { formatQuantity } from './units';
     }
     li {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 16px;
+      gap: 4px 16px;
       min-height: 60px;
       padding: 10px 16px;
     }
@@ -113,6 +144,21 @@ import { formatQuantity } from './units';
       gap: 2px 12px;
       overflow-wrap: anywhere;
     }
+    .price {
+      min-height: 44px;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: var(--ht-color-text-muted);
+      text-underline-offset: 4px;
+      cursor: pointer;
+    }
+    .total {
+      flex: none;
+      width: 6.5em;
+    }
     time,
     .price {
       font-variant-numeric: tabular-nums;
@@ -127,6 +173,9 @@ export class Purchases {
   private readonly refresh = signal(0);
   protected readonly pageIndex = signal(0);
   protected readonly quantity = formatQuantity;
+  protected readonly price = toPrice;
+  protected readonly editing = signal<string | null>(null);
+  protected readonly editError = signal<string | null>(null);
   protected readonly page = signal<PageOf<Purchase> | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
 
@@ -151,6 +200,27 @@ export class Purchases {
         this.problem.set(null);
         this.page.set(page);
       });
+  }
+
+  protected startCorrection(purchase: Purchase): void {
+    this.editError.set(null);
+    this.editing.set(purchase.id);
+  }
+
+  /** Vacío = no se sabe. */
+  protected correct(event: Event, purchase: Purchase, text: string): void {
+    event.preventDefault();
+    if (text.trim() && !PRICE_PATTERN.test(text.trim())) {
+      this.editError.set('Un importe como 12,50');
+      return;
+    }
+    this.api.correctTotal(purchase, parsePrice(text)).subscribe({
+      next: () => {
+        this.editing.set(null);
+        this.reload();
+      },
+      error: (err) => this.editError.set(toUiProblem(err).message),
+    });
   }
 
   protected reload(): void {
