@@ -10,6 +10,7 @@ import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.EditShoppi
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.ShoppingResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.TotalRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -105,6 +106,13 @@ class ShoppingController {
             @AuthenticationPrincipal Jwt jwt) {
         return PageResponse.from(
                 service.history(spaceId, page, size, jwt.getSubject()).map(PurchaseResponse::from));
+    }
+
+    @PutMapping("/purchases/{id}/total")
+    @Operation(summary = "Corregir lo que se pagó", description = "Cambia el presupuesto, no el precio del objeto")
+    PurchaseResponse correctTotal(
+            @PathVariable UUID id, @RequestBody TotalRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return PurchaseResponse.from(service.correctTotal(id, request.total(), jwt.getSubject()));
     }
 
     private static ResponseEntity<ShoppingResponse> withETag(ResponseEntity.BodyBuilder builder, ShoppingEntry entry) {

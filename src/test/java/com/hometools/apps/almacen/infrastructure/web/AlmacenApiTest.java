@@ -15,6 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +78,9 @@ class AlmacenApiTest {
         String member = space + "/members/" + memberId("Ana");
         String entry = "/api/v1/shopping/" + addToList("{\"name\": \"Pan\"}");
         String place = space + "/places/" + placeId("Garaje, estantería 2");
+        String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
+        purchase(addToList("{\"name\": \"Sal\"}"), "{\"quantity\": 1}");
+        String bought = purchaseId("Sal");
 
         for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[] {
             get(space + "/items"),
@@ -82,6 +90,13 @@ class AlmacenApiTest {
             get(space + "/places"),
             get(space + "/shopping"),
             get(space + "/purchases"),
+            get(space + "/budget"),
+            get(space + "/expenses"),
+            json(put(space + "/budget"), "{\"amount\": 1}"),
+            delete(space + "/budget"),
+            json(post(space + "/expenses"), "{\"concept\": \"X\", \"amount\": 1}"),
+            delete("/api/v1/expenses/" + expense),
+            json(put("/api/v1/purchases/" + bought + "/total"), "{\"total\": 1}"),
             json(post(space + "/places"), "{\"name\": \"X\"}"),
             json(put(place), "{\"name\": \"X\"}"),
             delete(place),
@@ -379,6 +394,136 @@ class AlmacenApiTest {
     }
 
     @Test
+    void theBudgetCountsPurchasesExpensesAndTheList() throws Exception {
+        String kitchen = placeId(addPlace("Cocina"));
+        as("ana", get(space + "/budget"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budget").isEmpty())
+                .andExpect(jsonPath("$.available").isEmpty())
+                .andExpect(jsonPath("$.average").isEmpty());
+
+        as("ana", json(put(space + "/budget"), """
+                {"amount": 400, "shares": [{"placeId": "%s", "percentage": 60}]}""".formatted(kitchen))).andExpect(status().isNoContent());
+        purchase(addToList("{\"name\": \"Aceite\"}"), "{\"quantity\": 1, \"total\": 150, \"location\": \"cocina\"}");
+        purchase(addToList("{\"name\": \"Sal\"}"), "{\"quantity\": 1}");
+        String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60.5, \"location\": \"Baño\"}");
+        addToList("{\"name\": \"Harina\", \"unit\": \"GRAM\", \"quantity\": 500, \"price\": 140,"
+                + " \"location\": \"Cocina\"}");
+        addToList("{\"name\": \"Mesa\", \"price\": 900, \"later\": true}");
+        addToList("{\"name\": \"Pan\"}");
+
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.spent").value(210.5))
+                .andExpect(jsonPath("$.unpricedBought").value(1))
+                .andExpect(jsonPath("$.listed").value(70.0))
+                .andExpect(jsonPath("$.unpricedListed").value(1))
+                .andExpect(jsonPath("$.available").value(189.5))
+                .andExpect(jsonPath("$.afterList").value(119.5))
+                .andExpect(jsonPath("$.shares", hasSize(2)))
+                .andExpect(jsonPath("$.shares[0].name").value("Cocina"))
+                .andExpect(jsonPath("$.shares[0].available").value(90.0))
+                .andExpect(jsonPath("$.shares[0].afterList").value(20.0))
+                .andExpect(jsonPath("$.shares[1].name").isEmpty())
+                .andExpect(jsonPath("$.shares[1].percentage").value(40))
+                .andExpect(jsonPath("$.shares[1].available").value(99.5))
+                .andExpect(jsonPath("$.places[1].name").value("Baño"));
+
+        as("ana", json(put("/api/v1/purchases/" + purchaseId("Sal") + "/total"), "{\"total\": 0.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0.5));
+        as("ana", get(space + "/expenses"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].concept").value("Fontanero"));
+        as("ana", delete("/api/v1/expenses/" + expense)).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.spent").value(150.5))
+                .andExpect(jsonPath("$.unpricedBought").value(0));
+
+        as("ana", delete(space + "/budget")).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.budget").isEmpty())
+                .andExpect(jsonPath("$.spent").value(150.5));
+    }
+
+    @Test
+    void spendingFollowsItsPlaceWhenRenamedOrMerged() throws Exception {
+        String kitchen = placeId(addPlace("Cocina"));
+        String pantry = placeId(addPlace("Despensa"));
+        as("ana", json(put(space + "/budget"), """
+                {"amount": 100, "shares": [{"placeId": "%s", "percentage": 50}]}""".formatted(kitchen))).andExpect(status().isNoContent());
+        purchase(addToList("{\"name\": \"Pan\"}"), "{\"quantity\": 1, \"total\": 2, \"location\": \"Despensa\"}");
+        addExpense("{\"concept\": \"Grifo\", \"amount\": 20, \"location\": \"Cocina\"}");
+
+        as("ana", json(put(space + "/places/" + kitchen), "{\"name\": \"Office\"}"))
+                .andExpect(status().isOk());
+        as("ana", delete(space + "/places/" + pantry).param("moveTo", kitchen)).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.shares[0].name").value("Office"))
+                .andExpect(jsonPath("$.shares[0].spent").value(22.0));
+
+        // Sin el lugar no hay reparto, pero lo gastado sigue contando.
+        as("ana", delete(space + "/places/" + kitchen)).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.shares", hasSize(0)))
+                .andExpect(jsonPath("$.available").value(78.0));
+    }
+
+    @Test
+    void eachMonthStartsAtHomeMidnightAndTheAverageUsesFullMonths() throws Exception {
+        ZoneId home = ZoneId.of("Europe/Madrid");
+        YearMonth month = YearMonth.now(home);
+        Instant start = month.atDay(1).atStartOfDay(home).toInstant();
+        for (String name : new String[] {"Primera", "Anterior"}) {
+            purchase(addToList("{\"name\": \"%s\"}".formatted(name)), "{\"quantity\": 1, \"total\": 10}");
+        }
+        jdbc.update("UPDATE purchase SET purchased_at = ? WHERE name = 'Primera'", Timestamp.from(start));
+        jdbc.update(
+                "UPDATE purchase SET purchased_at = ? WHERE name = 'Anterior'", Timestamp.from(start.minusMillis(1)));
+        addExpense("{\"concept\": \"Seguro\", \"amount\": 50, \"spentOn\": \"%s\"}"
+                .formatted(month.minusMonths(2).atEndOfMonth()));
+
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.spent").value(10.0))
+                .andExpect(jsonPath("$.average").value(30.0));
+        as("ana", get(space + "/budget").param("month", month.minusMonths(1).toString()))
+                .andExpect(jsonPath("$.month").value(month.minusMonths(1).toString()))
+                .andExpect(jsonPath("$.spent").value(10.0))
+                .andExpect(jsonPath("$.average").value(50.0));
+        as("ana", get(space + "/expenses").param("month", month.minusMonths(2).toString()))
+                .andExpect(jsonPath("$", hasSize(1)));
+        for (String bad : new String[] {month.plusMonths(1).toString(), "1999-01", "ayer"}) {
+            as("ana", get(space + "/budget").param("month", bad)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void onlyOwnersSetAValidBudget() throws Exception {
+        join("luis", invite()).andExpect(status().isOk());
+        as("luis", json(put(space + "/budget"), "{\"amount\": 100}")).andExpect(status().isForbidden());
+        as("luis", delete(space + "/budget")).andExpect(status().isForbidden());
+        as("luis", get(space + "/budget")).andExpect(status().isOk());
+        as("luis", json(post(space + "/expenses"), "{\"concept\": \"Luz\", \"amount\": 40}"))
+                .andExpect(status().isCreated());
+
+        String unknown =
+                "{\"amount\": 10, \"shares\": [{\"placeId\": \"%s\", \"percentage\": 5}]}".formatted(UUID.randomUUID());
+        for (String bad : new String[] {"{}", "{\"amount\": 0}", "{\"amount\": 1.234}", unknown}) {
+            as("ana", json(put(space + "/budget"), bad)).andExpect(status().isBadRequest());
+        }
+        for (String bad : new String[] {
+            "{\"concept\": \" \", \"amount\": 1}",
+            "{\"concept\": \"Luz\"}",
+            "{\"concept\": \"Luz\", \"amount\": -1}",
+            "{\"concept\": \"Luz\", \"amount\": 1, \"spentOn\": \"2999-01-01\"}",
+            "{\"concept\": \"Luz\", \"amount\": 1, \"spentOn\": \"0026-01-01\"}"
+        }) {
+            as("ana", json(post(space + "/expenses"), bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors").isNotEmpty());
+        }
+    }
+
+    @Test
     void customFieldsAreValidatedSearchedAndRemovedEverywhere() throws Exception {
         String field = JsonPath.read(
                 body(as("ana", json(post(space + "/fields"), "{\"name\": \"Garantía\", \"type\": \"DATE\"}"))
@@ -539,6 +684,16 @@ class AlmacenApiTest {
     private String addToList(String request) throws Exception {
         return JsonPath.read(
                 body(as("ana", json(post(space + "/shopping"), request)).andExpect(status().isCreated())), "$.id");
+    }
+
+    /** @return el id del gasto */
+    private String addExpense(String request) throws Exception {
+        return JsonPath.read(
+                body(as("ana", json(post(space + "/expenses"), request)).andExpect(status().isCreated())), "$.id");
+    }
+
+    private String purchaseId(String name) {
+        return jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM purchase WHERE name = ?", String.class, name);
     }
 
     /** @return la ruta del objeto del almacén */

@@ -1,0 +1,216 @@
+<p class="ht-visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+@if (problem(); as p) {
+  <div class="placeholder" role="alert">
+    <p>{{ p.message }}</p>
+    <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
+  </div>
+} @else if (data(); as d) {
+  <header class="head">
+    <div class="month">
+      <button type="button" class="step" aria-label="Mes anterior" (click)="move(-1)">←</button>
+      <h3 aria-live="polite">{{ monthName(d.month) }}</h3>
+      <button
+        type="button"
+        class="step"
+        aria-label="Mes siguiente"
+        [disabled]="isCurrent()"
+        (click)="move(1)"
+      >
+        →
+      </button>
+    </div>
+    @if (isCurrent() && owner() && d.budget !== null) {
+      <button type="button" class="button button-ghost" (click)="openBudget()">
+        Cambiar presupuesto
+      </button>
+    }
+  </header>
+
+  @if (isCurrent() && d.budget === null) {
+    <div class="empty">
+      @if (owner()) {
+        <p>Di cuánto quieres gastar al mes y verás cuánto queda y si te llega para la lista.</p>
+        <button type="button" class="button button-primary" (click)="openBudget()">
+          Poner presupuesto
+        </button>
+      } @else {
+        <p>Este espacio aún no tiene presupuesto. Lo pone un propietario.</p>
+      }
+    </div>
+  }
+
+  <dl class="figures">
+    <div>
+      <dt>Gastado</dt>
+      <dd>{{ d.spent | currency: 'EUR' }}</dd>
+      @if (d.budget !== null) {
+        <dd class="note">de {{ d.budget | currency: 'EUR' }}</dd>
+      }
+    </div>
+    @if (d.available !== null && d.afterList !== null) {
+      <div>
+        <dt>Disponible</dt>
+        <dd [class.over]="d.available < 0">{{ d.available | currency: 'EUR' }}</dd>
+        @if (d.available < 0) {
+          <dd class="note">Te has pasado</dd>
+        }
+      </div>
+      <div>
+        <dt>Si compras toda la lista</dt>
+        <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
+        <dd class="note">
+          @if (d.afterList < 0) {
+            No llega: la
+          } @else {
+            La
+          }
+          lista suma {{ d.listed | currency: 'EUR' }}
+        </dd>
+      </div>
+    }
+    @if (d.average !== null) {
+      <div>
+        <dt>Media al mes</dt>
+        <dd>{{ d.average | currency: 'EUR' }}</dd>
+        <dd class="note">Últimos meses completos</dd>
+      </div>
+    }
+  </dl>
+
+  @if (missing().length > 0) {
+    <p class="hint">Sin contar {{ missing().join(' ni ') }}.</p>
+  }
+
+  @if (d.shares.length > 0) {
+    <section aria-labelledby="shares-title">
+      <h4 id="shares-title">Por lugares</h4>
+      <ul class="list">
+        @for (share of d.shares; track share.placeId) {
+          <li class="share">
+            <span class="name">
+              <strong>{{ share.name ?? 'Común' }}</strong>
+              <small>{{ share.percentage }} % · {{ share.budget | currency: 'EUR' }}</small>
+            </span>
+            <span class="amounts">
+              <span [class.over]="share.available! < 0">
+                {{ share.available! < 0 ? 'Faltan' : 'Quedan' }}
+                {{ abs(share.available!) | currency: 'EUR' }}
+              </span>
+              @if (share.listed > 0) {
+                <small [class.over]="share.afterList! < 0">
+                  {{ share.afterList | currency: 'EUR' }} con la lista
+                </small>
+              }
+            </span>
+            <span class="bar" aria-hidden="true">
+              <span [class.full]="share.available! < 0" [style.width.%]="used(share)"></span>
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else if (d.places.length > 0) {
+    <section aria-labelledby="places-title">
+      <h4 id="places-title">Gasto por lugar</h4>
+      <ul class="list">
+        @for (place of d.places; track place.name) {
+          <li>
+            <span class="name">{{ place.name ?? 'Sin lugar' }}</span>
+            <span class="money">{{ place.total | currency: 'EUR' }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section aria-labelledby="expenses-title">
+    <div class="section-head">
+      <h4 id="expenses-title">Otros gastos</h4>
+      <button type="button" class="button button-ghost" (click)="openExpense()">
+        Apuntar gasto
+      </button>
+    </div>
+    @if (expenses().length === 0) {
+      <p class="hint">
+        Aquí van los que no vienen de la lista de compras, como una reparación o un recibo.
+      </p>
+    } @else {
+      <ul class="list">
+        @for (expense of expenses(); track expense.id) {
+          <li>
+            <span class="name">
+              <strong>{{ expense.concept }}</strong>
+              <small>
+                {{ expense.spentOn | date: 'd/M/y' }}
+                @if (expense.location) {
+                  · {{ expense.location }}
+                }
+              </small>
+            </span>
+            <span class="money">{{ expense.amount | currency: 'EUR' }}</span>
+            @if (deleting() === expense.id) {
+              <button
+                type="button"
+                class="button button-danger button-sm"
+                [disabled]="busy()"
+                (click)="removeExpense(expense)"
+              >
+                Sí, borrar
+              </button>
+              <button
+                type="button"
+                class="button button-ghost button-sm"
+                (click)="deleting.set(null)"
+              >
+                No
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="button button-danger-ghost button-sm"
+                [attr.aria-label]="'Borrar el gasto ' + expense.concept"
+                (click)="deleting.set(expense.id)"
+              >
+                Borrar
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (expenseProblem(); as message) {
+      <p class="alert alert-error" role="alert">{{ message }}</p>
+    }
+  </section>
+} @else {
+  <div class="placeholder" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    Echando cuentas…
+  </div>
+}
+
+<ht-dialog #budgetDialog heading="Presupuesto mensual" (closed)="editing.set(false)">
+  <!-- Se crea al abrir: así parte siempre de lo que hay guardado. -->
+  @if (editing() && data(); as d) {
+    <ht-budget-form
+      [current]="d"
+      [places]="places()"
+      [busy]="busy()"
+      [problem]="dialogProblem()"
+      (submitted)="saveBudget($event)"
+      (removed)="removeBudget()"
+      (cancelled)="budgetDialog.close()"
+    />
+  }
+</ht-dialog>
+
+<ht-dialog #expenseDialog heading="Apuntar un gasto">
+  <ht-expense-form
+    [places]="places()"
+    [busy]="busy()"
+    [problem]="dialogProblem()"
+    (submitted)="addExpense($event)"
+    (cancelled)="expenseDialog.close()"
+  />
+</ht-dialog>

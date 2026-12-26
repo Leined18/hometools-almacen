@@ -2,8 +2,10 @@ package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.Place;
+import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
+import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.util.List;
@@ -21,15 +23,24 @@ public class PlaceService {
     private final PlaceRepository places;
     private final ItemRepository items;
     private final ShoppingRepository shopping;
+    private final PurchaseRepository purchases;
+    private final ExpenseRepository expenses;
     private final SpaceRepository spaces;
     private final SpaceAccess access;
     private final PlaceDirectory directory;
 
     public PlaceService(
-            PlaceRepository places, ItemRepository items, ShoppingRepository shopping, SpaceRepository spaces) {
+            PlaceRepository places,
+            ItemRepository items,
+            ShoppingRepository shopping,
+            PurchaseRepository purchases,
+            ExpenseRepository expenses,
+            SpaceRepository spaces) {
         this.places = places;
         this.items = items;
         this.shopping = shopping;
+        this.purchases = purchases;
+        this.expenses = expenses;
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.directory = new PlaceDirectory(places, spaces);
@@ -56,9 +67,11 @@ public class PlaceService {
         access.requireOwner(spaceId, userId);
         spaces.lock(spaceId);
         List<Place> existing = places.findBySpace(spaceId);
-        Place renamed = require(existing, placeId).renamed(name);
+        Place current = require(existing, placeId);
+        Place renamed = current.renamed(name);
         ensureFree(existing.stream().filter(p -> !p.id().equals(placeId)).toList(), name);
         places.save(renamed);
+        moveSpending(spaceId, current.name(), renamed.name());
         // El lugar también se busca: hay que rehacer el texto de búsqueda de sus objetos.
         items.findInPlace(spaceId, renamed.name()).forEach(items::save);
         AUDIT.info("place.renamed id={} space={} by={}", placeId, spaceId, userId);
@@ -84,8 +97,17 @@ public class PlaceService {
             items.save(item.withDetails(item.details().withLocation(target), item.updatedAt()));
         }
         shopping.movePlace(spaceId, place.name(), target);
+        if (target != null) {
+            moveSpending(spaceId, place.name(), target);
+        }
         places.delete(placeId);
         AUDIT.info("place.deleted id={} space={} by={}", placeId, spaceId, userId);
+    }
+
+    /** Lo ya gastado sigue contando en el presupuesto del mismo lugar. */
+    private void moveSpending(UUID spaceId, String location, String newLocation) {
+        purchases.movePlace(spaceId, location, newLocation);
+        expenses.movePlace(spaceId, location, newLocation);
     }
 
     private static Place require(List<Place> places, UUID id) {

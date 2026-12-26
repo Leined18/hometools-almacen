@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Una compra hecha, tal como fue. No cambia aunque después se edite el objeto.
+ * Una compra hecha, tal como fue. No cambia aunque después se edite el objeto; solo se puede corregir el importe.
  *
  * @param total lo pagado; {@code null} si no se apuntó
  */
@@ -24,6 +24,11 @@ public record Purchase(
     public Purchase {
         ShoppingDetails.checkQuantity(quantity);
         total = Money.check("total", total);
+    }
+
+    /** Para corregir lo que se pagó. */
+    public Purchase withTotal(BigDecimal newTotal) {
+        return new Purchase(id, spaceId, itemId, name, category, location, quantity, unit, newTotal, purchasedAt);
     }
 
     /** Lo que se acaba de guardar en el almacén. */

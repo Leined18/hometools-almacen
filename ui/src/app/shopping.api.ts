@@ -84,6 +84,11 @@ export class ShoppingApi {
     return this.http.post<Item>(`${this.base}/shopping/${entry.id}/purchase`, input);
   }
 
+  /** Corrige lo que se pagó; no cambia el precio del objeto. */
+  correctTotal(purchase: Purchase, total: number | null): Observable<Purchase> {
+    return this.http.put<Purchase>(`${this.base}/purchases/${purchase.id}/total`, { total });
+  }
+
   history(spaceId: string, page: number): Observable<PageOf<Purchase>> {
     const params = new HttpParams().set('page', page);
     return this.http.get<PageOf<Purchase>>(`${this.base}/spaces/${spaceId}/purchases`, { params });

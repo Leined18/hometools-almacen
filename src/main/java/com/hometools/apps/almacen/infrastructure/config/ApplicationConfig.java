@@ -1,11 +1,14 @@
 package com.hometools.apps.almacen.infrastructure.config;
 
+import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.domain.port.BudgetRepository;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
+import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
@@ -16,6 +19,8 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.time.Clock;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -53,8 +58,13 @@ class ApplicationConfig {
 
     @Bean
     PlaceService placeService(
-            PlaceRepository places, ItemRepository items, ShoppingRepository shopping, SpaceRepository spaces) {
-        return new PlaceService(places, items, shopping, spaces);
+            PlaceRepository places,
+            ItemRepository items,
+            ShoppingRepository shopping,
+            PurchaseRepository purchases,
+            ExpenseRepository expenses,
+            SpaceRepository spaces) {
+        return new PlaceService(places, items, shopping, purchases, expenses, spaces);
     }
 
     @Bean
@@ -66,6 +76,19 @@ class ApplicationConfig {
             SpaceRepository spaces,
             Clock clock) {
         return new ShoppingService(shopping, purchases, items, places, spaces, clock);
+    }
+
+    @Bean
+    BudgetService budgetService(
+            BudgetRepository budgets,
+            ExpenseRepository expenses,
+            PurchaseRepository purchases,
+            ShoppingRepository shopping,
+            PlaceRepository places,
+            SpaceRepository spaces,
+            Clock clock,
+            @Value("${hometools.time-zone}") ZoneId zone) {
+        return new BudgetService(budgets, expenses, purchases, shopping, places, spaces, clock, zone);
     }
 
     @Bean

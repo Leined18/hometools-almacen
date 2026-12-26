@@ -2,16 +2,26 @@ package com.hometools.apps.almacen.domain.port;
 
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.Purchase;
+import com.hometools.apps.almacen.domain.model.Spending;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 /** Puerto de salida: histórico de lo comprado. */
 public interface PurchaseRepository {
 
-    void add(Purchase purchase);
+    void save(Purchase purchase);
+
+    Optional<Purchase> findById(UUID id);
 
     /** Primero lo más reciente. */
     Page<Purchase> findBySpace(UUID spaceId, int page, int size);
 
     Optional<Purchase> findLast(UUID itemId);
+
+    /** @param to no incluido */
+    List<Spending> spentByPlace(UUID spaceId, Instant from, Instant to);
+
+    void movePlace(UUID spaceId, String location, String newLocation);
 }

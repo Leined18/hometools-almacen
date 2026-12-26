@@ -89,6 +89,18 @@
         <span class="muted">· {{ total().unpriced }} sin precio</span>
       }
     </p>
+    @if (balance(); as b) {
+      <p class="summary">
+        <span>
+          Quedan
+          <strong [class.over]="b.available! < 0">{{ b.available | currency: 'EUR' }}</strong>
+          este mes
+        </span>
+        <span [class.over]="b.afterList! < 0">
+          · {{ b.afterList | currency: 'EUR' }} si lo compras todo
+        </span>
+      </p>
+    }
     @for (group of groups(); track group.title) {
       @if (group.title) {
         <h3 class="group-title">{{ group.title }}</h3>

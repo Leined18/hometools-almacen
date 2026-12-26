@@ -8,6 +8,8 @@ HomeTools, la familia del hogar de VitaTools.
   defina cada espacio.
 - **Lista de compras** por lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
+- **Presupuesto mensual** del espacio, repartido por lugares si se quiere: cuánto se ha gastado, cuánto queda y si llega
+  para la lista. Admite gastos sueltos, como una reparación. Avisa, nunca impide comprar.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -56,6 +58,11 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
 | `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
+| `PUT` | `/api/v1/purchases/{id}/total` | miembros | corrige lo pagado: `{"total": 6.60}` |
+| `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual); de los pasados, solo el gasto |
+| `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
+| `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Fontanero", "amount": 60}` |
+| `DELETE` | `/api/v1/expenses/{id}` | miembros | |
 | `GET` | `/search?q=&limit=` | cualquiera | buscador universal (ADR-006 de VitaTools), en todos mis espacios |
 
 La cantidad es siempre un entero en la medida del objeto (`UNIT`, `GRAM`, `MILLILITER`); el precio va por unidad, kilo o
@@ -138,6 +145,7 @@ Dentro del portal el login se abre en una ventana emergente (una redirección sa
 | `AUTH0_ROLES_CLAIM` | `permissions` | claim con los roles |
 | `AUTH0_JWK_SET_URI` | `<emisor>/.well-known/jwks.json` | otra URL para las claves públicas |
 | `HOMETOOLS_CORS_ALLOWED_ORIGINS` | 4200, 8080, 8091 de localhost | orígenes permitidos |
+| `HOMETOOLS_TIME_ZONE` | `Europe/Madrid` | dónde empieza y acaba cada mes del presupuesto |
 | `MANAGEMENT_PORT` | `9091` | puerto interno de Actuator (salud y métricas) |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | `5000` | cuánto espera una conexión a la base de datos antes de fallar |
 | `TRACING_SAMPLING_PROBABILITY` | `1.0` | proporción de peticiones con traza |
@@ -150,25 +158,25 @@ Dentro del portal el login se abre en una ventana emergente (una redirección sa
 Hexagonal: el dominio no depende de Spring.
 
 ```
-domain/          Space, Member, InvitationCode, CustomField, Place, Item, ShoppingEntry, Purchase... y los puertos de salida
-application/     SpaceService, CustomFieldService, PlaceService, ItemService, ShoppingService (casos de uso),
+domain/          Space, Member, InvitationCode, CustomField, Place, Item, ShoppingEntry, Purchase, Budget... y los puertos de salida
+application/     SpaceService, CustomFieldService, PlaceService, ItemService, ShoppingService, BudgetService (casos de uso),
                  SpaceAccess (quién puede qué) y Restocker (qué se repone solo)
 infrastructure/
   persistence/   JPA y los adaptadores de los puertos
   web/           controladores REST, buscador, manifiesto, Problem Details, ETags
   config/        seguridad OIDC, CORS, OpenAPI
-ui/              Angular 22 sin router: almacen (marco), inventory (objetos), shopping* y purchase* (compras), space-* (espacios)
+ui/              Angular 22 sin router: almacen (marco), inventory (objetos), shopping* y purchase* (compras), budget* y expense* (presupuesto), space-* (espacios)
 ```
 
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
-[ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades).
+[ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
 
 ## Datos y privacidad
 
 - Se guarda lo mínimo de cada persona: su identificador de Auth0 (`sub`) y el nombre que elija para su grupo. Al salir
   del espacio se borran los dos. El correo no se pide ni se guarda, y el `sub` no se expone en la API.
 - De las invitaciones solo se guarda la huella SHA-256 del código.
-- El histórico de compras no guarda quién compró: no hace falta para llevar las cuentas de la casa.
+- El histórico de compras y los gastos no guardan quién los hizo: no hace falta para llevar las cuentas de la casa.
 - El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
 - Lo que se busca no se guarda ni se escribe en los logs.
 - Los objetos se guardan sin cifrar por campo (no son datos de salud): cifra el disco del servidor.

@@ -38,6 +38,8 @@ spring:
           issuer-uri: ${AUTH0_ISSUER_URI:https://leined-dev.eu.auth0.com/}
 
 hometools:
+  # Dónde empieza y acaba cada mes del presupuesto.
+  time-zone: ${HOMETOOLS_TIME_ZONE:Europe/Madrid}
   security:
     audience: ${AUTH0_AUDIENCE:https://health-tools-api}
     roles-claim: ${AUTH0_ROLES_CLAIM:permissions}
