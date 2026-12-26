@@ -39,22 +39,30 @@
       />
       <small id="err-location" class="field-error">{{ errorFor('location') }}</small>
     </label>
-    <label class="field">
-      <span>Cantidad <abbr title="obligatorio">*</abbr></span>
-      <input
-        formControlName="quantity"
-        inputmode="numeric"
-        autocomplete="off"
-        [attr.aria-invalid]="!!errorFor('quantity')"
-        aria-describedby="err-quantity"
-      />
+    <div class="field">
+      <span id="item-quantity">Cantidad <abbr title="obligatorio">*</abbr></span>
+      <div class="amount">
+        <input
+          formControlName="quantity"
+          inputmode="decimal"
+          autocomplete="off"
+          aria-labelledby="item-quantity"
+          [attr.aria-invalid]="!!errorFor('quantity')"
+          aria-describedby="err-quantity"
+        />
+        <select formControlName="unit" aria-label="Medida">
+          @for (key of unitKeys; track key) {
+            <option [value]="key">{{ units[key].label }}</option>
+          }
+        </select>
+      </div>
       <small id="err-quantity" class="field-error">{{ errorFor('quantity') }}</small>
-    </label>
+    </div>
     <label class="field">
-      <span>Avisar cuando queden</span>
+      <span>Avisar cuando queden ({{ units[form.controls.unit.value].label }})</span>
       <input
         formControlName="minQuantity"
-        inputmode="numeric"
+        inputmode="decimal"
         autocomplete="off"
         placeholder="Sin aviso"
         [attr.aria-invalid]="!!errorFor('minQuantity')"
@@ -63,7 +71,7 @@
       <small id="err-minQuantity" class="field-error">{{ errorFor('minQuantity') }}</small>
     </label>
     <label class="field">
-      <span>Precio por unidad (€)</span>
+      <span>Precio {{ priceLabel() }} (€)</span>
       <input
         formControlName="price"
         inputmode="decimal"

@@ -12,15 +12,19 @@ import { initialHash, itemIdFromHash } from './deep-link';
 import { Dialog } from './dialog';
 import { Inventory } from './inventory';
 import { Item, ItemsApi } from './items.api';
+import { Purchases } from './purchases';
+import { Shopping } from './shopping';
 import { SpaceSettings } from './space-settings';
 import { SpaceStart } from './space-start';
 import { CustomField, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-/** Une las piezas con sesión iniciada: elegir espacio, sus ajustes, su inventario y los enlaces directos. */
+type View = 'items' | 'shopping' | 'purchases';
+
+/** Une las piezas con sesión iniciada: elegir espacio, sus ajustes, su inventario, sus compras y los enlaces directos. */
 @Component({
   selector: 'ht-almacen',
-  imports: [Dialog, Inventory, SpaceSettings, SpaceStart],
+  imports: [Dialog, Inventory, Purchases, Shopping, SpaceSettings, SpaceStart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (linkError()) {
@@ -63,14 +67,37 @@ import { SpacesStore } from './spaces.store';
             </button>
           </div>
 
-          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. -->
-          @for (s of [space]; track s.id) {
-            <ht-inventory
-              [space]="s"
-              [fields]="fields()"
-              [linked]="linked()"
-              (linkShown)="linked.set(null)"
-            />
+          <nav class="tabs views" aria-label="Secciones del almacén">
+            @for (option of views; track option.id) {
+              <button
+                type="button"
+                class="tab"
+                [attr.aria-pressed]="view() === option.id"
+                (click)="view.set(option.id)"
+              >
+                {{ option.name }}
+              </button>
+            }
+          </nav>
+
+          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. Tampoco si cambian los lugares. -->
+          @for (key of [space.id + placesVersion()]; track key) {
+            @switch (view()) {
+              @case ('items') {
+                <ht-inventory
+                  [space]="space"
+                  [fields]="fields()"
+                  [linked]="linked()"
+                  (linkShown)="linked.set(null)"
+                />
+              }
+              @case ('shopping') {
+                <ht-shopping [space]="space" />
+              }
+              @case ('purchases') {
+                <ht-purchases [space]="space" />
+              }
+            }
           }
 
           <!-- El contenido se crea al abrir: así las personas del espacio están al día. -->
@@ -80,6 +107,7 @@ import { SpacesStore } from './spaces.store';
                 [space]="space"
                 [fields]="fields()"
                 (fieldsChanged)="reloadFields()"
+                (placesChanged)="placesChanged()"
                 (removed)="settings.close()"
               />
             }
@@ -111,6 +139,13 @@ export class Almacen {
   protected readonly fields = signal<CustomField[]>([]);
   protected readonly linked = signal<Item | null>(null);
   protected readonly linkError = signal(false);
+  protected readonly views: { id: View; name: string }[] = [
+    { id: 'items', name: 'Objetos' },
+    { id: 'shopping', name: 'Lista de compras' },
+    { id: 'purchases', name: 'Comprado' },
+  ];
+  protected readonly view = signal<View>('items');
+  protected readonly placesVersion = signal(0);
   protected readonly settingsOpen = signal(false);
 
   constructor() {
@@ -136,6 +171,10 @@ export class Almacen {
     dialog.open();
   }
 
+  protected placesChanged(): void {
+    this.placesVersion.update((n) => n + 1);
+  }
+
   protected reloadFields(): void {
     this.fieldsRefresh.update((n) => n + 1);
   }
@@ -149,6 +188,7 @@ export class Almacen {
     this.itemsApi.get(id).subscribe({
       next: (item) => {
         this.store.select(item.spaceId);
+        this.view.set('items');
         this.linked.set(item);
       },
       error: () => this.linkError.set(true),

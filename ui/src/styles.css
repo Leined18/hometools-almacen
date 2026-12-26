@@ -291,6 +291,7 @@ h3 {
   text-decoration: none;
 }
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   min-height: 42px;
@@ -303,6 +304,7 @@ h3 {
   resize: vertical;
 }
 .field input:focus,
+.field select:focus,
 .field textarea:focus {
   border-color: var(--ht-color-primary);
   box-shadow: var(--ht-focus-ring);
@@ -315,6 +317,30 @@ h3 {
   min-height: 1.2em;
   color: var(--ht-color-danger);
   font-size: 0.82rem;
+}
+
+.field select {
+  min-height: 44px;
+}
+.amount {
+  display: flex;
+  gap: 8px;
+}
+.amount select {
+  flex: 0 0 84px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+}
+.push-left {
+  margin-right: auto;
 }
 
 /* Detalle */
@@ -359,6 +385,16 @@ h3 {
   font-size: 1.1rem;
   font-weight: 650;
   cursor: pointer;
+}
+.views {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 20px;
+}
+.views .tab {
+  flex: 1 1 auto;
+  padding: 0 clamp(10px, 3vw, 18px);
+  white-space: nowrap;
 }
 .start {
   max-width: 480px;

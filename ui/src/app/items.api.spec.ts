@@ -23,6 +23,7 @@ describe('ItemsApi', () => {
         q: ' taladro ',
         category: '',
         location: 'Garaje',
+        unplaced: false,
         low: false,
         page: 2,
         size: 24,

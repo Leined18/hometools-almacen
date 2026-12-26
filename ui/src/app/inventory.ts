@@ -16,9 +16,22 @@ import { ItemDetail } from './item-detail';
 import { ItemForm } from './item-form';
 import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
 import { toUiProblem, UiProblem } from './problem';
+import { ShoppingApi } from './shopping.api';
 import { CustomField, Space } from './spaces.api';
+import { formatQuantity } from './units';
 
-const EMPTY_QUERY: ItemQuery = { q: '', category: '', location: '', low: false, page: 0, size: 24 };
+const EMPTY_QUERY: ItemQuery = {
+  q: '',
+  category: '',
+  location: '',
+  unplaced: false,
+  low: false,
+  page: 0,
+  size: 24,
+};
+
+/** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */
+const NO_PLACE = ' ';
 const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0 };
 
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
@@ -37,6 +50,7 @@ export class Inventory {
   readonly linkShown = output<void>();
 
   private readonly api = inject(ItemsApi);
+  private readonly shopping = inject(ShoppingApi);
   private readonly detailDialog = viewChild.required<Dialog>('detailDialog');
   private readonly formDialog = viewChild.required<Dialog>('formDialog');
   private readonly deleteDialog = viewChild.required<Dialog>('deleteDialog');
@@ -51,13 +65,17 @@ export class Inventory {
   protected readonly page = signal<PageOf<Item> | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly selected = signal<Item | null>(null);
+  /** Qué pasó al añadir a la lista lo que se está viendo. */
+  protected readonly listed = signal<string | null>(null);
+  protected readonly noPlace = NO_PLACE;
+  protected readonly quantity = formatQuantity;
   protected readonly editing = signal<Item | null>(null);
   protected readonly busy = signal(false);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
   protected readonly announcement = signal('');
   protected readonly filtered = computed(() => {
-    const { q, category, location, low } = this.query();
-    return !!(q || category || location || low);
+    const { q, category, location, unplaced, low } = this.query();
+    return !!(q || category || location || unplaced || low);
   });
 
   constructor() {
@@ -117,6 +135,10 @@ export class Inventory {
     this.query.update((query) => ({ ...query, ...change, page: 0 }));
   }
 
+  protected filterPlace(value: string): void {
+    this.filter({ location: value.trim(), unplaced: value === NO_PLACE });
+  }
+
   protected clearFilters(search: HTMLInputElement): void {
     search.value = '';
     this.query.set(EMPTY_QUERY);
@@ -133,17 +155,32 @@ export class Inventory {
   // --- Ficha y cantidad ---
   protected open(item: Item): void {
     this.selected.set(item);
+    this.listed.set(null);
     this.detailDialog().open();
   }
 
-  protected adjust(item: Item, delta: number): void {
+  /** Lo añade a la lista de compras con los datos que ya tiene. */
+  protected addToList(item: Item): void {
+    this.shopping.add(this.spaceId(), { name: item.name }).subscribe({
+      next: () => this.listed.set('Añadido a la lista de compras.'),
+      error: (err) => this.listed.set(toUiProblem(err).message),
+    });
+  }
+
+  /** Los gramos y mililitros van de 100 en 100, sin bajar de cero. */
+  protected step(item: Item, direction: 1 | -1): void {
+    const size = item.unit === 'UNIT' ? 1 : 100;
+    this.adjust(item, direction === 1 ? size : -Math.min(size, item.quantity));
+  }
+
+  private adjust(item: Item, delta: number): void {
     this.api.adjustQuantity(item, delta).subscribe({
       next: (saved) => {
         this.page.update(
           (page) =>
             page && { ...page, items: page.items.map((i) => (i.id === saved.id ? saved : i)) },
         );
-        this.announcement.set(`${saved.name}: ${saved.quantity}`);
+        this.announcement.set(`${saved.name}: ${formatQuantity(saved.quantity, saved.unit)}`);
         if (saved.low !== item.low) {
           this.facets.update((f) => ({ ...f, lowCount: f.lowCount + (saved.low ? 1 : -1) }));
         }
