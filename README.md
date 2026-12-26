@@ -4,7 +4,10 @@
 HomeTools, la familia del hogar de VitaTools.
 
 - **Espacios** compartidos: una casa o una empresa. Se entra con un código de invitación de un solo uso.
-- **Objetos** con cantidad, lugar, categoría, precio, notas y los **campos propios** que defina cada espacio.
+- **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
+  defina cada espacio.
+- **Lista de compras** por lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
+  el histórico. Lo que empieza a escasear se apunta solo.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -42,12 +45,21 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/members/{memberId}` | propietarios | cambiar el rol; sacar. Cualquiera puede salir él mismo |
 | `GET` | `/api/v1/spaces/{id}/fields` | miembros | campos propios |
 | `POST`, `DELETE` | `/api/v1/spaces/{id}/fields[/{fieldId}]` | propietarios | borrar uno borra sus valores |
-| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&low=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas |
-| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías y lugares en uso, y cuántos objetos quedan poco |
+| `GET`, `POST` | `/api/v1/spaces/{id}/places` | miembros | lugares; también se crean solos al escribirlos en un objeto |
+| `PUT`, `DELETE` | `/api/v1/spaces/{id}/places/{placeId}` | propietarios | renombrar; borrar pasa sus cosas a `?moveTo=` o las deja sin colocar |
+| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas |
+| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso, lugares, y cuántos objetos quedan poco |
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
+| `GET`, `POST` | `/api/v1/spaces/{id}/shopping` | miembros | lo pendiente; para añadir basta `name`: lo demás se toma del objeto que se llame igual |
+| `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
+| `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera"}`; devuelve el objeto |
+| `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
 | `GET` | `/search?q=&limit=` | cualquiera | buscador universal (ADR-006 de VitaTools), en todos mis espacios |
+
+La cantidad es siempre un entero en la medida del objeto (`UNIT`, `GRAM`, `MILLILITER`); el precio va por unidad, kilo o
+litro.
 
 Los errores siguen Problem Details (RFC 9457), con `errors` por campo y `traceId`.
 
@@ -138,22 +150,25 @@ Dentro del portal el login se abre en una ventana emergente (una redirección sa
 Hexagonal: el dominio no depende de Spring.
 
 ```
-domain/          Space, Member, InvitationCode, CustomField, Item... y los puertos de salida
-application/     SpaceService, CustomFieldService, ItemService (casos de uso) y SpaceAccess (quién puede qué)
+domain/          Space, Member, InvitationCode, CustomField, Place, Item, ShoppingEntry, Purchase... y los puertos de salida
+application/     SpaceService, CustomFieldService, PlaceService, ItemService, ShoppingService (casos de uso),
+                 SpaceAccess (quién puede qué) y Restocker (qué se repone solo)
 infrastructure/
   persistence/   JPA y los adaptadores de los puertos
   web/           controladores REST, buscador, manifiesto, Problem Details, ETags
   config/        seguridad OIDC, CORS, OpenAPI
-ui/              Angular 22 sin router: almacen (marco), inventory (objetos), space-* (espacios)
+ui/              Angular 22 sin router: almacen (marco), inventory (objetos), shopping* y purchase* (compras), space-* (espacios)
 ```
 
-Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones).
+Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
+[ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades).
 
 ## Datos y privacidad
 
 - Se guarda lo mínimo de cada persona: su identificador de Auth0 (`sub`) y el nombre que elija para su grupo. Al salir
   del espacio se borran los dos. El correo no se pide ni se guarda, y el `sub` no se expone en la API.
 - De las invitaciones solo se guarda la huella SHA-256 del código.
+- El histórico de compras no guarda quién compró: no hace falta para llevar las cuentas de la casa.
 - El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
 - Lo que se busca no se guarda ni se escribe en los logs.
 - Los objetos se guardan sin cifrar por campo (no son datos de salud): cifra el disco del servidor.
