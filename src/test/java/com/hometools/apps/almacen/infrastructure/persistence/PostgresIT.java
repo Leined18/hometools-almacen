@@ -1,18 +1,23 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.NewShoppingEntry;
 import com.hometools.apps.almacen.application.NotFoundException;
+import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.model.FieldType;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
+import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +64,12 @@ class PostgresIT {
 
     @Autowired
     private ShoppingService shopping;
+
+    @Autowired
+    private PlaceService places;
+
+    @Autowired
+    private BudgetService budgets;
 
     private UUID spaceId;
 
@@ -153,6 +164,25 @@ class PostgresIT {
         inParallel(() -> items.create(spaceId, details("Vaso", 5, Map.of()).withLocation("Cocina"), ANA));
 
         assertThat(items.facets(spaceId, ANA).locations()).containsExactly("Cocina");
+    }
+
+    @Test
+    void addsUpTheMonthAndDeletesTheBudgetWithTheSpace() {
+        UUID kitchen = places.add(spaceId, "Cocina", ANA).id();
+        budgets.save(spaceId, new BigDecimal("100"), Map.of(kitchen, 50), ANA);
+        budgets.save(spaceId, new BigDecimal("200"), Map.of(kitchen, 60), ANA);
+        budgets.addExpense(spaceId, "Grifo", new BigDecimal("20.50"), "cocina", null, ANA);
+        UUID entry = shopping.add(
+                        spaceId, new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false), ANA)
+                .id();
+        shopping.purchase(entry, 1, null, "Cocina", ANA);
+
+        MonthSummary summary = budgets.summary(spaceId, null, ANA);
+
+        assertThat(summary.unpricedBought()).isEqualTo(1);
+        assertThat(summary.shares().getFirst().balance().available()).isEqualByComparingTo("99.50");
+        spaces.delete(spaceId, ANA);
+        assertThatThrownBy(() -> budgets.summary(spaceId, null, ANA)).isInstanceOf(NotFoundException.class);
     }
 
     private static ItemDetails details(String name, int quantity, Map<UUID, String> values) {

@@ -77,6 +77,10 @@ public final class ShoppingDtos {
             @Size(max = ItemDetails.LOCATION_MAX)
             String location) {}
 
+    public record TotalRequest(
+            @Schema(description = "Lo pagado de verdad, en euros; vacío si no se sabe")
+            BigDecimal total) {}
+
     public record ShoppingResponse(
             UUID id,
 

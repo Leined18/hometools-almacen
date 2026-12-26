@@ -1,0 +1,109 @@
+package com.hometools.apps.almacen.domain.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.hometools.apps.almacen.domain.model.MonthSummary.Balance;
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class BudgetTest {
+
+    private static final UUID SPACE = UUID.randomUUID();
+    private static final Place KITCHEN = new Place(UUID.randomUUID(), SPACE, "Cocina");
+    private static final Place BATH = new Place(UUID.randomUUID(), SPACE, "Baño");
+
+    @Test
+    void sharesCannotExceedTheWhole() {
+        assertThatThrownBy(() -> budget("400", Map.of(KITCHEN.id(), 60, BATH.id(), 41)))
+                .isInstanceOf(DomainValidationException.class);
+        assertThatThrownBy(() -> budget("400", Map.of(KITCHEN.id(), -1))).isInstanceOf(DomainValidationException.class);
+        assertThatThrownBy(() -> budget("0", Map.of())).isInstanceOf(DomainValidationException.class);
+        assertThat(budget("400", Map.of(KITCHEN.id(), 100, BATH.id(), 0)).shares())
+                .containsOnlyKeys(KITCHEN.id());
+    }
+
+    /** El ejemplo del plan: 400 € con la cocina al 60 %, 150 € gastados y 70 € en su lista. */
+    @Test
+    void tellsWhatIsLeftInEachPlaceAndInCommon() {
+        MonthSummary summary = summary(
+                budget("400", Map.of(KITCHEN.id(), 60)),
+                List.of(
+                        spending("Cocina", "100", 1),
+                        spending("Cocina", "50", 0),
+                        spending("Baño", "30", 0),
+                        spending(null, "10", 0)),
+                List.of(entry("Cocina", "70"), entry("Baño", "5"), entry("Cocina", null)));
+
+        assertThat(summary.shares()).hasSize(2);
+        assertBalance(summary.shares().get(0).balance(), "240", "150", "90", "20");
+        assertBalance(summary.shares().get(1).balance(), "160", "40", "120", "115");
+        assertThat(summary.shares().get(1).percentage()).isEqualTo(40);
+        assertBalance(summary.balance(), "400", "190", "210", "135");
+        assertThat(summary.unpricedBought()).isEqualTo(1);
+        assertThat(summary.unpricedListed()).isEqualTo(1);
+        assertThat(summary.places())
+                .extracting(MonthSummary.PlaceTotal::location)
+                .containsExactly("Cocina", "Baño", null);
+    }
+
+    @Test
+    void sharesAlwaysAddUpToTheBudget() {
+        MonthSummary summary = summary(budget("100.01", Map.of(KITCHEN.id(), 50, BATH.id(), 50)), List.of(), List.of());
+
+        assertThat(summary.shares())
+                .extracting(share -> share.balance().budget().toPlainString())
+                .containsExactly("50.00", "50.00", "0.01");
+    }
+
+    @Test
+    void withoutABudgetThereIsOnlySpending() {
+        MonthSummary summary = summary(null, List.of(spending("Cocina", "12.50", 0)), List.of());
+
+        assertThat(summary.balance().spent()).isEqualByComparingTo("12.50");
+        assertThat(summary.balance().available()).isNull();
+        assertThat(summary.balance().afterList()).isNull();
+        assertThat(summary.shares()).isEmpty();
+    }
+
+    @Test
+    void theAverageIgnoresTheMonthsBeforeTheFirstExpense() {
+        assertThat(average("0", "0", "0")).isNull();
+        assertThat(average("0", "100", "50")).isEqualByComparingTo("75");
+        assertThat(average("100", "0", "0")).isEqualByComparingTo("33.33");
+    }
+
+    private static BigDecimal average(String... totals) {
+        return MonthSummary.averageOf(
+                List.of(totals).stream().map(BigDecimal::new).toList());
+    }
+
+    private static MonthSummary summary(Budget budget, List<Spending> spending, List<ShoppingDetails> list) {
+        return MonthSummary.of(YearMonth.of(2026, 12), budget, List.of(BATH, KITCHEN), spending, list, null);
+    }
+
+    private static Budget budget(String amount, Map<UUID, Integer> shares) {
+        return new Budget(SPACE, new BigDecimal(amount), shares);
+    }
+
+    private static Spending spending(String location, String total, long unpriced) {
+        return new Spending(location, new BigDecimal(total), unpriced);
+    }
+
+    private static ShoppingDetails entry(String location, String price) {
+        BigDecimal amount = price == null ? null : new BigDecimal(price);
+        return new ShoppingDetails("Algo", null, location, 1, null, amount, null, null, false);
+    }
+
+    private static void assertBalance(
+            Balance balance, String budget, String spent, String available, String afterList) {
+        assertThat(balance.budget()).isEqualByComparingTo(budget);
+        assertThat(balance.spent()).isEqualByComparingTo(spent);
+        assertThat(balance.available()).isEqualByComparingTo(available);
+        assertThat(balance.afterList()).isEqualByComparingTo(afterList);
+    }
+}

@@ -2,7 +2,10 @@ package com.hometools.apps.almacen.infrastructure.persistence;
 
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.Purchase;
+import com.hometools.apps.almacen.domain.model.Spending;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -22,8 +25,23 @@ class PurchaseRepositoryAdapter implements PurchaseRepository {
     }
 
     @Override
-    public void add(Purchase purchase) {
+    public void save(Purchase purchase) {
         jpa.saveAndFlush(new PurchaseJpaEntity(purchase));
+    }
+
+    @Override
+    public Optional<Purchase> findById(UUID id) {
+        return jpa.findById(id).map(PurchaseJpaEntity::toDomain);
+    }
+
+    @Override
+    public List<Spending> spentByPlace(UUID spaceId, Instant from, Instant to) {
+        return jpa.spentByPlace(spaceId, from, to);
+    }
+
+    @Override
+    public void movePlace(UUID spaceId, String location, String newLocation) {
+        jpa.movePlace(spaceId, location, newLocation);
     }
 
     @Override

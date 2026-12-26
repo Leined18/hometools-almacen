@@ -135,7 +135,7 @@ public class ShoppingService {
         // Se crea antes de cambiar nada: valida la cantidad y el importe.
         Purchase.of(item, quantity, total, now);
         Item stocked = items.save(item.withDetails(item.details().restocked(quantity, total, place), now));
-        purchases.add(Purchase.of(stocked, quantity, total, now));
+        purchases.save(Purchase.of(stocked, quantity, total, now));
         shopping.delete(id);
         if (stocked.details().isLow()) {
             restocker.list(stocked);
@@ -155,6 +155,19 @@ public class ShoppingService {
             throw new DomainValidationException("size", "El tamaño de página debe estar entre 1 y " + MAX_PAGE_SIZE);
         }
         return purchases.findBySpace(spaceId, page, size);
+    }
+
+    /** Corrige lo que se pagó: cuenta en el presupuesto. No cambia el precio del objeto. */
+    @Transactional
+    public Purchase correctTotal(UUID purchaseId, BigDecimal total, String userId) {
+        Purchase purchase = purchases
+                .findById(purchaseId)
+                .filter(p -> spaces.findMembership(p.spaceId(), userId).isPresent())
+                .orElseThrow(() -> new NotFoundException("Esa compra ya no existe"));
+        Purchase corrected = purchase.withTotal(total);
+        purchases.save(corrected);
+        AUDIT.info("purchase.corrected id={} space={} by={}", purchaseId, purchase.spaceId(), userId);
+        return corrected;
     }
 
     private Item newItem(ShoppingEntry entry, Instant now) {
