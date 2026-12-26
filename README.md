@@ -36,7 +36,7 @@ cada app está en el ADR-001 de ese repo.
 
 ## API
 
-Toda la API exige el rol `HOGAR`, también para leer. Además, cada persona solo ve los espacios de los que es miembro:
+Toda la API exige haber iniciado sesión, pero ningún rol ([ADR-0005](docs/adr/0005-sin-rol-hogar.md)). Cada persona solo ve los espacios de los que es miembro:
 para quien no lo es, un espacio o un objeto ajeno responde 404, como si no existiera.
 
 | Método | Ruta | Quién | Notas |
@@ -146,7 +146,6 @@ Dentro del portal el login se abre en una ventana emergente (una redirección sa
 | `AUTH0_ISSUER_URI` | `https://leined-dev.eu.auth0.com/` | emisor de tokens (https obligatorio) |
 | `AUTH0_AUDIENCE` | `https://health-tools-api` | audiencia exigida |
 | `API_DOCS_ENABLED` | `true` | OpenAPI y Swagger UI; `false` en un servidor público |
-| `AUTH0_ROLES_CLAIM` | `permissions` | claim con los roles |
 | `AUTH0_JWK_SET_URI` | `<emisor>/.well-known/jwks.json` | otra URL para las claves públicas |
 | `HOMETOOLS_CORS_ALLOWED_ORIGINS` | 4200, 8080, 8091 de localhost | orígenes permitidos |
 | `HOMETOOLS_TIME_ZONE` | `Europe/Madrid` | dónde empieza y acaba cada mes del presupuesto |

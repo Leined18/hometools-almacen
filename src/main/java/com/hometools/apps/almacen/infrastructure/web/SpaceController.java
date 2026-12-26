@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/** Adaptador de entrada REST de los espacios compartidos. Todo exige el rol HOGAR y ser miembro. */
+/** Adaptador de entrada REST de los espacios compartidos. Todo exige sesión y ser miembro. */
 @RestController
 @RequestMapping("/api/v1/spaces")
 @Tag(name = "Espacios", description = "Una casa o una empresa que comparte su almacén")
