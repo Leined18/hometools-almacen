@@ -3,22 +3,15 @@ package com.hometools.apps.almacen.infrastructure.config;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -28,7 +21,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
@@ -37,13 +29,11 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Resource server sin estado: valida el JWT de Auth0 (emisor, audiencia, RS256) y lee los roles del claim
- * configurado.
+ * Resource server sin estado: valida el JWT de Auth0 (emisor, audiencia, RS256). No mira roles: cada persona solo
+ * llega a los espacios de los que es miembro (ADR-0005).
  */
 @Configuration
 class SecurityConfig {
-
-    static final Set<String> KNOWN_ROLES = Set.of("HOGAR");
 
     private static final String[] PUBLIC_FILES = {
         "/", "/index.html", "/favicon.ico", "/*.js", "/*.css", "/media/**", "/manifest"
@@ -69,7 +59,6 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
             CorsConfigurationSource cors,
             @Value("${hometools.web.frame-ancestors}") String frameAncestors)
             throws Exception {
@@ -96,13 +85,12 @@ class SecurityConfig {
                         .denyAll()
                         .requestMatchers("/error")
                         .permitAll()
-                        // API: todo exige el rol HOGAR, también leer. ADMIN administra la plataforma, no ve estos
-                        // datos.
+                        // API: basta con tener sesión. Qué datos ve cada persona lo decide SpaceAccess.
                         .requestMatchers("/api/v1/**", "/search")
-                        .hasRole("HOGAR")
+                        .authenticated()
                         .anyRequest()
                         .denyAll())
-                .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
         return http.build();
     }
 
@@ -141,26 +129,6 @@ class SecurityConfig {
         return jwt -> jwt.getAudience().contains(audience)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Audiencia no permitida", null));
-    }
-
-    @Bean
-    Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter(
-            @Value("${hometools.security.roles-claim}") String rolesClaim) {
-        return jwt -> new JwtAuthenticationToken(jwt, rolesFrom(jwt, rolesClaim), jwt.getSubject());
-    }
-
-    static Collection<GrantedAuthority> rolesFrom(Jwt jwt, String claimName) {
-        Object claim = jwt.getClaims().get(claimName);
-        Stream<?> values = claim instanceof Collection<?> c
-                ? c.stream()
-                : claim instanceof String s ? Stream.of(s) : Stream.empty();
-        return values.filter(String.class::isInstance)
-                .map(v -> ((String) v).strip().toUpperCase(Locale.ROOT))
-                .map(v -> v.startsWith("ROLE_") ? v.substring(5) : v)
-                .filter(KNOWN_ROLES::contains)
-                .distinct()
-                .map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role))
-                .toList();
     }
 
     @Bean

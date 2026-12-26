@@ -59,7 +59,6 @@ hometools:
   time-zone: ${HOMETOOLS_TIME_ZONE:Europe/Madrid}
   security:
     audience: ${AUTH0_AUDIENCE:https://health-tools-api}
-    roles-claim: ${AUTH0_ROLES_CLAIM:permissions}
     # Vacío = https://<emisor>/.well-known/jwks.json
     jwk-set-uri: ${AUTH0_JWK_SET_URI:}
   cors:

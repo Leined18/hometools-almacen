@@ -33,7 +33,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -74,13 +73,16 @@ class AlmacenApiTest {
     }
 
     @Test
-    void onlyTheHomeRoleGetsIn() throws Exception {
+    void anyoneWithASessionGetsInButOnlyToTheirSpaces() throws Exception {
         for (String path : new String[] {SPACES, space + "/items", "/search?q=taladro"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
-            for (String role : new String[] {"ADMIN", "THERAPIST"}) {
-                mvc.perform(get(path).with(user("ana", role))).andExpect(status().isForbidden());
-            }
         }
+        as("luis", get(SPACES))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        as("luis", get(space + "/items")).andExpect(status().isNotFound());
+        createSpace("luis", "Casa de Luis");
+        as("luis", get(SPACES)).andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
@@ -871,7 +873,7 @@ class AlmacenApiTest {
     }
 
     private ResultActions as(String person, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
-        return mvc.perform(request.with(user(person, "HOGAR")));
+        return mvc.perform(request.with(user(person)));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
@@ -882,7 +884,7 @@ class AlmacenApiTest {
         return result.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    private static JwtRequestPostProcessor user(String person, String role) {
-        return jwt().jwt(j -> j.subject("auth0|" + person)).authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    private static JwtRequestPostProcessor user(String person) {
+        return jwt().jwt(j -> j.subject("auth0|" + person));
     }
 }

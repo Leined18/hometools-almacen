@@ -1,13 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
-import { EMPTY, filter, from, map, Observable, switchMap, take } from 'rxjs';
-import { appBaseUrl, AUTH0_CONFIG, isEmbedded } from './auth.config';
+import { EMPTY, from, map, Observable, take } from 'rxjs';
+import { appBaseUrl, isEmbedded } from './auth.config';
 import { PortalBridge } from './portal-bridge';
-import { canEdit, rolesFromAccessToken } from './roles';
 
 /**
- * Estado de sesión para la vista: quién está dentro y qué puede hacer.
+ * Estado de sesión para la vista: quién está dentro.
  *
  * Sola, la app inicia sesión con Auth0. Dentro del portal, usa la sesión del portal (PortalBridge):
  * sin login propio ni ventanas emergentes.
@@ -19,8 +18,6 @@ export class SessionService {
   readonly embedded = isEmbedded();
   /** Solo en la app sola: crear el cliente de Auth0 ya lanza su comprobación de sesión, inútil dentro del portal. */
   private readonly auth = this.embedded ? null : inject(AuthService);
-  readonly roles = signal<string[]>([]);
-  readonly canEdit = computed(() => canEdit(this.roles()));
   readonly error = signal<string | null>(null);
 
   private readonly portalLoading = signal(true);
@@ -41,20 +38,9 @@ export class SessionService {
   );
 
   constructor() {
-    const auth = this.auth;
-    if (!auth) {
+    if (this.embedded) {
       this.loadPortalSession();
-      return;
     }
-    auth.isAuthenticated$
-      .pipe(
-        filter(Boolean),
-        switchMap(() => auth.getAccessTokenSilently()),
-      )
-      .subscribe({
-        next: (token) => this.roles.set(rolesFromAccessToken(token ?? '', AUTH0_CONFIG.rolesClaim)),
-        error: () => this.roles.set([]),
-      });
   }
 
   /** Token para la API propia, venga de Auth0 o del portal. */
@@ -97,7 +83,6 @@ export class SessionService {
       .then((session) => {
         this.portalAuthenticated.set(session.accessToken !== null);
         this.portalName.set(session.name);
-        this.roles.set(rolesFromAccessToken(session.accessToken ?? '', AUTH0_CONFIG.rolesClaim));
       })
       .catch(() => this.error.set('No se pudo recuperar la sesión del portal. Recarga la página.'))
       .finally(() => this.portalLoading.set(false));

@@ -111,7 +111,7 @@ class ApplicationConfig {
                 .info(new Info()
                         .title("HomeTools Almacén API")
                         .version("v1")
-                        .description("Inventario compartido por una casa o una empresa. Exige el rol HOGAR; cada"
+                        .description("Inventario compartido por una casa o una empresa. Basta con tener sesión; cada"
                                 + " persona solo ve los espacios de los que es miembro."))
                 .components(new Components()
                         .addSecuritySchemes(
