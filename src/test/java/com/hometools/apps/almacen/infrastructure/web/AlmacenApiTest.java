@@ -51,7 +51,9 @@ class AlmacenApiTest {
 
     @BeforeEach
     void anaHasASpace() throws Exception {
-        jdbc.update("DELETE FROM space");
+        for (String table : new String[] {"shopping_entry", "item", "space"}) {
+            jdbc.update("DELETE FROM " + table);
+        }
         space = SPACES + "/" + createSpace("ana", "Mi casa");
     }
 
@@ -69,12 +71,24 @@ class AlmacenApiTest {
     void outsidersCannotTellThatASpaceExists() throws Exception {
         String item = createItem(DRILL);
         String member = space + "/members/" + memberId("Ana");
+        String entry = "/api/v1/shopping/" + addToList("{\"name\": \"Pan\"}");
+        String place = space + "/places/" + placeId("Garaje, estantería 2");
 
         for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[] {
             get(space + "/items"),
             get(space + "/facets"),
             get(space + "/members"),
             get(space + "/fields"),
+            get(space + "/places"),
+            get(space + "/shopping"),
+            get(space + "/purchases"),
+            json(post(space + "/places"), "{\"name\": \"X\"}"),
+            json(put(place), "{\"name\": \"X\"}"),
+            delete(place),
+            json(post(space + "/shopping"), "{\"name\": \"X\"}"),
+            json(put(entry), "{\"name\": \"X\", \"quantity\": 1, \"unit\": \"UNIT\"}"),
+            json(post(entry + "/purchase"), "{\"quantity\": 1}"),
+            delete(entry),
             get(item),
             delete(item),
             delete(space),
@@ -135,6 +149,7 @@ class AlmacenApiTest {
 
     @Test
     void membersCannotManageTheSpace() throws Exception {
+        createItem(DRILL);
         join("luis", invite());
 
         for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[] {
@@ -143,6 +158,8 @@ class AlmacenApiTest {
             delete(space + "/members/" + memberId("Ana")),
             json(put(space + "/members/" + memberId("luis")), "{\"role\": \"OWNER\"}"),
             json(put(space), "{\"name\": \"Mía\", \"kind\": \"HOME\"}"),
+            json(put(space + "/places/" + placeId("Garaje, estantería 2")), "{\"name\": \"X\"}"),
+            delete(space + "/places/" + placeId("Garaje, estantería 2")),
             json(post(space + "/fields"), "{\"name\": \"X\", \"type\": \"TEXT\"}")
         }) {
             as("luis", request)
@@ -215,6 +232,7 @@ class AlmacenApiTest {
         assertFound("category=herramientas", "Taladro");
         assertFound("location=garaje, estantería 2", "Taladro");
         assertFound("low=true", "Jamón");
+        assertFound("unplaced=true", "Ámbar 100%", "Jamón");
         assertFound("size=2&page=1", "Taladro");
         as("ana", get(space + "/items").param("size", "500")).andExpect(status().isBadRequest());
 
@@ -223,6 +241,141 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.categories[1]").value("Herramientas"))
                 .andExpect(jsonPath("$.locations", hasSize(1)))
                 .andExpect(jsonPath("$.lowCount").value(1));
+    }
+
+    @Test
+    void placesAreSharedRenamedAndEmptiedWithoutLosingItems() throws Exception {
+        String item = createItem(DRILL);
+        String kitchen = placeId(addPlace("Cocina"));
+        // «cocina » es el mismo lugar que «Cocina»: se guarda como ya estaba.
+        as("ana", get(createItem("{\"name\": \"Sal\", \"quantity\": 1, \"location\": \"cocina \"}")))
+                .andExpect(jsonPath("$.location").value("Cocina"));
+        as("ana", json(post(space + "/places"), "{\"name\": \"COCINA\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://hometools.org/problems/duplicate-place"));
+
+        String garage = placeId("Garaje, estantería 2");
+        as("ana", json(put(space + "/places/" + garage), "{\"name\": \"Trastero\"}"))
+                .andExpect(status().isOk());
+        as("ana", get(item)).andExpect(jsonPath("$.location").value("Trastero"));
+        assertFound("q=trastero", "Taladro");
+        assertFound("q=garaje");
+        as("ana", json(put(space + "/places/" + garage), "{\"name\": \"cocina\"}"))
+                .andExpect(status().isConflict());
+
+        addToList("{\"name\": \"Brocas\", \"location\": \"Trastero\"}");
+        as("ana", delete(space + "/places/" + garage).param("moveTo", kitchen)).andExpect(status().isNoContent());
+        as("ana", get(item)).andExpect(jsonPath("$.location").value("Cocina"));
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$[0].location").value("Cocina"));
+
+        as("ana", delete(space + "/places/" + kitchen)).andExpect(status().isNoContent());
+        assertFound("unplaced=true", "Sal", "Taladro");
+        as("ana", get(space + "/places")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void buyingStoresTheItemWhereItWasAndKeepsTheHistory() throws Exception {
+        // Nuevo y sin lugar: entra en el almacén sin colocar.
+        String milk = purchase(
+                addToList("{\"name\": \"Leche\", \"category\": \"Comida\"}"), "{\"quantity\": 6, \"total\": 6.6}");
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.quantity").value(6))
+                .andExpect(jsonPath("$.price").value(1.10))
+                .andExpect(jsonPath("$.location").isEmpty());
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
+
+        String placed = "{\"name\": \"Leche\", \"category\": \"Comida\", \"location\": \"Nevera\", \"quantity\": 1,"
+                + " \"price\": 1.10}";
+        as("ana", json(put(milk), placed)).andExpect(status().isOk());
+
+        // La segunda vez basta el nombre: recuerda lugar, categoría y precio, y suma al mismo objeto.
+        as("ana", json(post(space + "/shopping"), "{\"name\": \"leche\", \"quantity\": 2}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.location").value("Nevera"))
+                .andExpect(jsonPath("$.category").value("Comida"))
+                .andExpect(jsonPath("$.estimate").value(2.20))
+                .andExpect(jsonPath("$.automatic").value(false));
+        String again = purchase(entryId("leche"), "{\"quantity\": 2}");
+
+        assertThat(again).isEqualTo(milk);
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.quantity").value(3))
+                .andExpect(jsonPath("$.price").value(1.10))
+                .andExpect(jsonPath("$.location").value("Nevera"));
+        as("ana", delete(milk)).andExpect(status().isNoContent());
+        as("ana", get(space + "/purchases"))
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].location").value("Nevera"))
+                .andExpect(jsonPath("$.items[0].total").isEmpty())
+                .andExpect(jsonPath("$.items[1].total").value(6.60));
+    }
+
+    @Test
+    void theListRejectsDuplicatesStaleEditsAndImpossiblePurchases() throws Exception {
+        createItem("{\"name\": \"Harina\", \"quantity\": 500, \"unit\": \"GRAM\", \"price\": 1.2}");
+        as("ana", json(post(space + "/shopping"), "{\"name\": \"Harina\", \"quantity\": 2, \"unit\": \"UNIT\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.unit").exists());
+        String flour = addToList("{\"name\": \"Harina\"}");
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$[0].quantity").value(1000))
+                .andExpect(jsonPath("$[0].unit").value("GRAM"))
+                .andExpect(jsonPath("$[0].estimate").value(1.20));
+        as("ana", json(post(space + "/shopping"), "{\"name\": \"HARINA\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://hometools.org/problems/already-listed"));
+
+        String edit = "{\"name\": \"Harina\", \"quantity\": 250, \"unit\": \"GRAM\", \"priority\": \"HIGH\","
+                + " \"neededBy\": \"2027-01-05\", \"later\": true}";
+        as("ana", json(put("/api/v1/shopping/" + flour), edit).header("If-Match", "\"0\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.neededBy").value("2027-01-05"))
+                .andExpect(jsonPath("$.estimate").isEmpty());
+        as("ana", json(put("/api/v1/shopping/" + flour), edit).header("If-Match", "\"0\""))
+                .andExpect(status().isPreconditionFailed());
+
+        for (String bad : new String[] {"{\"quantity\": 0}", "{\"quantity\": 1, \"total\": -1}", "{}"}) {
+            as("ana", json(post("/api/v1/shopping/" + flour + "/purchase"), bad))
+                    .andExpect(status().isBadRequest());
+        }
+        String bought = purchase(flour, "{\"quantity\": 250, \"total\": 0.5}");
+        as("ana", get(bought))
+                .andExpect(jsonPath("$.quantity").value(750))
+                .andExpect(jsonPath("$.price").value(2.00));
+        as("ana", json(post("/api/v1/shopping/" + flour + "/purchase"), "{\"quantity\": 1}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whatRunsLowGoesToTheListByItselfOnlyOnce() throws Exception {
+        String item = createItem("{\"name\": \"Pilas\", \"quantity\": 5, \"minQuantity\": 3}");
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
+
+        changeQuantity(item, -3);
+        changeQuantity(item, -1);
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].automatic").value(true))
+                .andExpect(jsonPath("$[0].quantity").value(2));
+
+        // Reponerlo a mano lo quita; quitarlo de la lista a mano se respeta mientras siga quedando poco.
+        changeQuantity(item, 4);
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
+        changeQuantity(item, -3);
+        as("ana", delete("/api/v1/shopping/" + entryId("Pilas"))).andExpect(status().isNoContent());
+        changeQuantity(item, -1);
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
+
+        // Si se compra menos de lo necesario, sigue haciendo falta. Propone lo mismo que la última vez.
+        purchase(addToList("{\"name\": \"Pilas\"}"), "{\"quantity\": 2}");
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].quantity").value(2))
+                .andExpect(jsonPath("$[0].automatic").value(true));
+
+        as("ana", delete(item)).andExpect(status().isNoContent());
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test
@@ -283,11 +436,14 @@ class AlmacenApiTest {
     void deletingASpaceDeletesEverythingInIt() throws Exception {
         String item = createItem(DRILL);
         invite();
+        purchase(addToList("{\"name\": \"Leche\"}"), "{\"quantity\": 1, \"location\": \"Nevera\"}");
+        addToList("{\"name\": \"Pan\", \"location\": \"Despensa\"}");
 
         as("ana", delete(space)).andExpect(status().isNoContent());
 
         as("ana", get(item)).andExpect(status().isNotFound());
-        for (String table : new String[] {"item", "space_member", "space_invitation"}) {
+        for (String table :
+                new String[] {"item", "place", "shopping_entry", "purchase", "space_member", "space_invitation"}) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class))
                     .isZero();
         }
@@ -363,6 +519,40 @@ class AlmacenApiTest {
                 .getResponse()
                 .getHeader("Location");
         return location.substring(location.indexOf("/api/v1/"));
+    }
+
+    private String addPlace(String name) throws Exception {
+        as("ana", json(post(space + "/places"), "{\"name\": \"%s\"}".formatted(name)))
+                .andExpect(status().isCreated());
+        return name;
+    }
+
+    private String placeId(String name) {
+        return jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place WHERE name = ?", String.class, name);
+    }
+
+    private String entryId(String name) {
+        return jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM shopping_entry WHERE name = ?", String.class, name);
+    }
+
+    /** @return el id de lo apuntado */
+    private String addToList(String request) throws Exception {
+        return JsonPath.read(
+                body(as("ana", json(post(space + "/shopping"), request)).andExpect(status().isCreated())), "$.id");
+    }
+
+    /** @return la ruta del objeto del almacén */
+    private String purchase(String entry, String request) throws Exception {
+        String id = JsonPath.read(
+                body(as("ana", json(post("/api/v1/shopping/" + entry + "/purchase"), request))
+                        .andExpect(status().isOk())),
+                "$.id");
+        return "/api/v1/items/" + id;
+    }
+
+    private void changeQuantity(String item, int delta) throws Exception {
+        as("ana", json(post(item + "/quantity"), "{\"delta\": %d}".formatted(delta)))
+                .andExpect(status().isOk());
     }
 
     private String invite() throws Exception {

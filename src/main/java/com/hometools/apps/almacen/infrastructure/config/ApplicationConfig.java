@@ -2,9 +2,14 @@ package com.hometools.apps.almacen.infrastructure.config;
 
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
+import com.hometools.apps.almacen.application.PlaceService;
+import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
+import com.hometools.apps.almacen.domain.port.PlaceRepository;
+import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -35,8 +40,32 @@ class ApplicationConfig {
     }
 
     @Bean
-    ItemService itemService(ItemRepository items, CustomFieldRepository fields, SpaceRepository spaces, Clock clock) {
-        return new ItemService(items, fields, spaces, clock);
+    ItemService itemService(
+            ItemRepository items,
+            CustomFieldRepository fields,
+            SpaceRepository spaces,
+            PlaceRepository places,
+            ShoppingRepository shopping,
+            PurchaseRepository purchases,
+            Clock clock) {
+        return new ItemService(items, fields, spaces, places, shopping, purchases, clock);
+    }
+
+    @Bean
+    PlaceService placeService(
+            PlaceRepository places, ItemRepository items, ShoppingRepository shopping, SpaceRepository spaces) {
+        return new PlaceService(places, items, shopping, spaces);
+    }
+
+    @Bean
+    ShoppingService shoppingService(
+            ShoppingRepository shopping,
+            PurchaseRepository purchases,
+            ItemRepository items,
+            PlaceRepository places,
+            SpaceRepository spaces,
+            Clock clock) {
+        return new ShoppingService(shopping, purchases, items, places, spaces, clock);
     }
 
     @Bean

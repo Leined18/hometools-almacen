@@ -37,7 +37,9 @@ class SpaceRepositoryAdapter implements SpaceRepository {
 
     @Override
     public void delete(UUID spaceId) {
-        spaces.deleteWithContents(spaceId);
+        spaces.deleteShopping(spaceId);
+        spaces.deleteItems(spaceId);
+        spaces.deleteRest(spaceId);
     }
 
     @Override

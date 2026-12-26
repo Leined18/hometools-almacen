@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
+import com.hometools.apps.almacen.application.NewShoppingEntry;
+import com.hometools.apps.almacen.application.NotFoundException;
+import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.model.FieldType;
 import com.hometools.apps.almacen.domain.model.Item;
@@ -17,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +57,9 @@ class PostgresIT {
     @Autowired
     private ItemService items;
 
+    @Autowired
+    private ShoppingService shopping;
+
     private UUID spaceId;
 
     @BeforeEach
@@ -65,14 +72,14 @@ class PostgresIT {
         UUID serial = fields.add(spaceId, "Serie", FieldType.TEXT, ANA).id();
         items.create(spaceId, details("Jamón", 1, Map.of(serial, "SN-77")), ANA);
 
-        assertThat(items.search(spaceId, new ItemSearch("jamon sn-77", "DESPENSA", null, true, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("jamon sn-77", "DESPENSA", null, false, true, 0, 10), ANA)
                         .totalItems())
                 .isEqualTo(1);
         assertThat(items.findMatches("jamones", 5, ANA)).hasSize(1);
         assertThat(items.facets(spaceId, ANA).lowCount()).isEqualTo(1);
 
         fields.delete(spaceId, serial, ANA);
-        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, false, 0, 10), ANA)
                         .totalItems())
                 .isZero();
         spaces.delete(spaceId, ANA);
@@ -95,8 +102,61 @@ class PostgresIT {
         assertThat(created).extracting(Item::number).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7, 8);
     }
 
+    @Test
+    void buyingTheSameEntryTwiceAtOnceCountsOnce() throws Exception {
+        UUID entry = shopping.add(
+                        spaceId, new NewShoppingEntry("Pan", null, "Cocina", 2, null, null, null, null, false), ANA)
+                .id();
+
+        List<Boolean> bought = inParallel(() -> {
+            try {
+                shopping.purchase(entry, 2, null, "Cocina", ANA);
+                return true;
+            } catch (NotFoundException e) {
+                return false;
+            }
+        });
+
+        assertThat(bought).containsOnlyOnce(true);
+        assertThat(shopping.history(spaceId, 0, 10, ANA).totalItems()).isEqualTo(1);
+        assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, 0, 10), ANA)
+                        .items())
+                .singleElement()
+                .satisfies(item -> assertThat(item.details().quantity()).isEqualTo(2));
+    }
+
+    @Test
+    void usingAndBuyingAtOnceNeitherBlocksNorLosesUnits() throws Exception {
+        Item item = items.create(spaceId, details("Café", 20, Map.of()), ANA);
+        AtomicInteger turn = new AtomicInteger();
+
+        inParallel(() -> {
+            int n = turn.getAndIncrement();
+            if (n % 2 == 0) {
+                return items.adjustQuantity(item.id(), -5, ANA);
+            }
+            UUID entry = shopping.add(
+                            spaceId,
+                            new NewShoppingEntry("Otro " + n, null, "Sitio " + n, 1, null, null, null, null, false),
+                            ANA)
+                    .id();
+            return shopping.purchase(entry, 1, null, null, ANA);
+        });
+
+        assertThat(items.get(item.id(), ANA).details().quantity()).isZero();
+        assertThat(shopping.list(spaceId, ANA)).hasSize(1);
+        spaces.delete(spaceId, ANA);
+    }
+
+    @Test
+    void simultaneousItemsShareTheNewPlace() throws Exception {
+        inParallel(() -> items.create(spaceId, details("Vaso", 5, Map.of()).withLocation("Cocina"), ANA));
+
+        assertThat(items.facets(spaceId, ANA).locations()).containsExactly("Cocina");
+    }
+
     private static ItemDetails details(String name, int quantity, Map<UUID, String> values) {
-        return new ItemDetails(name, "Despensa", null, null, quantity, 1, null, values);
+        return new ItemDetails(name, "Despensa", null, null, quantity, null, 1, null, values);
     }
 
     private static <T> List<T> inParallel(Callable<T> task) throws Exception {

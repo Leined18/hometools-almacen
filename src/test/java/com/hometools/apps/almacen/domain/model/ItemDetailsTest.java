@@ -14,7 +14,7 @@ class ItemDetailsTest {
     @Test
     void normalizesTextsAndPrice() {
         ItemDetails details =
-                new ItemDetails("  Taladro ", " ", "Garaje ", null, 1, null, new BigDecimal("89.9"), Map.of());
+                new ItemDetails("  Taladro ", " ", "Garaje ", null, 1, null, null, new BigDecimal("89.9"), Map.of());
 
         assertThat(details.name()).isEqualTo("Taladro");
         assertThat(details.category()).isNull();
@@ -31,7 +31,7 @@ class ItemDetailsTest {
 
     @Test
     void rejectsInvalidValuesNamingTheField() {
-        assertInvalid("name", () -> new ItemDetails(" ", null, null, null, 1, null, null, Map.of()));
+        assertInvalid("name", () -> new ItemDetails(" ", null, null, null, 1, null, null, null, Map.of()));
         assertInvalid("quantity", () -> withStock(-1, null));
         assertInvalid("quantity", () -> withStock(ItemDetails.QUANTITY_MAX + 1, null));
         assertInvalid("minQuantity", () -> withStock(1, -1));
@@ -43,7 +43,7 @@ class ItemDetailsTest {
     @Test
     void searchTextHasEveryFieldWithoutAccents() {
         ItemDetails details = new ItemDetails(
-                "Jamón", "Despensa", "Baúl", "Señal", 1, null, null, Map.of(UUID.randomUUID(), "Número Á1"));
+                "Jamón", "Despensa", "Baúl", "Señal", 1, null, null, null, Map.of(UUID.randomUUID(), "Número Á1"));
 
         String text = Item.create(UUID.randomUUID(), 1, details, Instant.EPOCH).searchText();
 
@@ -51,11 +51,11 @@ class ItemDetailsTest {
     }
 
     private static ItemDetails withStock(int quantity, Integer min) {
-        return new ItemDetails("Pilas", null, null, null, quantity, min, null, Map.of());
+        return new ItemDetails("Pilas", null, null, null, quantity, null, min, null, Map.of());
     }
 
     private static ItemDetails withPrice(String price) {
-        return new ItemDetails("Pilas", null, null, null, 1, null, new BigDecimal(price), Map.of());
+        return new ItemDetails("Pilas", null, null, null, 1, null, null, new BigDecimal(price), Map.of());
     }
 
     private static void assertInvalid(String field, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

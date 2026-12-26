@@ -25,6 +25,11 @@ public interface ItemRepository {
     /** Objetos de esos espacios que contienen alguno de los términos, ya normalizados. */
     List<Item> findMatching(Collection<UUID> spaceIds, List<String> terms, int limit);
 
+    /** El objeto con ese nombre, sin distinguir tildes ni mayúsculas. Si hay varios, el último que se tocó. */
+    Optional<Item> findByName(UUID spaceId, String name);
+
+    List<Item> findInPlace(UUID spaceId, String location);
+
     List<Item> findWithField(UUID fieldId);
 
     ItemFacets facets(UUID spaceId);

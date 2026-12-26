@@ -6,11 +6,13 @@ package com.hometools.apps.almacen.domain.model;
  * @param text     palabras que deben aparecer todas (opcional)
  * @param category categoría exacta, sin distinguir mayúsculas (opcional)
  * @param location ubicación exacta, sin distinguir mayúsculas (opcional)
+ * @param unplaced solo los objetos sin lugar
  * @param onlyLow  solo los objetos de los que queda poco
  * @param page     página empezando en 0
  * @param size     tamaño de página, entre 1 y {@link #MAX_SIZE}
  */
-public record ItemSearch(String text, String category, String location, boolean onlyLow, int page, int size) {
+public record ItemSearch(
+        String text, String category, String location, boolean unplaced, boolean onlyLow, int page, int size) {
 
     public static final int DEFAULT_SIZE = 24;
     public static final int MAX_SIZE = 100;

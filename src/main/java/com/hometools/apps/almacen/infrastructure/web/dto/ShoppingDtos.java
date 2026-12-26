@@ -1,0 +1,151 @@
+package com.hometools.apps.almacen.infrastructure.web.dto;
+
+import com.hometools.apps.almacen.application.NewShoppingEntry;
+import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.MeasureUnit;
+import com.hometools.apps.almacen.domain.model.Priority;
+import com.hometools.apps.almacen.domain.model.Purchase;
+import com.hometools.apps.almacen.domain.model.ShoppingDetails;
+import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** Lo que entra y sale de la API de compras. */
+public final class ShoppingDtos {
+
+    private ShoppingDtos() {}
+
+    @Schema(description = "Basta el nombre: lo demás se toma del objeto del almacén que se llame igual, si lo hay")
+    public record AddShoppingRequest(
+            @Schema(example = "Leche") @NotBlank @Size(max = ItemDetails.NAME_MAX)
+            String name,
+
+            @Size(max = ItemDetails.CATEGORY_MAX) String category,
+            @Size(max = ItemDetails.LOCATION_MAX) String location,
+
+            @Schema(description = "Unidades, gramos o mililitros. Por defecto, 1 unidad, kilo o litro")
+            Integer quantity,
+
+            MeasureUnit unit,
+
+            @Schema(description = "Precio estimado en euros por unidad, kilo o litro")
+            BigDecimal price,
+
+            Priority priority,
+            LocalDate neededBy,
+
+            @Schema(description = "Para más adelante: no cuenta en la compra del mes")
+            Boolean later) {
+
+        public NewShoppingEntry toNewEntry() {
+            return new NewShoppingEntry(
+                    name, category, location, quantity, unit, price, priority, neededBy, Boolean.TRUE.equals(later));
+        }
+    }
+
+    public record EditShoppingRequest(
+            @NotBlank @Size(max = ItemDetails.NAME_MAX) String name,
+            @Size(max = ItemDetails.CATEGORY_MAX) String category,
+            @Size(max = ItemDetails.LOCATION_MAX) String location,
+            @NotNull Integer quantity,
+            @NotNull MeasureUnit unit,
+            BigDecimal price,
+            Priority priority,
+            LocalDate neededBy,
+            Boolean later) {
+
+        public ShoppingDetails toDetails() {
+            return new ShoppingDetails(
+                    name, category, location, quantity, unit, price, priority, neededBy, Boolean.TRUE.equals(later));
+        }
+    }
+
+    @Schema(description = "Lo que se ha comprado de verdad")
+    public record PurchaseRequest(
+            @NotNull Integer quantity,
+
+            @Schema(description = "Lo pagado en total, en euros. Sin él, no cambia el precio del objeto")
+            BigDecimal total,
+
+            @Schema(description = "Dónde se guarda. Vacío: donde ya estaba, o sin colocar si es nuevo")
+            @Size(max = ItemDetails.LOCATION_MAX)
+            String location) {}
+
+    public record ShoppingResponse(
+            UUID id,
+
+            @Schema(description = "Objeto del almacén que se repone, si ya existe")
+            UUID itemId,
+
+            String name,
+            String category,
+            String location,
+            int quantity,
+            MeasureUnit unit,
+            BigDecimal price,
+            @Schema(description = "Lo que costará en total") BigDecimal estimate,
+            Priority priority,
+            LocalDate neededBy,
+            boolean later,
+
+            @Schema(description = "La añadió la app porque quedaba poco")
+            boolean automatic,
+
+            Instant createdAt,
+            long version) {
+
+        public static ShoppingResponse from(ShoppingEntry entry) {
+            ShoppingDetails d = entry.details();
+            return new ShoppingResponse(
+                    entry.id(),
+                    entry.itemId(),
+                    d.name(),
+                    d.category(),
+                    d.location(),
+                    d.quantity(),
+                    d.unit(),
+                    d.price(),
+                    d.estimate(),
+                    d.priority(),
+                    d.neededBy(),
+                    d.later(),
+                    entry.automatic(),
+                    entry.createdAt(),
+                    entry.version());
+        }
+    }
+
+    public record PurchaseResponse(
+            UUID id,
+
+            @Schema(description = "Vacío si el objeto ya se borró")
+            UUID itemId,
+
+            String name,
+            String category,
+            String location,
+            int quantity,
+            MeasureUnit unit,
+            BigDecimal total,
+            Instant purchasedAt) {
+
+        public static PurchaseResponse from(Purchase p) {
+            return new PurchaseResponse(
+                    p.id(),
+                    p.itemId(),
+                    p.name(),
+                    p.category(),
+                    p.location(),
+                    p.quantity(),
+                    p.unit(),
+                    p.total(),
+                    p.purchasedAt());
+        }
+    }
+}

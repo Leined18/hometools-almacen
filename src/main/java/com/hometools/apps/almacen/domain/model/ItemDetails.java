@@ -9,7 +9,8 @@ import java.util.UUID;
  * Datos editables de un objeto, ya normalizados y validados. Los textos vacíos se guardan como {@code null}.
  *
  * @param minQuantity  con esta cantidad o menos, «queda poco»; {@code null} para no avisar
- * @param price        precio por unidad, en euros
+ * @param unit         en qué se mide la cantidad
+ * @param price        precio en euros por unidad, kilo o litro, según {@code unit}
  * @param customValues valores de los campos propios del espacio, por id de campo
  */
 public record ItemDetails(
@@ -18,6 +19,7 @@ public record ItemDetails(
         String location,
         String notes,
         int quantity,
+        MeasureUnit unit,
         Integer minQuantity,
         BigDecimal price,
         Map<UUID, String> customValues) {
@@ -27,7 +29,6 @@ public record ItemDetails(
     public static final int LOCATION_MAX = 120;
     public static final int NOTES_MAX = 1000;
     public static final int QUANTITY_MAX = 1_000_000;
-    private static final BigDecimal PRICE_MAX = new BigDecimal("9999999.99");
 
     public ItemDetails {
         name = Text.required("name", name, NAME_MAX);
@@ -38,7 +39,8 @@ public record ItemDetails(
         if (minQuantity != null) {
             checkQuantity("minQuantity", minQuantity);
         }
-        price = checkPrice(price);
+        unit = unit == null ? MeasureUnit.UNIT : unit;
+        price = Money.check("price", price);
         customValues = Map.copyOf(customValues);
     }
 
@@ -47,13 +49,41 @@ public record ItemDetails(
     }
 
     public ItemDetails withQuantity(int newQuantity) {
-        return new ItemDetails(name, category, location, notes, newQuantity, minQuantity, price, customValues);
+        return new ItemDetails(name, category, location, notes, newQuantity, unit, minQuantity, price, customValues);
+    }
+
+    public ItemDetails withLocation(String newLocation) {
+        return new ItemDetails(name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues);
+    }
+
+    public ItemDetails withCustomValues(Map<UUID, String> values) {
+        return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values);
     }
 
     public ItemDetails withoutField(UUID fieldId) {
         Map<UUID, String> remaining = new TreeMap<>(customValues);
         remaining.remove(fieldId);
-        return new ItemDetails(name, category, location, notes, quantity, minQuantity, price, remaining);
+        return withCustomValues(remaining);
+    }
+
+    /**
+     * Guarda lo que se acaba de comprar.
+     *
+     * @param total       lo pagado, del que sale el precio nuevo; {@code null} o cero para dejar el que había
+     * @param newLocation dónde se guarda; {@code null} para dejarlo donde estaba
+     */
+    public ItemDetails restocked(int bought, BigDecimal total, String newLocation) {
+        BigDecimal paid = total == null || total.signum() == 0 ? price : unit.priceFrom(total, bought);
+        return new ItemDetails(
+                name,
+                category,
+                newLocation == null ? location : newLocation,
+                notes,
+                Math.min(quantity + bought, QUANTITY_MAX),
+                unit,
+                minQuantity,
+                paid != null && paid.compareTo(Money.MAX) > 0 ? price : paid,
+                customValues);
     }
 
     private static void checkQuantity(String field, int value) {
@@ -63,18 +93,5 @@ public record ItemDetails(
         if (value > QUANTITY_MAX) {
             throw new DomainValidationException(field, "Como máximo " + QUANTITY_MAX);
         }
-    }
-
-    private static BigDecimal checkPrice(BigDecimal value) {
-        if (value == null) {
-            return null;
-        }
-        if (value.signum() < 0 || value.compareTo(PRICE_MAX) > 0) {
-            throw new DomainValidationException("price", "Debe estar entre 0 y " + PRICE_MAX);
-        }
-        if (value.stripTrailingZeros().scale() > 2) {
-            throw new DomainValidationException("price", "Como mucho dos decimales");
-        }
-        return value.setScale(2);
     }
 }

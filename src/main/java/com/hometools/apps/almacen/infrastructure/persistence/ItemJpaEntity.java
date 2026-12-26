@@ -3,10 +3,13 @@ package com.hometools.apps.almacen.infrastructure.persistence;
 import com.hometools.apps.almacen.domain.model.CustomField;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
@@ -47,6 +50,10 @@ class ItemJpaEntity {
 
     @Column(nullable = false)
     int quantity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    MeasureUnit unit;
 
     @Column(name = "min_quantity")
     Integer minQuantity;
@@ -91,6 +98,7 @@ class ItemJpaEntity {
         location = details.location();
         notes = details.notes();
         quantity = details.quantity();
+        unit = details.unit();
         minQuantity = details.minQuantity();
         price = details.price();
         searchText = item.searchText();
@@ -101,7 +109,7 @@ class ItemJpaEntity {
 
     Item toDomain() {
         ItemDetails details =
-                new ItemDetails(name, category, location, notes, quantity, minQuantity, price, customValues);
+                new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, customValues);
         return new Item(id, spaceId, number, details, createdAt, updatedAt, version);
     }
 }

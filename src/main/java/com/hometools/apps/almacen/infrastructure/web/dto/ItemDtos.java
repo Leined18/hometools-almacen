@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.infrastructure.web.dto;
 
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,10 +32,13 @@ public final class ItemDtos {
             @Size(max = ItemDetails.NOTES_MAX) String notes,
             @Schema(example = "1") @NotNull Integer quantity,
 
+            @Schema(description = "En qué se mide; por defecto, unidades")
+            MeasureUnit unit,
+
             @Schema(description = "Avisa cuando quedan estas unidades o menos", example = "2")
             Integer minQuantity,
 
-            @Schema(description = "Precio por unidad en euros", example = "89.90")
+            @Schema(description = "Precio en euros por unidad, kilo o litro", example = "89.90")
             BigDecimal price,
 
             @Schema(description = "Valores de los campos propios, por id de campo")
@@ -43,7 +47,7 @@ public final class ItemDtos {
         public ItemDetails toDetails() {
             Map<UUID, String> values = new HashMap<>(customValues == null ? Map.of() : customValues);
             values.values().removeIf(value -> value == null);
-            return new ItemDetails(name, category, location, notes, quantity, minQuantity, price, values);
+            return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values);
         }
     }
 
@@ -63,6 +67,7 @@ public final class ItemDtos {
             String location,
             String notes,
             int quantity,
+            MeasureUnit unit,
             Integer minQuantity,
             @Schema(description = "Queda poco") boolean low,
             BigDecimal price,
@@ -82,6 +87,7 @@ public final class ItemDtos {
                     d.location(),
                     d.notes(),
                     d.quantity(),
+                    d.unit(),
                     d.minQuantity(),
                     d.isLow(),
                     d.price(),
