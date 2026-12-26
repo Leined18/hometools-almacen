@@ -45,7 +45,10 @@ class ItemController {
     }
 
     @GetMapping("/spaces/{spaceId}/items")
-    @Operation(summary = "Buscar objetos", description = "Por nombre, categoría, ubicación, notas y campos propios")
+    @Operation(
+            summary = "Buscar objetos",
+            description =
+                    "Por nombre, categoría, ubicación, notas y campos propios. Con expiring, primero lo que antes caduca")
     PageResponse<ItemResponse> search(
             @PathVariable UUID spaceId,
             @RequestParam(required = false) String q,
@@ -53,16 +56,17 @@ class ItemController {
             @RequestParam(required = false) String location,
             @RequestParam(defaultValue = "false") boolean unplaced,
             @RequestParam(defaultValue = "false") boolean low,
+            @RequestParam(defaultValue = "false") boolean expiring,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + ItemSearch.DEFAULT_SIZE) int size,
             @AuthenticationPrincipal Jwt jwt) {
-        ItemSearch search = new ItemSearch(q, category, location, unplaced, low, page, size);
+        ItemSearch search = new ItemSearch(q, category, location, unplaced, low, expiring, page, size);
         return PageResponse.from(
                 service.search(spaceId, search, jwt.getSubject()).map(ItemResponse::from));
     }
 
     @GetMapping("/spaces/{spaceId}/facets")
-    @Operation(summary = "Categorías en uso, lugares, y cuántos objetos están por agotarse")
+    @Operation(summary = "Categorías en uso, lugares, y cuántos objetos están por agotarse o por caducar")
     ItemFacets facets(@PathVariable UUID spaceId, @AuthenticationPrincipal Jwt jwt) {
         return service.facets(spaceId, jwt.getSubject());
     }

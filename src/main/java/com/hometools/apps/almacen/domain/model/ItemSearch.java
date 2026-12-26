@@ -8,11 +8,19 @@ package com.hometools.apps.almacen.domain.model;
  * @param location ubicación exacta, sin distinguir mayúsculas (opcional)
  * @param unplaced solo los objetos sin lugar
  * @param onlyLow  solo los objetos de los que queda poco
+ * @param expiring solo los objetos que caducan pronto o ya caducaron, primero lo más urgente
  * @param page     página empezando en 0
  * @param size     tamaño de página, entre 1 y {@link #MAX_SIZE}
  */
 public record ItemSearch(
-        String text, String category, String location, boolean unplaced, boolean onlyLow, int page, int size) {
+        String text,
+        String category,
+        String location,
+        boolean unplaced,
+        boolean onlyLow,
+        boolean expiring,
+        int page,
+        int size) {
 
     public static final int DEFAULT_SIZE = 24;
     public static final int MAX_SIZE = 100;

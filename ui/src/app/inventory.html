@@ -51,6 +51,16 @@
       Queda poco ({{ facets().lowCount }})
     </button>
   }
+  @if (facets().expiringCount > 0 || query().expiring) {
+    <button
+      type="button"
+      class="button low-filter"
+      [attr.aria-pressed]="query().expiring"
+      (click)="filter({ expiring: !query().expiring })"
+    >
+      Caduca pronto ({{ facets().expiringCount }})
+    </button>
+  }
   @if (filtered()) {
     <button type="button" class="button button-ghost" (click)="clearFilters(search)">
       Quitar filtros
@@ -92,6 +102,9 @@
               }
               @if (item.low) {
                 <span class="chip chip-low">Queda poco</span>
+              }
+              @if (item.expiries.length > 0 && expiryLabel(item.expiries[0].expiresOn); as label) {
+                <span class="chip chip-low">{{ label }}</span>
               }
             </span>
           </button>

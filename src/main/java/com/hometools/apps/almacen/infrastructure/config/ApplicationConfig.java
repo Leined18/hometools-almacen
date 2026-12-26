@@ -4,6 +4,7 @@ import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.PlaceService;
+import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.port.BudgetRepository;
@@ -12,6 +13,7 @@ import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.ReceiptRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import io.swagger.v3.oas.models.Components;
@@ -52,8 +54,9 @@ class ApplicationConfig {
             PlaceRepository places,
             ShoppingRepository shopping,
             PurchaseRepository purchases,
-            Clock clock) {
-        return new ItemService(items, fields, spaces, places, shopping, purchases, clock);
+            Clock clock,
+            @Value("${hometools.time-zone}") ZoneId zone) {
+        return new ItemService(items, fields, spaces, places, shopping, purchases, clock, zone);
     }
 
     @Bean
@@ -83,12 +86,23 @@ class ApplicationConfig {
             BudgetRepository budgets,
             ExpenseRepository expenses,
             PurchaseRepository purchases,
+            ReceiptRepository receipts,
             ShoppingRepository shopping,
             PlaceRepository places,
             SpaceRepository spaces,
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
-        return new BudgetService(budgets, expenses, purchases, shopping, places, spaces, clock, zone);
+        return new BudgetService(budgets, expenses, purchases, receipts, shopping, places, spaces, clock, zone);
+    }
+
+    @Bean
+    ReceiptService receiptService(
+            ReceiptRepository receipts,
+            PurchaseRepository purchases,
+            ExpenseRepository expenses,
+            SpaceRepository spaces,
+            Clock clock) {
+        return new ReceiptService(receipts, purchases, expenses, spaces, clock);
     }
 
     @Bean

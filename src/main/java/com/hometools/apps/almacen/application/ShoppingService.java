@@ -15,6 +15,7 @@ import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -117,9 +118,10 @@ public class ShoppingService {
      *
      * @param total    lo pagado en total; {@code null} si no se sabe
      * @param location dónde se guarda; {@code null} para dejarlo donde ya estaba
+     * @param expiresOn cuándo caduca lo comprado; {@code null} si no se sabe
      */
     @Transactional
-    public Item purchase(UUID id, int quantity, BigDecimal total, String location, String userId) {
+    public Item purchase(UUID id, int quantity, BigDecimal total, String location, LocalDate expiresOn, String userId) {
         UUID spaceId = shopping.findById(id)
                 .filter(e -> isMember(e, userId))
                 .map(ShoppingEntry::spaceId)
@@ -134,7 +136,7 @@ public class ShoppingService {
         String place = places.resolve(spaceId, location);
         // Se crea antes de cambiar nada: valida la cantidad y el importe.
         Purchase.of(item, quantity, total, now);
-        Item stocked = items.save(item.withDetails(item.details().restocked(quantity, total, place), now));
+        Item stocked = items.save(item.withDetails(item.details().restocked(quantity, total, place, expiresOn), now));
         purchases.save(Purchase.of(stocked, quantity, total, now));
         shopping.delete(id);
         if (stocked.details().isLow()) {

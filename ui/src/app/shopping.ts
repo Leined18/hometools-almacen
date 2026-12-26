@@ -28,7 +28,7 @@ import { PurchaseInput, ShoppingApi, ShoppingEntry, ShoppingInput } from './shop
 import { Space } from './spaces.api';
 import { formatQuantity } from './units';
 
-const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0 };
+const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
 const ALL: ShoppingFilter = { later: false, location: null, category: '', order: 'place' };
 
 /** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */

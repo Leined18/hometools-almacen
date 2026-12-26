@@ -1,9 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, switchMap } from 'rxjs';
 import { PageOf } from './items.api';
 import { toUiProblem, UiProblem } from './problem';
+import { ReceiptDialog } from './receipt-dialog';
 import { Purchase, ShoppingApi } from './shopping.api';
 import { Space } from './spaces.api';
 import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
@@ -11,7 +20,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
 /** Histórico de compras: qué se compró, cuándo y por cuánto. */
 @Component({
   selector: 'ht-purchases',
-  imports: [CurrencyPipe, DatePipe],
+  imports: [CurrencyPipe, DatePipe, ReceiptDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (problem(); as p) {
@@ -74,6 +83,16 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
                     Poner precio
                   }
                 </button>
+                <button
+                  type="button"
+                  class="button button-ghost button-sm"
+                  [attr.aria-label]="
+                    (purchase.receiptId ? 'Ver' : 'Añadir') + ' el tique de ' + purchase.name
+                  "
+                  (click)="openReceipt(purchase)"
+                >
+                  {{ purchase.receiptId ? 'Ver tique' : 'Añadir tique' }}
+                </button>
               }
             </li>
           }
@@ -106,6 +125,8 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
         Abriendo el histórico…
       </div>
     }
+    <p class="ht-visually-hidden" role="status">{{ announcement() }}</p>
+    <ht-receipt-dialog [spaceId]="space().id" (changed)="receiptChanged($event)" />
   `,
   styles: `
     .list {
@@ -137,7 +158,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       min-width: 9ch;
     }
     .what {
-      flex: 1;
+      flex: 1 1 150px;
       min-width: 0;
       display: flex;
       flex-wrap: wrap;
@@ -145,6 +166,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       overflow-wrap: anywhere;
     }
     .price {
+      margin-left: auto;
       min-height: 44px;
       padding: 0 4px;
       border: 0;
@@ -170,10 +192,12 @@ export class Purchases {
 
   private readonly api = inject(ShoppingApi);
   private readonly spaceId = computed(() => this.space().id);
+  private readonly receipts = viewChild.required(ReceiptDialog);
   private readonly refresh = signal(0);
   protected readonly pageIndex = signal(0);
   protected readonly quantity = formatQuantity;
   protected readonly price = toPrice;
+  protected readonly announcement = signal('');
   protected readonly editing = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);
   protected readonly page = signal<PageOf<Purchase> | null>(null);
@@ -221,6 +245,32 @@ export class Purchases {
       },
       error: (err) => this.editError.set(toUiProblem(err).message),
     });
+  }
+
+  /** Ofrece las otras compras de ese día: suelen venir en el mismo tique. */
+  protected openReceipt(purchase: Purchase): void {
+    if (purchase.receiptId) {
+      this.receipts().view(purchase.name, purchase.receiptId);
+      return;
+    }
+    const day = (p: Purchase) => new Date(p.purchasedAt).toDateString();
+    const sameDay = this.page()!.items.filter(
+      (p) => p.id !== purchase.id && !p.receiptId && day(p) === day(purchase),
+    );
+    this.receipts().attach(
+      purchase.name,
+      { purchaseIds: [purchase.id] },
+      // Con el importe: el mismo día puede haber dos compras de lo mismo.
+      sameDay.map((p) => ({
+        id: p.id,
+        name: p.total === null ? p.name : `${p.name} · ${toPrice(p.total)} €`,
+      })),
+    );
+  }
+
+  protected receiptChanged(message: string): void {
+    this.announcement.set(message);
+    this.reload();
   }
 
   protected reload(): void {

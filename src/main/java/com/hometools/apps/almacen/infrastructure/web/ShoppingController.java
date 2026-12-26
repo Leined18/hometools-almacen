@@ -93,7 +93,8 @@ class ShoppingController {
                     "Lo guarda en el almacén, lo apunta en el histórico y lo quita de la lista. Devuelve el objeto")
     ResponseEntity<ItemResponse> purchase(
             @PathVariable UUID id, @Valid @RequestBody PurchaseRequest request, @AuthenticationPrincipal Jwt jwt) {
-        Item item = service.purchase(id, request.quantity(), request.total(), request.location(), jwt.getSubject());
+        Item item = service.purchase(
+                id, request.quantity(), request.total(), request.location(), request.expiresOn(), jwt.getSubject());
         return ResponseEntity.ok().eTag(ETags.of(item.version())).body(ItemResponse.from(item));
     }
 

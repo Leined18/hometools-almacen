@@ -135,10 +135,16 @@ public final class BudgetDtos {
 
             @Schema(description = "Por defecto, hoy") LocalDate spentOn) {}
 
-    public record ExpenseResponse(UUID id, String concept, BigDecimal amount, String location, LocalDate spentOn) {
+    public record ExpenseResponse(
+            UUID id,
+            String concept,
+            BigDecimal amount,
+            String location,
+            LocalDate spentOn,
+            @Schema(description = "Vacío si no tiene tique") UUID receiptId) {
 
         public static ExpenseResponse from(Expense e) {
-            return new ExpenseResponse(e.id(), e.concept(), e.amount(), e.location(), e.spentOn());
+            return new ExpenseResponse(e.id(), e.concept(), e.amount(), e.location(), e.spentOn(), e.receiptId());
         }
     }
 }

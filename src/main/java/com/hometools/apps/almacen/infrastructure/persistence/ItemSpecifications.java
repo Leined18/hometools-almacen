@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.infrastructure.persistence;
 
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.SearchText;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -15,7 +16,7 @@ final class ItemSpecifications {
 
     private ItemSpecifications() {}
 
-    static Specification<ItemJpaEntity> matching(UUID spaceId, ItemSearch search) {
+    static Specification<ItemJpaEntity> matching(UUID spaceId, ItemSearch search, LocalDate expiryLimit) {
         Specification<ItemJpaEntity> spec = inSpaces(List.of(spaceId));
         if (search.text() != null) {
             for (String word : SearchText.words(search.text())) {
@@ -31,6 +32,9 @@ final class ItemSpecifications {
         if (search.unplaced()) {
             spec = spec.and((root, query, cb) -> cb.isNull(root.get("location")));
         }
+        if (search.expiring()) {
+            spec = spec.and(expiresBy(expiryLimit));
+        }
         return search.onlyLow() ? spec.and(low()) : spec;
     }
 
@@ -41,6 +45,10 @@ final class ItemSpecifications {
     /** La misma regla que {@code ItemDetails.isLow()}. */
     static Specification<ItemJpaEntity> low() {
         return (root, query, cb) -> cb.lessThanOrEqualTo(root.<Integer>get("quantity"), root.get("minQuantity"));
+    }
+
+    static Specification<ItemJpaEntity> expiresBy(LocalDate limit) {
+        return (root, query, cb) -> cb.lessThanOrEqualTo(root.<LocalDate>get("nextExpiry"), limit);
     }
 
     static Specification<ItemJpaEntity> containingAny(List<String> terms) {

@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
 import com.hometools.apps.almacen.domain.model.CustomField;
+import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
@@ -17,6 +18,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -71,6 +73,16 @@ class ItemJpaEntity {
     @Column(name = "field_value", nullable = false, length = CustomField.VALUE_MAX)
     Map<UUID, String> customValues = new HashMap<>();
 
+    @ElementCollection
+    @CollectionTable(name = "item_expiry", joinColumns = @JoinColumn(name = "item_id"))
+    @MapKeyColumn(name = "expires_on")
+    @Column(name = "quantity", nullable = false)
+    Map<LocalDate, Integer> expiries = new HashMap<>();
+
+    /** La primera de las fechas, para filtrar y ordenar sin mirarlas todas. */
+    @Column(name = "next_expiry")
+    LocalDate nextExpiry;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     Instant createdAt;
 
@@ -104,12 +116,24 @@ class ItemJpaEntity {
         searchText = item.searchText();
         customValues.keySet().retainAll(details.customValues().keySet());
         customValues.putAll(details.customValues());
+        expiries.keySet().retainAll(details.expiries().byDate().keySet());
+        expiries.putAll(details.expiries().byDate());
+        nextExpiry = details.expiries().next();
         updatedAt = item.updatedAt();
     }
 
     Item toDomain() {
-        ItemDetails details =
-                new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, customValues);
+        ItemDetails details = new ItemDetails(
+                name,
+                category,
+                location,
+                notes,
+                quantity,
+                unit,
+                minQuantity,
+                price,
+                customValues,
+                Expiries.of(expiries));
         return new Item(id, spaceId, number, details, createdAt, updatedAt, version);
     }
 }

@@ -4,6 +4,7 @@ import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemFacets;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Page;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,8 @@ public interface ItemRepository {
     /** Como {@link #findById}, pero nadie más puede cambiarlo hasta que acabe la transacción. */
     Optional<Item> findByIdForUpdate(UUID id);
 
-    Page<Item> search(UUID spaceId, ItemSearch search);
+    /** @param expiryLimit hasta qué fecha «caduca pronto» */
+    Page<Item> search(UUID spaceId, ItemSearch search, LocalDate expiryLimit);
 
     /** Objetos de esos espacios que contienen alguno de los términos, ya normalizados. */
     List<Item> findMatching(Collection<UUID> spaceIds, List<String> terms, int limit);
@@ -32,7 +34,8 @@ public interface ItemRepository {
 
     List<Item> findWithField(UUID fieldId);
 
-    ItemFacets facets(UUID spaceId);
+    /** @param expiryLimit hasta qué fecha «caduca pronto» */
+    ItemFacets facets(UUID spaceId, LocalDate expiryLimit);
 
     void delete(UUID id);
 }

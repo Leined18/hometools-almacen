@@ -10,7 +10,7 @@ import java.util.UUID;
 /** Puerto de salida: gastos que no vienen de la lista de compras. */
 public interface ExpenseRepository {
 
-    void add(Expense expense);
+    void save(Expense expense);
 
     Optional<Expense> findById(UUID id);
 

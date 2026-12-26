@@ -51,7 +51,7 @@ class SecurityConfig {
 
     /** CSP sin frame-ancestors: quién puede abrir la app en un iframe se configura aparte (csp(...)). */
     static final String CSP_BASE = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            + "img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' https://*.auth0.com; "
+            + "img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https://*.auth0.com; "
             + "frame-src https://*.auth0.com; object-src 'none'; base-uri 'self'; form-action 'self'";
 
     /**

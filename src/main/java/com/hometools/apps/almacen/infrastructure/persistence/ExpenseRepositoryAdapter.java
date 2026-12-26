@@ -20,7 +20,7 @@ class ExpenseRepositoryAdapter implements ExpenseRepository {
     }
 
     @Override
-    public void add(Expense expense) {
+    public void save(Expense expense) {
         jpa.saveAndFlush(new ExpenseJpaEntity(expense));
     }
 

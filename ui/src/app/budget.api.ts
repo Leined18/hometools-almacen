@@ -49,6 +49,7 @@ export interface ExpenseInput {
 
 export interface Expense extends ExpenseInput {
   id: string;
+  receiptId: string | null;
 }
 
 /** Cliente de la API del presupuesto. Sin mes, el actual. */

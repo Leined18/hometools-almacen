@@ -8,7 +8,12 @@ describe('PurchaseForm', () => {
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(PurchaseForm);
-    fixture.componentRef.setInput('facets', { categories: [], locations: [], lowCount: 0 });
+    fixture.componentRef.setInput('facets', {
+      categories: [],
+      locations: [],
+      lowCount: 0,
+      expiringCount: 0,
+    });
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));
     fixture.componentInstance.load({
@@ -35,7 +40,7 @@ describe('PurchaseForm', () => {
 
   it('only needs a confirmation', async () => {
     await submit();
-    expect(sent).toEqual([{ quantity: 1500, total: 3, location: 'Cocina' }]);
+    expect(sent).toEqual([{ quantity: 1500, total: 3, location: 'Cocina', expiresOn: null }]);
   });
 
   it('follows the quantity until someone types what they paid', async () => {
@@ -45,7 +50,13 @@ describe('PurchaseForm', () => {
     await type('total', '3,50');
     await type('amount', '1');
     await submit();
-    expect(sent).toEqual([{ quantity: 1000, total: 3.5, location: 'Cocina' }]);
+    expect(sent).toEqual([{ quantity: 1000, total: 3.5, location: 'Cocina', expiresOn: null }]);
+  });
+
+  it('keeps when it expires', async () => {
+    await type('expiresOn', '2027-01-15');
+    await submit();
+    expect(sent[0].expiresOn).toBe('2027-01-15');
   });
 
   it('does not buy nothing', async () => {

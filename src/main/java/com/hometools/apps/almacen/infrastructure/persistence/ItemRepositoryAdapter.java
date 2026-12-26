@@ -7,6 +7,7 @@ import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
 class ItemRepositoryAdapter implements ItemRepository {
 
     private static final Sort BY_NAME = Sort.by("searchText", "number");
+    private static final Sort BY_EXPIRY = Sort.by("nextExpiry").and(BY_NAME);
 
     private final ItemJpaRepository jpa;
     private final PlaceJpaRepository places;
@@ -56,9 +58,10 @@ class ItemRepositoryAdapter implements ItemRepository {
     }
 
     @Override
-    public Page<Item> search(UUID spaceId, ItemSearch search) {
+    public Page<Item> search(UUID spaceId, ItemSearch search, LocalDate expiryLimit) {
         var result = jpa.findAll(
-                ItemSpecifications.matching(spaceId, search), PageRequest.of(search.page(), search.size(), BY_NAME));
+                ItemSpecifications.matching(spaceId, search, expiryLimit),
+                PageRequest.of(search.page(), search.size(), search.expiring() ? BY_EXPIRY : BY_NAME));
         return new Page<>(toDomain(result.getContent()), search.page(), search.size(), result.getTotalElements());
     }
 
@@ -88,11 +91,13 @@ class ItemRepositoryAdapter implements ItemRepository {
     }
 
     @Override
-    public ItemFacets facets(UUID spaceId) {
+    public ItemFacets facets(UUID spaceId, LocalDate expiryLimit) {
         return new ItemFacets(
                 sorted(jpa.findCategories(spaceId)),
                 sorted(places.findNames(spaceId)),
-                jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())));
+                jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())),
+                jpa.count(
+                        ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.expiresBy(expiryLimit))));
     }
 
     @Override

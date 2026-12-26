@@ -3,6 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { MeasureUnit } from './units';
 
+export interface Expiry {
+  /** AAAA-MM-DD. */
+  expiresOn: string;
+  quantity: number;
+}
+
 export interface ItemInput {
   name: string;
   category: string | null;
@@ -17,6 +23,8 @@ export interface ItemInput {
   price: number | null;
   /** Valores de los campos propios, por id de campo. */
   customValues: Record<string, string>;
+  /** Cuánto caduca cada día, primero lo más próximo. Lo que no está aquí no tiene fecha. */
+  expiries: Expiry[];
 }
 
 export interface Item extends ItemInput {
@@ -44,6 +52,8 @@ export interface ItemQuery {
   /** Solo lo que no tiene lugar. */
   unplaced: boolean;
   low: boolean;
+  /** Lo que caduca pronto o ya caducó, primero lo más urgente. */
+  expiring: boolean;
   page: number;
   size: number;
 }
@@ -53,6 +63,7 @@ export interface Facets {
   categories: string[];
   locations: string[];
   lowCount: number;
+  expiringCount: number;
 }
 
 /** Cliente de la API del inventario. Rutas relativas: funciona sola y detrás del gateway. */
@@ -74,6 +85,9 @@ export class ItemsApi {
     }
     if (query.low) {
       params = params.set('low', true);
+    }
+    if (query.expiring) {
+      params = params.set('expiring', true);
     }
     return this.http.get<PageOf<Item>>(`${this.base}/spaces/${spaceId}/items`, { params });
   }

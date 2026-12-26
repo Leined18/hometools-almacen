@@ -32,6 +32,12 @@ spring:
       hibernate.default_batch_fetch_size: 100
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Tiques (ReceiptFile.MAX_BYTES). En memoria, sin dejar copias en el disco.
+      max-file-size: 5MB
+      max-request-size: 6MB
+      file-size-threshold: 6MB
   mvc:
     problemdetails:
       enabled: true

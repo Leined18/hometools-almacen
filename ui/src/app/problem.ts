@@ -12,6 +12,7 @@ const FALLBACK: Record<number, string> = {
   401: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   403: 'Tu cuenta no tiene acceso a HomeTools. Pide el rol Hogar a un administrador.',
   404: 'Ya no existe o no tienes acceso.',
+  413: 'El archivo es demasiado grande: como máximo, 5 MB.',
   412: 'Otra persona modificó este objeto mientras lo editabas. Cierra y vuelve a abrirlo para ver los cambios.',
 };
 

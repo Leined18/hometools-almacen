@@ -37,6 +37,8 @@ export interface PurchaseInput {
   /** Lo pagado en total. */
   total: number | null;
   location: string | null;
+  /** Cuándo caduca, AAAA-MM-DD. */
+  expiresOn: string | null;
 }
 
 export interface Purchase {
@@ -49,6 +51,7 @@ export interface Purchase {
   unit: MeasureUnit;
   total: number | null;
   purchasedAt: string;
+  receiptId: string | null;
 }
 
 /** Cliente de la API de compras. */
