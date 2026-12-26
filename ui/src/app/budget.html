@@ -168,6 +168,16 @@
             } @else {
               <button
                 type="button"
+                class="button button-ghost button-sm"
+                [attr.aria-label]="
+                  (expense.receiptId ? 'Ver' : 'Añadir') + ' el tique de ' + expense.concept
+                "
+                (click)="openReceipt(expense)"
+              >
+                {{ expense.receiptId ? 'Ver tique' : 'Añadir tique' }}
+              </button>
+              <button
+                type="button"
                 class="button button-danger-ghost button-sm"
                 [attr.aria-label]="'Borrar el gasto ' + expense.concept"
                 (click)="deleting.set(expense.id)"
@@ -204,6 +214,8 @@
     />
   }
 </ht-dialog>
+
+<ht-receipt-dialog [spaceId]="space().id" (changed)="receiptChanged($event)" />
 
 <ht-dialog #expenseDialog heading="Apuntar un gasto">
   <ht-expense-form

@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, debounceTime, map, of, Subject, switchMap } from 'rxjs';
 import { Dialog } from './dialog';
+import { expiryLabel, isExpiring } from './expiry';
 import { ItemDetail } from './item-detail';
 import { ItemForm } from './item-form';
 import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
@@ -26,13 +27,14 @@ const EMPTY_QUERY: ItemQuery = {
   location: '',
   unplaced: false,
   low: false,
+  expiring: false,
   page: 0,
   size: 24,
 };
 
 /** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */
 const NO_PLACE = ' ';
-const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0 };
+const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
 
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
 @Component({
@@ -69,13 +71,14 @@ export class Inventory {
   protected readonly listed = signal<string | null>(null);
   protected readonly noPlace = NO_PLACE;
   protected readonly quantity = formatQuantity;
+  protected readonly expiryLabel = expiryLabel;
   protected readonly editing = signal<Item | null>(null);
   protected readonly busy = signal(false);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
   protected readonly announcement = signal('');
   protected readonly filtered = computed(() => {
-    const { q, category, location, unplaced, low } = this.query();
-    return !!(q || category || location || unplaced || low);
+    const { q, category, location, unplaced, low, expiring } = this.query();
+    return !!(q || category || location || unplaced || low || expiring);
   });
 
   constructor() {
@@ -181,9 +184,11 @@ export class Inventory {
             page && { ...page, items: page.items.map((i) => (i.id === saved.id ? saved : i)) },
         );
         this.announcement.set(`${saved.name}: ${formatQuantity(saved.quantity, saved.unit)}`);
-        if (saved.low !== item.low) {
-          this.facets.update((f) => ({ ...f, lowCount: f.lowCount + (saved.low ? 1 : -1) }));
-        }
+        this.facets.update((f) => ({
+          ...f,
+          lowCount: f.lowCount + Number(saved.low) - Number(item.low),
+          expiringCount: f.expiringCount + Number(isExpiring(saved)) - Number(isExpiring(item)),
+        }));
       },
       error: (err) => {
         // Otra persona lo cambió o lo borró: se vuelve a leer lo que hay.

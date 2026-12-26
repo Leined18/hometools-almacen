@@ -12,8 +12,11 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
+/** Al guardar solo se escribe lo que cambia: corregir el importe no pisa un tique puesto a la vez, ni al revés. */
 @Entity
+@DynamicUpdate
 @Table(name = "purchase")
 class PurchaseJpaEntity {
 
@@ -48,6 +51,9 @@ class PurchaseJpaEntity {
     @Column(name = "purchased_at", nullable = false)
     Instant purchasedAt;
 
+    @Column(name = "receipt_id")
+    UUID receiptId;
+
     protected PurchaseJpaEntity() {}
 
     PurchaseJpaEntity(Purchase purchase) {
@@ -61,9 +67,11 @@ class PurchaseJpaEntity {
         this.unit = purchase.unit();
         this.total = purchase.total();
         this.purchasedAt = purchase.purchasedAt();
+        this.receiptId = purchase.receiptId();
     }
 
     Purchase toDomain() {
-        return new Purchase(id, spaceId, itemId, name, category, location, quantity, unit, total, purchasedAt);
+        return new Purchase(
+                id, spaceId, itemId, name, category, location, quantity, unit, total, purchasedAt, receiptId);
     }
 }

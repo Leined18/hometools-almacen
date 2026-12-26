@@ -25,6 +25,7 @@ describe('ItemsApi', () => {
         location: 'Garaje',
         unplaced: false,
         low: false,
+        expiring: false,
         page: 2,
         size: 24,
       })

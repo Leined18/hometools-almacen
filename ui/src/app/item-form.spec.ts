@@ -10,7 +10,12 @@ describe('ItemForm', () => {
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(ItemForm);
-    fixture.componentRef.setInput('facets', { categories: [], locations: [], lowCount: 0 });
+    fixture.componentRef.setInput('facets', {
+      categories: [],
+      locations: [],
+      lowCount: 0,
+      expiringCount: 0,
+    });
     fixture.componentRef.setInput('fields', [FIELD]);
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));
@@ -51,6 +56,7 @@ describe('ItemForm', () => {
         minQuantity: null,
         price: 89.9,
         customValues: {},
+        expiries: [],
       },
     ]);
   });
@@ -72,6 +78,32 @@ describe('ItemForm', () => {
     await submit();
 
     expect(sent[0]).toMatchObject({ quantity: 1500, unit: 'GRAM', minQuantity: 200 });
+  });
+
+  it('splits what there is between dates, never more than there is', async () => {
+    const add = () => fixture.nativeElement.querySelector('.expiries > button').click();
+    fixture.componentInstance.load({
+      name: 'Leche',
+      quantity: 6,
+      unit: 'UNIT',
+      customValues: {},
+      expiries: [{ expiresOn: '2027-01-15', quantity: 2 }],
+    } as unknown as Item);
+    add();
+    const rows = fixture.componentInstance.form.controls.expiries;
+    expect(rows.value[1]).toEqual({ expiresOn: '', amount: '4' });
+
+    expect(await submit()).toContain('Pon la fecha');
+    rows.at(1).setValue({ expiresOn: '2027-02-15', amount: '5' });
+    expect(await submit()).toContain('Las fechas suman más de lo que hay');
+    expect(sent).toEqual([]);
+
+    rows.at(1).patchValue({ amount: '3' });
+    await submit();
+    expect(sent[0].expiries).toEqual([
+      { expiresOn: '2027-01-15', quantity: 2 },
+      { expiresOn: '2027-02-15', quantity: 3 },
+    ]);
   });
 
   it('loads an item with its custom fields and shows the errors of the API', async () => {

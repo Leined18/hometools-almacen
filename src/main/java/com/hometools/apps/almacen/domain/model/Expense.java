@@ -9,6 +9,7 @@ import java.util.UUID;
  * Un gasto que no viene de la lista de compras, como una reparación.
  *
  * @param location lugar al que se carga; {@code null} para que sea común
+ * @param receiptId su tique o factura; {@code null} si no tiene
  */
 public record Expense(
         UUID id,
@@ -17,7 +18,8 @@ public record Expense(
         BigDecimal amount,
         String location,
         LocalDate spentOn,
-        Instant createdAt) {
+        Instant createdAt,
+        UUID receiptId) {
 
     public static final int CONCEPT_MAX = 120;
 
@@ -31,5 +33,9 @@ public record Expense(
         if (spentOn == null || spentOn.isBefore(EARLIEST)) {
             throw new DomainValidationException("spentOn", "Indica una fecha válida");
         }
+    }
+
+    public Expense withReceipt(UUID newReceiptId) {
+        return new Expense(id, spaceId, concept, amount, location, spentOn, createdAt, newReceiptId);
     }
 }

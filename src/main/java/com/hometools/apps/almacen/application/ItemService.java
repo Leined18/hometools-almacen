@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.CustomField;
 import com.hometools.apps.almacen.domain.model.DomainValidationException;
+import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.ItemFacets;
@@ -18,6 +19,8 @@ import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -48,7 +51,9 @@ public class ItemService {
     private final PlaceDirectory places;
     private final Restocker restocker;
     private final Clock clock;
+    private final ZoneId zone;
 
+    /** @param zone de qué lugar es el día de hoy, para saber qué caduca */
     public ItemService(
             ItemRepository items,
             CustomFieldRepository fields,
@@ -56,7 +61,8 @@ public class ItemService {
             PlaceRepository places,
             ShoppingRepository shopping,
             PurchaseRepository purchases,
-            Clock clock) {
+            Clock clock,
+            ZoneId zone) {
         this.items = items;
         this.fields = fields;
         this.spaces = spaces;
@@ -64,16 +70,17 @@ public class ItemService {
         this.places = new PlaceDirectory(places, spaces);
         this.restocker = new Restocker(shopping, purchases, clock);
         this.clock = clock;
+        this.zone = zone;
     }
 
     public Page<Item> search(UUID spaceId, ItemSearch search, String userId) {
         access.requireMember(spaceId, userId);
-        return items.search(spaceId, search);
+        return items.search(spaceId, search, expiryLimit());
     }
 
     public ItemFacets facets(UUID spaceId, String userId) {
         access.requireMember(spaceId, userId);
-        return items.facets(spaceId);
+        return items.facets(spaceId, expiryLimit());
     }
 
     public Item get(UUID id, String userId) {
@@ -152,6 +159,10 @@ public class ItemService {
         String text = item.searchText();
         List<String> matched = terms.stream().filter(text::contains).toList();
         return new ItemMatch(item, space, matched, (double) matched.size() / terms.size());
+    }
+
+    private LocalDate expiryLimit() {
+        return Expiries.warningLimit(LocalDate.ofInstant(clock.instant(), zone));
     }
 
     private boolean isMember(Item item, String userId) {

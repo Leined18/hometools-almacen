@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hometools.apps.almacen.application.BudgetService;
+import com.hometools.apps.almacen.application.ConflictException;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.NewShoppingEntry;
 import com.hometools.apps.almacen.application.NotFoundException;
 import com.hometools.apps.almacen.application.PlaceService;
+import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.model.FieldType;
@@ -16,11 +18,15 @@ import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
+import com.hometools.apps.almacen.domain.model.ReceiptFile;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -71,6 +77,9 @@ class PostgresIT {
     @Autowired
     private BudgetService budgets;
 
+    @Autowired
+    private ReceiptService receipts;
+
     private UUID spaceId;
 
     @BeforeEach
@@ -83,14 +92,17 @@ class PostgresIT {
         UUID serial = fields.add(spaceId, "Serie", FieldType.TEXT, ANA).id();
         items.create(spaceId, details("Jamón", 1, Map.of(serial, "SN-77")), ANA);
 
-        assertThat(items.search(spaceId, new ItemSearch("jamon sn-77", "DESPENSA", null, false, true, 0, 10), ANA)
+        assertThat(items.search(
+                                spaceId,
+                                new ItemSearch("jamon sn-77", "DESPENSA", null, false, true, false, 0, 10),
+                                ANA)
                         .totalItems())
                 .isEqualTo(1);
         assertThat(items.findMatches("jamones", 5, ANA)).hasSize(1);
         assertThat(items.facets(spaceId, ANA).lowCount()).isEqualTo(1);
 
         fields.delete(spaceId, serial, ANA);
-        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, false, false, 0, 10), ANA)
                         .totalItems())
                 .isZero();
         spaces.delete(spaceId, ANA);
@@ -121,7 +133,7 @@ class PostgresIT {
 
         List<Boolean> bought = inParallel(() -> {
             try {
-                shopping.purchase(entry, 2, null, "Cocina", ANA);
+                shopping.purchase(entry, 2, null, "Cocina", null, ANA);
                 return true;
             } catch (NotFoundException e) {
                 return false;
@@ -130,7 +142,7 @@ class PostgresIT {
 
         assertThat(bought).containsOnlyOnce(true);
         assertThat(shopping.history(spaceId, 0, 10, ANA).totalItems()).isEqualTo(1);
-        assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, false, 0, 10), ANA)
                         .items())
                 .singleElement()
                 .satisfies(item -> assertThat(item.details().quantity()).isEqualTo(2));
@@ -151,7 +163,7 @@ class PostgresIT {
                             new NewShoppingEntry("Otro " + n, null, "Sitio " + n, 1, null, null, null, null, false),
                             ANA)
                     .id();
-            return shopping.purchase(entry, 1, null, null, ANA);
+            return shopping.purchase(entry, 1, null, null, null, ANA);
         });
 
         assertThat(items.get(item.id(), ANA).details().quantity()).isZero();
@@ -175,7 +187,7 @@ class PostgresIT {
         UUID entry = shopping.add(
                         spaceId, new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false), ANA)
                 .id();
-        shopping.purchase(entry, 1, null, "Cocina", ANA);
+        shopping.purchase(entry, 1, null, "Cocina", null, ANA);
 
         MonthSummary summary = budgets.summary(spaceId, null, ANA);
 
@@ -183,6 +195,44 @@ class PostgresIT {
         assertThat(summary.shares().getFirst().balance().available()).isEqualByComparingTo("99.50");
         spaces.delete(spaceId, ANA);
         assertThatThrownBy(() -> budgets.summary(spaceId, null, ANA)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void keepsReceiptsAndExpiryDatesThroughSimultaneousChanges() throws Exception {
+        UUID entry = shopping.add(
+                        spaceId, new NewShoppingEntry("Leche", null, null, 6, null, null, null, null, false), ANA)
+                .id();
+        LocalDate soon = LocalDate.now().plusDays(2);
+        Item milk = shopping.purchase(entry, 20, null, "Nevera", soon, ANA);
+        UUID purchase = shopping.history(spaceId, 0, 10, ANA).items().getFirst().id();
+        ReceiptFile file = ReceiptFile.of("%PDF-1.7 tique".getBytes(StandardCharsets.US_ASCII));
+        AtomicInteger turn = new AtomicInteger();
+
+        List<Boolean> attached = inParallel(() -> {
+            items.adjustQuantity(milk.id(), -1, ANA);
+            if (turn.getAndIncrement() % 2 == 0) {
+                shopping.correctTotal(purchase, new BigDecimal("5"), ANA);
+                return false;
+            }
+            try {
+                receipts.add(spaceId, file, Set.of(purchase), Set.of(), ANA);
+                return true;
+            } catch (ConflictException e) {
+                return false;
+            }
+        });
+
+        assertThat(attached).containsOnlyOnce(true);
+        var bought = shopping.history(spaceId, 0, 10, ANA).items().getFirst();
+        assertThat(bought.total()).isEqualByComparingTo("5");
+        assertThat(receipts.get(bought.receiptId(), ANA).file()).isEqualTo(file);
+        assertThat(items.get(milk.id(), ANA).details().expiries().byDate()).containsExactly(Map.entry(soon, 12));
+        assertThat(items.facets(spaceId, ANA).expiringCount()).isEqualTo(1);
+        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, true, 0, 10), ANA)
+                        .totalItems())
+                .isEqualTo(1);
+        spaces.delete(spaceId, ANA);
+        assertThatThrownBy(() -> receipts.get(bought.receiptId(), ANA)).isInstanceOf(NotFoundException.class);
     }
 
     private static ItemDetails details(String name, int quantity, Map<UUID, String> values) {

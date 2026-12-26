@@ -52,7 +52,7 @@ import {
           />
           <small id="err-buy-total" class="field-error">{{ errorFor('total') }}</small>
         </label>
-        <label class="field field-wide">
+        <label class="field">
           <span>Dónde lo guardas</span>
           <input
             formControlName="location"
@@ -62,6 +62,16 @@ import {
             aria-describedby="err-buy-location"
           />
           <small id="err-buy-location" class="field-error">{{ errorFor('location') }}</small>
+        </label>
+        <label class="field">
+          <span>Caduca</span>
+          <input
+            type="date"
+            formControlName="expiresOn"
+            [attr.aria-invalid]="!!errorFor('expiries')"
+            aria-describedby="err-buy-expiry"
+          />
+          <small id="err-buy-expiry" class="field-error">{{ errorFor('expiries') }}</small>
         </label>
       </div>
       <datalist id="ht-buy-locations">
@@ -97,6 +107,7 @@ export class PurchaseForm {
     amount: [''],
     total: ['', Validators.pattern(PRICE_PATTERN)],
     location: [''],
+    expiresOn: [''],
   });
 
   load(entry: ShoppingEntry): void {
@@ -139,6 +150,7 @@ export class PurchaseForm {
       quantity,
       total: parsePrice(v.total),
       location: v.location.trim() || null,
+      expiresOn: v.expiresOn || null,
     });
   }
 

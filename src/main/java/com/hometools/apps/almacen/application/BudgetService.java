@@ -12,6 +12,7 @@ import com.hometools.apps.almacen.domain.port.BudgetRepository;
 import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.ReceiptRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.math.BigDecimal;
@@ -41,6 +42,7 @@ public class BudgetService {
     private final BudgetRepository budgets;
     private final ExpenseRepository expenses;
     private final PurchaseRepository purchases;
+    private final ReceiptRepository receipts;
     private final ShoppingRepository shopping;
     private final PlaceRepository places;
     private final SpaceRepository spaces;
@@ -54,6 +56,7 @@ public class BudgetService {
             BudgetRepository budgets,
             ExpenseRepository expenses,
             PurchaseRepository purchases,
+            ReceiptRepository receipts,
             ShoppingRepository shopping,
             PlaceRepository places,
             SpaceRepository spaces,
@@ -62,6 +65,7 @@ public class BudgetService {
         this.budgets = budgets;
         this.expenses = expenses;
         this.purchases = purchases;
+        this.receipts = receipts;
         this.shopping = shopping;
         this.places = places;
         this.spaces = spaces;
@@ -135,18 +139,23 @@ public class BudgetService {
                 amount,
                 directory.resolve(spaceId, location),
                 spentOn == null ? today : spentOn,
-                clock.instant());
-        expenses.add(expense);
+                clock.instant(),
+                null);
+        expenses.save(expense);
         AUDIT.info("expense.added id={} space={} by={}", expense.id(), spaceId, userId);
         return expense;
     }
 
+    /** Su tique se borra con él, salvo que también sea de otra compra o gasto. */
     @Transactional
     public void deleteExpense(UUID id, String userId) {
         Expense expense = expenses.findById(id)
                 .filter(e -> spaces.findMembership(e.spaceId(), userId).isPresent())
                 .orElseThrow(() -> new NotFoundException("Ese gasto ya no existe"));
         expenses.delete(id);
+        if (expense.receiptId() != null) {
+            receipts.deleteIfUnused(expense.receiptId());
+        }
         AUDIT.info("expense.deleted id={} space={} by={}", id, expense.spaceId(), userId);
     }
 

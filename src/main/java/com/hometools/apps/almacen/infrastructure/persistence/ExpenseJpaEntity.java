@@ -10,8 +10,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
+/** Al guardar solo se escribe lo que cambia: poner un tique no pisa otro cambio hecho a la vez. */
 @Entity
+@DynamicUpdate
 @Table(name = "expense")
 class ExpenseJpaEntity {
 
@@ -36,6 +39,9 @@ class ExpenseJpaEntity {
     @Column(name = "created_at", nullable = false)
     Instant createdAt;
 
+    @Column(name = "receipt_id")
+    UUID receiptId;
+
     protected ExpenseJpaEntity() {}
 
     ExpenseJpaEntity(Expense expense) {
@@ -46,9 +52,10 @@ class ExpenseJpaEntity {
         this.location = expense.location();
         this.spentOn = expense.spentOn();
         this.createdAt = expense.createdAt();
+        this.receiptId = expense.receiptId();
     }
 
     Expense toDomain() {
-        return new Expense(id, spaceId, concept, amount, location, spentOn, createdAt);
+        return new Expense(id, spaceId, concept, amount, location, spentOn, createdAt, receiptId);
     }
 }

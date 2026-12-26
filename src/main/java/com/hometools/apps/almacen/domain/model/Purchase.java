@@ -5,9 +5,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Una compra hecha, tal como fue. No cambia aunque después se edite el objeto; solo se puede corregir el importe.
+ * Una compra hecha, tal como fue. No cambia aunque después se edite el objeto; solo se puede corregir el
+ * importe y poner el tique.
  *
  * @param total lo pagado; {@code null} si no se apuntó
+ * @param receiptId su tique; {@code null} si no tiene
  */
 public record Purchase(
         UUID id,
@@ -19,7 +21,8 @@ public record Purchase(
         int quantity,
         MeasureUnit unit,
         BigDecimal total,
-        Instant purchasedAt) {
+        Instant purchasedAt,
+        UUID receiptId) {
 
     public Purchase {
         ShoppingDetails.checkQuantity(quantity);
@@ -28,7 +31,13 @@ public record Purchase(
 
     /** Para corregir lo que se pagó. */
     public Purchase withTotal(BigDecimal newTotal) {
-        return new Purchase(id, spaceId, itemId, name, category, location, quantity, unit, newTotal, purchasedAt);
+        return new Purchase(
+                id, spaceId, itemId, name, category, location, quantity, unit, newTotal, purchasedAt, receiptId);
+    }
+
+    public Purchase withReceipt(UUID newReceiptId) {
+        return new Purchase(
+                id, spaceId, itemId, name, category, location, quantity, unit, total, purchasedAt, newReceiptId);
     }
 
     /** Lo que se acaba de guardar en el almacén. */
@@ -44,6 +53,7 @@ public record Purchase(
                 quantity,
                 d.unit(),
                 total,
-                now);
+                now,
+                null);
     }
 }

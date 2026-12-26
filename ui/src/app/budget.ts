@@ -22,13 +22,14 @@ import {
 import { Dialog } from './dialog';
 import { ExpenseForm } from './expense-form';
 import { monthName, shiftMonth } from './months';
+import { ReceiptDialog } from './receipt-dialog';
 import { toUiProblem, UiProblem } from './problem';
 import { Place, Space, SpacesApi } from './spaces.api';
 
 /** Cuánto se ha gastado este mes, cuánto queda y si llega para la lista. Avisa, nunca impide comprar. */
 @Component({
   selector: 'ht-budget',
-  imports: [BudgetForm, CurrencyPipe, DatePipe, Dialog, ExpenseForm],
+  imports: [BudgetForm, CurrencyPipe, DatePipe, Dialog, ExpenseForm, ReceiptDialog],
   templateUrl: './budget.html',
   styleUrl: './budget.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,7 @@ export class Budget {
   private readonly spacesApi = inject(SpacesApi);
   private readonly budgetDialog = viewChild.required<Dialog>('budgetDialog');
   private readonly expenseDialog = viewChild.required<Dialog>('expenseDialog');
+  private readonly receipts = viewChild.required(ReceiptDialog);
   private readonly expenseForm = viewChild.required(ExpenseForm);
 
   private readonly spaceId = computed(() => this.space().id);
@@ -149,6 +151,19 @@ export class Budget {
       this.expenseDialog(),
       `${input.concept}: gasto apuntado`,
     );
+  }
+
+  protected openReceipt(expense: Expense): void {
+    if (expense.receiptId) {
+      this.receipts().view(expense.concept, expense.receiptId);
+    } else {
+      this.receipts().attach(expense.concept, { expenseIds: [expense.id] });
+    }
+  }
+
+  protected receiptChanged(message: string): void {
+    this.announcement.set(message);
+    this.reload();
   }
 
   protected removeExpense(expense: Expense): void {

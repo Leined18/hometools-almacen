@@ -10,6 +10,8 @@ HomeTools, la familia del hogar de VitaTools.
   el histórico. Lo que empieza a escasear se apunta solo.
 - **Presupuesto mensual** del espacio, repartido por lugares si se quiere: cuánto se ha gastado, cuánto queda y si llega
   para la lista. Admite gastos sueltos, como una reparación. Avisa, nunca impide comprar.
+- **Caducidad** por tandas: cada compra guarda su fecha y se gasta primero lo que antes caduca. Avisa con 7 días.
+- **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos. No se leen solos.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -49,20 +51,22 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `POST`, `DELETE` | `/api/v1/spaces/{id}/fields[/{fieldId}]` | propietarios | borrar uno borra sus valores |
 | `GET`, `POST` | `/api/v1/spaces/{id}/places` | miembros | lugares; también se crean solos al escribirlos en un objeto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/places/{placeId}` | propietarios | renombrar; borrar pasa sus cosas a `?moveTo=` o las deja sin colocar |
-| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas |
-| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso, lugares, y cuántos objetos quedan poco |
+| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas; con `expiring`, primero lo que antes caduca |
+| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso, lugares, y cuántos objetos quedan poco o caducan pronto |
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
 | `GET`, `POST` | `/api/v1/spaces/{id}/shopping` | miembros | lo pendiente; para añadir basta `name`: lo demás se toma del objeto que se llame igual |
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
-| `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera"}`; devuelve el objeto |
+| `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera", "expiresOn": "2027-01-15"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
 | `PUT` | `/api/v1/purchases/{id}/total` | miembros | corrige lo pagado: `{"total": 6.60}` |
 | `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual); de los pasados, solo el gasto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
 | `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Fontanero", "amount": 60}` |
-| `DELETE` | `/api/v1/expenses/{id}` | miembros | |
+| `DELETE` | `/api/v1/expenses/{id}` | miembros | borra también su tique, si no es de nada más |
+| `POST` | `/api/v1/spaces/{id}/receipts` | miembros | `multipart/form-data`: `file` (JPEG, PNG, WebP o PDF, hasta 5 MB), `purchaseIds` y `expenseIds` |
+| `GET`, `DELETE` | `/api/v1/receipts/{id}` | miembros | el archivo; quitarlo no borra sus compras ni gastos |
 | `GET` | `/search?q=&limit=` | cualquiera | buscador universal (ADR-006 de VitaTools), en todos mis espacios |
 
 La cantidad es siempre un entero en la medida del objeto (`UNIT`, `GRAM`, `MILLILITER`); el precio va por unidad, kilo o

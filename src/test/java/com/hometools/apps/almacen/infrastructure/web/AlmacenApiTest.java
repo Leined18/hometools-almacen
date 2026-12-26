@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -8,15 +9,19 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hometools.apps.almacen.application.ReceiptService;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -27,11 +32,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** La API completa: seguridad, espacios compartidos, inventario, campos propios y buscador (H2 + Flyway). */
@@ -45,6 +52,10 @@ class AlmacenApiTest {
             {"name": "Taladro", "category": "Herramientas", "location": "Garaje, estantería 2",
              "notes": "Con maletín", "quantity": 3, "minQuantity": 1, "price": 89.9}
             """;
+
+    private static final ZoneId HOME = ZoneId.of("Europe/Madrid");
+    private static final MockMultipartFile PDF =
+            new MockMultipartFile("file", "tique.pdf", "application/pdf", "%PDF-1.7 tique".getBytes());
 
     @Autowired
     private MockMvc mvc;
@@ -81,8 +92,9 @@ class AlmacenApiTest {
         String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
         purchase(addToList("{\"name\": \"Sal\"}"), "{\"quantity\": 1}");
         String bought = purchaseId("Sal");
+        String receipt = addReceipt(PDF, "purchaseIds", bought);
 
-        for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[] {
+        for (AbstractMockHttpServletRequestBuilder<?> request : new AbstractMockHttpServletRequestBuilder<?>[] {
             get(space + "/items"),
             get(space + "/facets"),
             get(space + "/members"),
@@ -97,6 +109,9 @@ class AlmacenApiTest {
             json(post(space + "/expenses"), "{\"concept\": \"X\", \"amount\": 1}"),
             delete("/api/v1/expenses/" + expense),
             json(put("/api/v1/purchases/" + bought + "/total"), "{\"total\": 1}"),
+            multipart(space + "/receipts").file(PDF).param("purchaseIds", bought),
+            get("/api/v1/receipts/" + receipt),
+            delete("/api/v1/receipts/" + receipt),
             json(post(space + "/places"), "{\"name\": \"X\"}"),
             json(put(place), "{\"name\": \"X\"}"),
             delete(place),
@@ -167,7 +182,7 @@ class AlmacenApiTest {
         createItem(DRILL);
         join("luis", invite());
 
-        for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[] {
+        for (AbstractMockHttpServletRequestBuilder<?> request : new AbstractMockHttpServletRequestBuilder<?>[] {
             delete(space),
             post(space + "/invitations"),
             delete(space + "/members/" + memberId("Ana")),
@@ -524,6 +539,122 @@ class AlmacenApiTest {
     }
 
     @Test
+    void whatExpiresFirstIsUsedFirstAndShownFirst() throws Exception {
+        String milk = createItem("{\"name\": \"Leche\", \"quantity\": 1}");
+        LocalDate today = LocalDate.now(HOME);
+        buy("Leche", 2, today.plusDays(7));
+        buy("Leche", 3, today.plusDays(20));
+        buy("Yogur", 1, today.minusDays(1));
+        createItem("{\"name\": \"Arroz\", \"quantity\": 1, \"expiries\": [{\"expiresOn\": \"%s\", \"quantity\": 1}]}"
+                .formatted(today.plusDays(8)));
+
+        as("ana", get(space + "/items").param("expiring", "true"))
+                .andExpect(jsonPath("$.items[*].name", contains("Yogur", "Leche")));
+        as("ana", get(space + "/facets")).andExpect(jsonPath("$.expiringCount").value(2));
+
+        changeQuantity(milk, -3);
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.quantity").value(3))
+                .andExpect(jsonPath("$.expiries", hasSize(1)))
+                .andExpect(jsonPath("$.expiries[0].expiresOn")
+                        .value(today.plusDays(20).toString()))
+                .andExpect(jsonPath("$.expiries[0].quantity").value(2));
+        as("ana", get(space + "/facets")).andExpect(jsonPath("$.expiringCount").value(1));
+    }
+
+    @Test
+    void theDatesCannotAddUpToMoreThanThereIs() throws Exception {
+        for (String expiries : new String[] {
+            "[{\"expiresOn\": \"2027-01-15\", \"quantity\": 2}, {\"expiresOn\": \"2027-02-15\", \"quantity\": 2}]",
+            "[{\"expiresOn\": \"2027-01-15\", \"quantity\": 0}]",
+            "[{\"expiresOn\": \"0027-01-15\", \"quantity\": 1}]"
+        }) {
+            as(
+                            "ana",
+                            json(
+                                    post(space + "/items"),
+                                    "{\"name\": \"Leche\", \"quantity\": 3, \"expiries\": " + expiries + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.expiries").exists());
+        }
+        as(
+                        "ana",
+                        json(
+                                post(space + "/items"),
+                                "{\"name\": \"Leche\", \"quantity\": 3, \"expiries\": [{\"quantity\": 1}]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oneReceiptCoversSeveralPurchasesAndExpenses() throws Exception {
+        buy("Pan", 1, null);
+        buy("Sal", 1, null);
+        String expense = addExpense("{\"concept\": \"Bolsa\", \"amount\": 0.10}");
+
+        String receipt = addReceipt(
+                PDF, "purchaseIds", purchaseId("Pan"), "purchaseIds", purchaseId("Sal"), "expenseIds", expense);
+
+        as("ana", get("/api/v1/receipts/" + receipt))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(content().bytes(PDF.getBytes()))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"tique.pdf\""))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.items[*].receiptId", contains(receipt, receipt)));
+        as("ana", json(put("/api/v1/purchases/" + purchaseId("Pan") + "/total"), "{\"total\": 1}"))
+                .andExpect(jsonPath("$.receiptId").value(receipt));
+        as("ana", multipart(space + "/receipts").file(PDF).param("purchaseIds", purchaseId("Pan")))
+                .andExpect(status().isConflict());
+
+        // Aún es de las compras: borrar el gasto no se lo lleva.
+        as("ana", delete("/api/v1/expenses/" + expense)).andExpect(status().isNoContent());
+        as("ana", get("/api/v1/receipts/" + receipt)).andExpect(status().isOk());
+        as("ana", delete("/api/v1/receipts/" + receipt)).andExpect(status().isNoContent());
+        as("ana", get(space + "/purchases"))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].receiptId").isEmpty());
+    }
+
+    @Test
+    void anExpenseTakesItsOwnReceiptWithIt() throws Exception {
+        String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
+        String receipt = addReceipt(PDF, "expenseIds", expense);
+        as("ana", get(space + "/expenses")).andExpect(jsonPath("$[0].receiptId").value(receipt));
+
+        as("ana", delete("/api/v1/expenses/" + expense)).andExpect(status().isNoContent());
+
+        as("ana", get("/api/v1/receipts/" + receipt)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyPhotosAndPdfsOfThisSpaceAreKept() throws Exception {
+        String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
+        var page = new MockMultipartFile("file", "tique.pdf", "application/pdf", "<script>".getBytes());
+        as("ana", multipart(space + "/receipts").file(page).param("expenseIds", expense))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.file", containsString("PDF")));
+        as("ana", multipart(space + "/receipts").file(PDF)).andExpect(status().isBadRequest());
+        as("ana", multipart(space + "/receipts").param("expenseIds", expense)).andExpect(status().isBadRequest());
+
+        String other = SPACES + "/" + createSpace("ana", "Otra");
+        as("ana", multipart(other + "/receipts").file(PDF).param("expenseIds", expense))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM receipt", Integer.class))
+                .isZero();
+
+        jdbc.update(
+                "INSERT INTO receipt (id, space_id, content_type, size_bytes, content, created_at)"
+                        + " SELECT ?, id, 'application/pdf', ?, ?, created_at FROM space WHERE name = 'Mi casa'",
+                UUID.randomUUID(),
+                ReceiptService.MAX_SPACE_BYTES,
+                new byte[] {1});
+        as("ana", multipart(space + "/receipts").file(PDF).param("expenseIds", expense))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("No caben más tiques")));
+    }
+
+    @Test
     void customFieldsAreValidatedSearchedAndRemovedEverywhere() throws Exception {
         String field = JsonPath.read(
                 body(as("ana", json(post(space + "/fields"), "{\"name\": \"Garantía\", \"type\": \"DATE\"}"))
@@ -692,6 +823,21 @@ class AlmacenApiTest {
                 body(as("ana", json(post(space + "/expenses"), request)).andExpect(status().isCreated())), "$.id");
     }
 
+    private void buy(String name, int quantity, LocalDate expiresOn) throws Exception {
+        String date = expiresOn == null ? "null" : "\"" + expiresOn + "\"";
+        purchase(
+                addToList("{\"name\": \"" + name + "\"}"),
+                "{\"quantity\": " + quantity + ", \"expiresOn\": " + date + "}");
+    }
+
+    private String addReceipt(MockMultipartFile file, String... links) throws Exception {
+        var request = multipart(space + "/receipts").file(file);
+        for (int i = 0; i < links.length; i += 2) {
+            request.param(links[i], links[i + 1]);
+        }
+        return JsonPath.read(body(as("ana", request).andExpect(status().isCreated())), "$.id");
+    }
+
     private String purchaseId(String name) {
         return jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM purchase WHERE name = ?", String.class, name);
     }
@@ -724,7 +870,7 @@ class AlmacenApiTest {
         return jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM space_member WHERE name = ?", String.class, name);
     }
 
-    private ResultActions as(String person, MockHttpServletRequestBuilder request) throws Exception {
+    private ResultActions as(String person, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         return mvc.perform(request.with(user(person, "HOGAR")));
     }
 

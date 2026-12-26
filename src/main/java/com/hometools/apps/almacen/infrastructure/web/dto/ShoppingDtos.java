@@ -75,7 +75,10 @@ public final class ShoppingDtos {
 
             @Schema(description = "Dónde se guarda. Vacío: donde ya estaba, o sin colocar si es nuevo")
             @Size(max = ItemDetails.LOCATION_MAX)
-            String location) {}
+            String location,
+
+            @Schema(description = "Cuándo caduca lo comprado", example = "2027-01-15")
+            LocalDate expiresOn) {}
 
     public record TotalRequest(
             @Schema(description = "Lo pagado de verdad, en euros; vacío si no se sabe")
@@ -137,7 +140,8 @@ public final class ShoppingDtos {
             int quantity,
             MeasureUnit unit,
             BigDecimal total,
-            Instant purchasedAt) {
+            Instant purchasedAt,
+            @Schema(description = "Vacío si no tiene tique") UUID receiptId) {
 
         public static PurchaseResponse from(Purchase p) {
             return new PurchaseResponse(
@@ -149,7 +153,8 @@ public final class ShoppingDtos {
                     p.quantity(),
                     p.unit(),
                     p.total(),
-                    p.purchasedAt());
+                    p.purchasedAt(),
+                    p.receiptId());
         }
     }
 }

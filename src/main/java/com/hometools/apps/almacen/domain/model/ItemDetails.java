@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.domain.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import java.util.UUID;
  * @param unit         en qué se mide la cantidad
  * @param price        precio en euros por unidad, kilo o litro, según {@code unit}
  * @param customValues valores de los campos propios del espacio, por id de campo
+ * @param expiries     cuánto caduca cada día; nunca más de lo que hay
  */
 public record ItemDetails(
         String name,
@@ -22,7 +24,8 @@ public record ItemDetails(
         MeasureUnit unit,
         Integer minQuantity,
         BigDecimal price,
-        Map<UUID, String> customValues) {
+        Map<UUID, String> customValues,
+        Expiries expiries) {
 
     public static final int NAME_MAX = 120;
     public static final int CATEGORY_MAX = 80;
@@ -42,22 +45,52 @@ public record ItemDetails(
         unit = unit == null ? MeasureUnit.UNIT : unit;
         price = Money.check("price", price);
         customValues = Map.copyOf(customValues);
+        expiries = expiries == null ? Expiries.NONE : expiries;
+        if (expiries.total() > quantity) {
+            throw new DomainValidationException("expiries", "Las fechas suman más de lo que hay");
+        }
+    }
+
+    /** Sin fechas de caducidad. */
+    public ItemDetails(
+            String name,
+            String category,
+            String location,
+            String notes,
+            int quantity,
+            MeasureUnit unit,
+            Integer minQuantity,
+            BigDecimal price,
+            Map<UUID, String> customValues) {
+        this(name, category, location, notes, quantity, unit, minQuantity, price, customValues, Expiries.NONE);
     }
 
     public boolean isLow() {
         return minQuantity != null && quantity <= minQuantity;
     }
 
+    /** Al gastar, se va primero lo que antes caduca. */
     public ItemDetails withQuantity(int newQuantity) {
-        return new ItemDetails(name, category, location, notes, newQuantity, unit, minQuantity, price, customValues);
+        return new ItemDetails(
+                name,
+                category,
+                location,
+                notes,
+                newQuantity,
+                unit,
+                minQuantity,
+                price,
+                customValues,
+                expiries.consume((long) quantity - newQuantity));
     }
 
     public ItemDetails withLocation(String newLocation) {
-        return new ItemDetails(name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues);
+        return new ItemDetails(
+                name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues, expiries);
     }
 
     public ItemDetails withCustomValues(Map<UUID, String> values) {
-        return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values);
+        return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values, expiries);
     }
 
     public ItemDetails withoutField(UUID fieldId) {
@@ -71,19 +104,23 @@ public record ItemDetails(
      *
      * @param total       lo pagado, del que sale el precio nuevo; {@code null} o cero para dejar el que había
      * @param newLocation dónde se guarda; {@code null} para dejarlo donde estaba
+     * @param expiresOn   cuándo caduca lo comprado; {@code null} si no se sabe
      */
-    public ItemDetails restocked(int bought, BigDecimal total, String newLocation) {
+    public ItemDetails restocked(int bought, BigDecimal total, String newLocation, LocalDate expiresOn) {
+        int stocked = Math.min(quantity + bought, QUANTITY_MAX);
+        Expiries dated = expiresOn == null ? expiries : expiries.plus(expiresOn, bought);
         BigDecimal paid = total == null || total.signum() == 0 ? price : unit.priceFrom(total, bought);
         return new ItemDetails(
                 name,
                 category,
                 newLocation == null ? location : newLocation,
                 notes,
-                Math.min(quantity + bought, QUANTITY_MAX),
+                stocked,
                 unit,
                 minQuantity,
                 paid != null && paid.compareTo(Money.MAX) > 0 ? price : paid,
-                customValues);
+                customValues,
+                dated.consume(dated.total() - stocked));
     }
 
     private static void checkQuantity(String field, int value) {

@@ -1,15 +1,19 @@
 package com.hometools.apps.almacen.infrastructure.web.dto;
 
+import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,14 +46,31 @@ public final class ItemDtos {
             BigDecimal price,
 
             @Schema(description = "Valores de los campos propios, por id de campo")
-            Map<UUID, String> customValues) {
+            Map<UUID, String> customValues,
+
+            @Schema(description = "Cuánto caduca cada día. Sin ellas, el objeto se queda sin fechas")
+            List<@Valid ExpiryDto> expiries) {
 
         public ItemDetails toDetails() {
             Map<UUID, String> values = new HashMap<>(customValues == null ? Map.of() : customValues);
             values.values().removeIf(value -> value == null);
-            return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values);
+            return new ItemDetails(
+                    name, category, location, notes, quantity, unit, minQuantity, price, values, dates());
+        }
+
+        /** La misma fecha repetida se junta. */
+        private Expiries dates() {
+            Expiries dates = Expiries.NONE;
+            for (ExpiryDto expiry : expiries == null ? List.<ExpiryDto>of() : expiries) {
+                dates = dates.plus(expiry.expiresOn(), expiry.quantity());
+            }
+            return dates;
         }
     }
+
+    public record ExpiryDto(
+            @Schema(example = "2027-01-15") @NotNull LocalDate expiresOn,
+            @Schema(example = "2") @NotNull Integer quantity) {}
 
     public record AdjustQuantityRequest(
             @Schema(description = "Unidades que se suman o, en negativo, se restan", example = "-1") @NotNull
@@ -72,6 +93,10 @@ public final class ItemDtos {
             @Schema(description = "Queda poco") boolean low,
             BigDecimal price,
             Map<UUID, String> customValues,
+
+            @Schema(description = "Cuánto caduca cada día, primero lo más próximo")
+            List<ExpiryDto> expiries,
+
             Instant createdAt,
             Instant updatedAt,
             long version) {
@@ -92,6 +117,9 @@ public final class ItemDtos {
                     d.isLow(),
                     d.price(),
                     d.customValues(),
+                    d.expiries().byDate().entrySet().stream()
+                            .map(e -> new ExpiryDto(e.getKey(), e.getValue()))
+                            .toList(),
                     item.createdAt(),
                     item.updatedAt(),
                     item.version());

@@ -81,6 +81,42 @@
       />
       <small id="err-price" class="field-error">{{ errorFor('price') }}</small>
     </label>
+    <fieldset
+      class="field field-wide expiries"
+      formArrayName="expiries"
+      aria-describedby="err-expiries"
+    >
+      <legend>Caducidad</legend>
+      @for (row of form.controls.expiries.controls; track row; let i = $index) {
+        <div class="expiry" [formGroupName]="i">
+          <input type="date" formControlName="expiresOn" [attr.aria-label]="'Fecha ' + (i + 1)" />
+          <input
+            formControlName="amount"
+            inputmode="decimal"
+            autocomplete="off"
+            [attr.aria-label]="
+              'Cuánto caduca en la fecha ' +
+              (i + 1) +
+              ', en ' +
+              units[form.controls.unit.value].label
+            "
+          />
+          <span aria-hidden="true">{{ units[form.controls.unit.value].label }}</span>
+          <button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'Quitar la fecha ' + (i + 1)"
+            (click)="form.controls.expiries.removeAt(i)"
+          >
+            ✕
+          </button>
+        </div>
+      }
+      <button type="button" class="button button-ghost button-sm" (click)="addExpiry()">
+        {{ form.controls.expiries.length === 0 ? 'Poner fecha' : 'Añadir otra fecha' }}
+      </button>
+      <small id="err-expiries" class="field-error" role="alert">{{ errorFor('expiries') }}</small>
+    </fieldset>
     <ng-container formGroupName="customValues">
       @for (field of shownFields(); track field.id) {
         <label class="field">
