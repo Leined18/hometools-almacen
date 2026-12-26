@@ -10,7 +10,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, switchMap } from 'rxjs';
+import { Icon } from './icon';
 import { PageOf } from './items.api';
+import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { ReceiptDialog } from './receipt-dialog';
 import { Purchase, ShoppingApi } from './shopping.api';
@@ -20,7 +22,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
 /** Histórico de compras: qué se compró, cuándo y por cuánto. */
 @Component({
   selector: 'ht-purchases',
-  imports: [CurrencyPipe, DatePipe, ReceiptDialog],
+  imports: [CurrencyPipe, DatePipe, Icon, ReceiptDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (problem(); as p) {
@@ -31,12 +33,16 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
     } @else if (page(); as p) {
       @if (p.items.length === 0) {
         <div class="placeholder">
+          <span class="tile tile-lg"><ht-icon name="receipt" /></span>
           <p>Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado.</p>
         </div>
       } @else {
         <ul class="list">
           @for (purchase of p.items; track purchase.id) {
             <li>
+              <span class="tile tile-sm" [attr.data-tone]="tone(purchase.name)">
+                <ht-icon [name]="pictogram(purchase.name, purchase.location)" />
+              </span>
               <time [attr.datetime]="purchase.purchasedAt">
                 {{ purchase.purchasedAt | date: 'd/M/y' }}
               </time>
@@ -134,7 +140,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       margin: 0;
       padding: 0;
       border: 1px solid var(--ht-color-border);
-      border-radius: var(--ht-radius-md);
+      border-radius: 20px;
       background: var(--ht-color-surface);
     }
     li {
@@ -196,6 +202,8 @@ export class Purchases {
   private readonly refresh = signal(0);
   protected readonly pageIndex = signal(0);
   protected readonly quantity = formatQuantity;
+  protected readonly pictogram = pictogramFor;
+  protected readonly tone = tileTone;
   protected readonly price = toPrice;
   protected readonly announcement = signal('');
   protected readonly editing = signal<string | null>(null);

@@ -11,13 +11,17 @@ import { catchError, combineLatest, of, switchMap } from 'rxjs';
 import { Budget } from './budget';
 import { initialHash, itemIdFromHash } from './deep-link';
 import { Dialog } from './dialog';
+import { Icon, IconName } from './icon';
 import { Inventory } from './inventory';
 import { Item, ItemsApi } from './items.api';
 import { Purchases } from './purchases';
 import { Shopping } from './shopping';
+import { SpaceDelete } from './space-delete';
+import { SpaceGallery } from './space-gallery';
+import { SpaceScene } from './space-scene';
 import { SpaceSettings } from './space-settings';
 import { SpaceStart } from './space-start';
-import { CustomField, SpacesApi } from './spaces.api';
+import { CustomField, Space, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
 type View = 'items' | 'shopping' | 'purchases' | 'budget';
@@ -25,7 +29,19 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
 /** Une las piezas con sesión iniciada: elegir espacio, sus ajustes, su inventario, sus compras, su presupuesto y los enlaces directos. */
 @Component({
   selector: 'ht-almacen',
-  imports: [Budget, Dialog, Inventory, Purchases, Shopping, SpaceSettings, SpaceStart],
+  imports: [
+    Budget,
+    Dialog,
+    Icon,
+    Inventory,
+    Purchases,
+    Shopping,
+    SpaceDelete,
+    SpaceGallery,
+    SpaceScene,
+    SpaceSettings,
+    SpaceStart,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (linkError()) {
@@ -50,33 +66,38 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
       }
       @default {
         @if (store.current(); as space) {
-          <div class="space-bar">
-            <select
-              class="space-select"
-              aria-label="Espacio"
-              (change)="store.select($any($event.target).value)"
-            >
-              @for (s of store.spaces(); track s.id) {
-                <option [value]="s.id" [selected]="s.id === space.id">{{ s.name }}</option>
-              }
-            </select>
-            <button type="button" class="button button-ghost" (click)="openSettings(settings)">
-              Personas y ajustes
-            </button>
-            <button type="button" class="button button-ghost" (click)="another.open()">
-              Otro espacio
-            </button>
-          </div>
+          <section class="hero" aria-labelledby="space-name">
+            <ht-space-scene class="hero-scene" [space]="space" />
+            <div class="hero-text">
+              <h2 id="space-name">{{ space.name }}</h2>
+              <p>
+                {{ space.kind === 'HOME' ? 'Casa' : 'Empresa' }} ·
+                {{ space.role === 'OWNER' ? 'Eres propietario' : 'Eres miembro' }}
+              </p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" class="button button-glass" (click)="gallery.open()">
+                <ht-icon name="spaces" /> Mis espacios
+              </button>
+              <button type="button" class="button button-glass" (click)="openSettings(settings)">
+                <ht-icon name="people" />
+                <span><span class="hero-more">Personas y </span>ajustes</span>
+              </button>
+            </div>
+          </section>
 
-          <nav class="tabs views" aria-label="Secciones del almacén">
+          <nav class="views" aria-label="Secciones del almacén">
             @for (option of views; track option.id) {
               <button
                 type="button"
-                class="tab"
+                class="view"
                 [attr.aria-pressed]="view() === option.id"
                 (click)="view.set(option.id)"
               >
-                {{ option.name }}<span class="tab-more">{{ option.more }}</span>
+                <ht-icon [name]="option.icon" />
+                <span
+                  >{{ option.name }}<span class="view-more">{{ option.more }}</span></span
+                >
               </button>
             }
           </nav>
@@ -125,14 +146,23 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                 (fieldsChanged)="reloadFields()"
                 (placesChanged)="placesChanged()"
                 (removed)="settings.close()"
+                (deleteAsked)="settings.close(); askDelete(space, deletion)"
               />
             }
+          </ht-dialog>
+          <ht-dialog #gallery size="wide" heading="Mis espacios">
+            <ht-space-gallery
+              (chosen)="gallery.close()"
+              (remove)="gallery.close(); askDelete($event, deletion)"
+              (add)="gallery.close(); another.open()"
+            />
           </ht-dialog>
           <ht-dialog #another size="narrow" heading="Otro espacio">
             <ht-space-start (done)="another.close()" />
           </ht-dialog>
         } @else {
           <section class="start" aria-labelledby="start-title">
+            <ht-space-scene class="start-scene" [space]="sample" />
             <h2 id="start-title">¿Qué almacén quieres ordenar?</h2>
             <p>
               Un espacio es el almacén de una casa o de una empresa. Solo lo ven las personas que
@@ -141,8 +171,24 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
             <ht-space-start />
           </section>
         }
+        <!-- Fuera del espacio: al eliminar el último, el aviso sigue ahí. -->
+        <ht-dialog
+          #deletion
+          size="narrow"
+          heading="¿Eliminar el espacio?"
+          (closed)="deleting.set(null)"
+        >
+          @if (deleting(); as space) {
+            <ht-space-delete
+              [space]="space"
+              (deleted)="deleted(space, deletion)"
+              (cancelled)="deletion.close()"
+            />
+          }
+        </ht-dialog>
       }
     }
+    <p class="toast" role="status" [class.toast-shown]="notice()">{{ notice() }}</p>
   `,
 })
 export class Almacen {
@@ -155,15 +201,20 @@ export class Almacen {
   protected readonly fields = signal<CustomField[]>([]);
   protected readonly linked = signal<Item | null>(null);
   protected readonly linkError = signal(false);
-  protected readonly views: { id: View; name: string; more?: string }[] = [
-    { id: 'items', name: 'Objetos' },
-    { id: 'shopping', name: 'Lista', more: ' de compras' },
-    { id: 'purchases', name: 'Comprado' },
-    { id: 'budget', name: 'Presupuesto' },
+  protected readonly views: { id: View; name: string; more?: string; icon: IconName }[] = [
+    { id: 'items', name: 'Objetos', icon: 'box' },
+    { id: 'shopping', name: 'Lista', more: ' de compras', icon: 'basket' },
+    { id: 'purchases', name: 'Comprado', icon: 'receipt' },
+    { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
   ];
   protected readonly view = signal<View>('items');
   protected readonly placesVersion = signal(0);
   protected readonly settingsOpen = signal(false);
+  /** El espacio que se está a punto de eliminar. */
+  protected readonly deleting = signal<Space | null>(null);
+  protected readonly notice = signal('');
+  /** Dibujo de bienvenida, cuando aún no hay ningún espacio. */
+  protected readonly sample: Pick<Space, 'id' | 'kind'> = { id: '', kind: 'HOME' };
 
   constructor() {
     this.store.load();
@@ -186,6 +237,17 @@ export class Almacen {
   protected openSettings(dialog: Dialog): void {
     this.settingsOpen.set(true);
     dialog.open();
+  }
+
+  protected askDelete(space: Space, dialog: Dialog): void {
+    this.deleting.set(space);
+    dialog.open();
+  }
+
+  protected deleted(space: Space, dialog: Dialog): void {
+    dialog.close();
+    this.notice.set(`«${space.name}» eliminado`);
+    setTimeout(() => this.notice.set(''), 5000);
   }
 
   protected placesChanged(): void {

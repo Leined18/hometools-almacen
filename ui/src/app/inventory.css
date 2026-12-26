@@ -2,14 +2,40 @@
   display: block;
 }
 .toolbar-new {
-  margin-left: auto;
-  min-height: 44px;
+  min-height: 50px;
+  border-radius: 16px;
 }
 .filter select {
   max-width: 190px;
+  min-height: 50px;
+  border-radius: 16px;
+}
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.place {
+  color: var(--ht-color-text-muted);
+  border-color: var(--ht-color-border);
+  background: var(--ht-color-surface);
+}
+.place:hover {
+  color: var(--ht-color-text);
+  border-color: var(--ht-color-primary);
+}
+.place[aria-pressed='true'] {
+  color: var(--ht-color-text-on-primary);
+  border-color: transparent;
+  background: var(--ht-color-primary);
+}
+.places .button {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
 }
 .low-filter {
-  min-height: 44px;
   border-color: var(--ht-color-warning-border);
   color: var(--ht-color-warning);
   background: var(--ht-color-warning-soft);
@@ -35,26 +61,33 @@
   padding-right: 14px;
   background: var(--ht-color-surface);
   border: 1px solid var(--ht-color-border);
-  border-radius: var(--ht-radius-md);
-  transition: border-color 0.15s;
+  border-radius: 20px;
+  transition:
+    border-color var(--ht-duration-fast),
+    transform var(--ht-duration-normal) var(--ht-ease);
 }
 .item:hover {
   border-color: var(--ht-color-primary);
+  transform: translateY(-2px);
 }
 .item-open {
   flex: 1;
   min-width: 0;
   align-self: stretch;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  align-items: center;
+  gap: 14px;
   padding: 14px 0 14px 16px;
   border: 0;
-  border-radius: var(--ht-radius-md);
+  border-radius: 20px;
   background: none;
   text-align: left;
   cursor: pointer;
+}
+.item-text {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
 }
 .item-name,
 .item-place {
@@ -63,6 +96,7 @@
   white-space: nowrap;
 }
 .item-name {
+  font-size: 1.05rem;
   font-weight: 650;
 }
 .item-place {
@@ -106,12 +140,23 @@
 
 @media (max-width: 560px) {
   .toolbar-new {
-    margin-left: 0;
-    flex: 1 1 100%;
+    flex: 1 1 auto;
   }
-  .filter,
+  /* Una sola fila que se desliza: los objetos quedan a la vista. */
+  .places {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 4px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .places .button {
+    flex: none;
+  }
+  .filter {
+    flex: 1 1 130px;
+  }
   .filter select {
-    flex: 1 1 100%;
     max-width: none;
     width: 100%;
   }
