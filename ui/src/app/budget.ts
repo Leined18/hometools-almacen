@@ -21,15 +21,17 @@ import {
 } from './budget.api';
 import { Dialog } from './dialog';
 import { ExpenseForm } from './expense-form';
+import { Icon } from './icon';
 import { monthName, shiftMonth } from './months';
 import { ReceiptDialog } from './receipt-dialog';
+import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { Place, Space, SpacesApi } from './spaces.api';
 
 /** Cuánto se ha gastado este mes, cuánto queda y si llega para la lista. Avisa, nunca impide comprar. */
 @Component({
   selector: 'ht-budget',
-  imports: [BudgetForm, CurrencyPipe, DatePipe, Dialog, ExpenseForm, ReceiptDialog],
+  imports: [BudgetForm, CurrencyPipe, DatePipe, Dialog, ExpenseForm, Icon, ReceiptDialog],
   templateUrl: './budget.html',
   styleUrl: './budget.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +55,7 @@ export class Budget {
 
   protected readonly monthName = monthName;
   protected readonly abs = Math.abs;
+  protected readonly pictogram = pictogramFor;
   protected readonly owner = computed(() => this.space().role === 'OWNER');
   protected readonly data = signal<MonthBudget | null>(null);
   protected readonly expenses = signal<Expense[]>([]);
@@ -64,6 +67,14 @@ export class Budget {
   protected readonly deleting = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly announcement = signal('');
+
+  /** Qué parte del presupuesto se ha gastado, para el anillo. Nunca pasa del 100 %. */
+  protected readonly spentPercent = computed(() => {
+    const d = this.data();
+    if (!d?.budget) return null;
+    const percent = Math.round((d.spent / d.budget) * 100);
+    return { used: Math.min(percent, 100), full: d.spent > d.budget };
+  });
 
   /** Lo que falta en las cuentas porque no se sabe el importe. */
   protected readonly missing = computed(() => {

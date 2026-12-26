@@ -12,7 +12,9 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap } from 'rxjs';
 import { BudgetApi, MonthBudget } from './budget.api';
 import { Dialog } from './dialog';
+import { Icon } from './icon';
 import { Facets, ItemsApi } from './items.api';
+import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { PurchaseForm } from './purchase-form';
 import { ShoppingForm } from './shopping-form';
@@ -37,7 +39,7 @@ const NO_PLACE = ' ';
 /** La lista de compras de un espacio: apuntar, filtrar y comprar. */
 @Component({
   selector: 'ht-shopping',
-  imports: [CurrencyPipe, DatePipe, Dialog, PurchaseForm, ShoppingForm],
+  imports: [CurrencyPipe, DatePipe, Dialog, Icon, PurchaseForm, ShoppingForm],
   templateUrl: './shopping.html',
   styleUrl: './shopping.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +61,7 @@ export class Shopping {
   protected readonly noPlace = NO_PLACE;
   protected readonly today = today();
   protected readonly quantity = formatQuantity;
+  protected readonly pictogram = pictogramFor;
   protected readonly entries = signal<ShoppingEntry[] | null>(null);
   protected readonly facets = signal(NO_FACETS);
   private readonly budget = signal<MonthBudget | null>(null);

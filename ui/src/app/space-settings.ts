@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Icon } from './icon';
 import { toUiProblem } from './problem';
 import { SpaceFields } from './space-fields';
 import { SpaceMembers } from './space-members';
@@ -14,10 +15,10 @@ import { SpacePlaces } from './space-places';
 import { CustomField, Space, SpaceKind, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-/** Ajustes de un espacio: nombre, personas, lugares, campos propios, y salir o borrarlo. */
+/** Ajustes de un espacio: nombre, personas, lugares, campos propios, y salir o eliminarlo. */
 @Component({
   selector: 'ht-space-settings',
-  imports: [SpaceFields, SpaceMembers, SpacePlaces],
+  imports: [Icon, SpaceFields, SpaceMembers, SpacePlaces],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
@@ -48,31 +49,19 @@ import { SpacesStore } from './spaces.store';
       (changed)="fieldsChanged.emit()"
     />
     <footer class="section danger-zone">
-      @if (confirming(); as action) {
-        <p>
-          {{
-            action === 'leave'
-              ? 'Dejarás de ver este almacén. Para volver necesitarás otra invitación.'
-              : 'Se borrará el espacio con todos sus objetos, para todas las personas. No se puede deshacer.'
-          }}
-        </p>
-        <button type="button" class="button button-ghost" (click)="confirming.set(null)">
+      @if (leaving()) {
+        <p>Dejarás de ver este almacén. Para volver necesitarás otra invitación.</p>
+        <button type="button" class="button button-ghost" (click)="leaving.set(false)">
           Cancelar
         </button>
-        <button type="button" class="button button-danger" (click)="confirm(action)">
-          {{ action === 'leave' ? 'Salir' : 'Borrar todo' }}
-        </button>
+        <button type="button" class="button button-danger" (click)="leave()">Salir</button>
       } @else {
-        <button type="button" class="button button-danger-ghost" (click)="confirming.set('leave')">
+        <button type="button" class="button button-danger-ghost" (click)="leaving.set(true)">
           Salir del espacio
         </button>
         @if (space().role === 'OWNER') {
-          <button
-            type="button"
-            class="button button-danger-ghost"
-            (click)="confirming.set('delete')"
-          >
-            Borrar el espacio
+          <button type="button" class="button button-danger-ghost" (click)="deleteAsked.emit()">
+            <ht-icon name="trash" /> Eliminar espacio
           </button>
         }
       }
@@ -86,11 +75,13 @@ export class SpaceSettings {
   readonly placesChanged = output<void>();
   /** Ya no estoy en el espacio, o ya no existe. */
   readonly removed = output<void>();
+  /** Quiere eliminarlo: la confirmación la pide quien abre los ajustes. */
+  readonly deleteAsked = output<void>();
 
   private readonly api = inject(SpacesApi);
   private readonly store = inject(SpacesStore);
   private readonly members = viewChild.required(SpaceMembers);
-  protected readonly confirming = signal<'leave' | 'delete' | null>(null);
+  protected readonly leaving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected rename(event: Event, name: string, kind: string): void {
@@ -102,19 +93,8 @@ export class SpaceSettings {
     });
   }
 
-  protected confirm(action: 'leave' | 'delete'): void {
-    this.confirming.set(null);
-    if (action === 'leave') {
-      this.members().leave();
-      return;
-    }
-    const id = this.space().id;
-    this.api.delete(id).subscribe({
-      next: () => {
-        this.store.remove(id);
-        this.removed.emit();
-      },
-      error: (err) => this.error.set(toUiProblem(err).message),
-    });
+  protected leave(): void {
+    this.leaving.set(false);
+    this.members().leave();
   }
 }

@@ -28,7 +28,8 @@
   </header>
 
   @if (isCurrent() && d.budget === null) {
-    <div class="empty">
+    <div class="placeholder empty">
+      <span class="tile tile-lg"><ht-icon name="wallet" /></span>
       @if (owner()) {
         <p>Di cuánto quieres gastar al mes y verás cuánto queda y si te llega para la lista.</p>
         <button type="button" class="button button-primary" (click)="openBudget()">
@@ -40,43 +41,55 @@
     </div>
   }
 
-  <dl class="figures">
-    <div>
-      <dt>Gastado</dt>
-      <dd>{{ d.spent | currency: 'EUR' }}</dd>
-      @if (d.budget !== null) {
-        <dd class="note">de {{ d.budget | currency: 'EUR' }}</dd>
-      }
-    </div>
-    @if (d.available !== null && d.afterList !== null) {
+  <div class="overview">
+    @if (spentPercent(); as percent) {
+      <div
+        class="ring"
+        aria-hidden="true"
+        [class.full]="percent.full"
+        [style.--used.%]="percent.used"
+      >
+        <span>{{ percent.used }} %<small>gastado</small></span>
+      </div>
+    }
+    <dl class="figures">
       <div>
-        <dt>Disponible</dt>
-        <dd [class.over]="d.available < 0">{{ d.available | currency: 'EUR' }}</dd>
-        @if (d.available < 0) {
-          <dd class="note">Te has pasado</dd>
+        <dt>Gastado</dt>
+        <dd>{{ d.spent | currency: 'EUR' }}</dd>
+        @if (d.budget !== null) {
+          <dd class="note">de {{ d.budget | currency: 'EUR' }}</dd>
         }
       </div>
-      <div>
-        <dt>Si compras toda la lista</dt>
-        <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
-        <dd class="note">
-          @if (d.afterList < 0) {
-            No llega: la
-          } @else {
-            La
+      @if (d.available !== null && d.afterList !== null) {
+        <div>
+          <dt>Disponible</dt>
+          <dd [class.over]="d.available < 0">{{ d.available | currency: 'EUR' }}</dd>
+          @if (d.available < 0) {
+            <dd class="note">Te has pasado</dd>
           }
-          lista suma {{ d.listed | currency: 'EUR' }}
-        </dd>
-      </div>
-    }
-    @if (d.average !== null) {
-      <div>
-        <dt>Media al mes</dt>
-        <dd>{{ d.average | currency: 'EUR' }}</dd>
-        <dd class="note">Últimos meses completos</dd>
-      </div>
-    }
-  </dl>
+        </div>
+        <div>
+          <dt>Si compras toda la lista</dt>
+          <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
+          <dd class="note">
+            @if (d.afterList < 0) {
+              No llega: la
+            } @else {
+              La
+            }
+            lista suma {{ d.listed | currency: 'EUR' }}
+          </dd>
+        </div>
+      }
+      @if (d.average !== null) {
+        <div>
+          <dt>Media al mes</dt>
+          <dd>{{ d.average | currency: 'EUR' }}</dd>
+          <dd class="note">Últimos meses completos</dd>
+        </div>
+      }
+    </dl>
+  </div>
 
   @if (missing().length > 0) {
     <p class="hint">Sin contar {{ missing().join(' ni ') }}.</p>
@@ -89,7 +102,10 @@
         @for (share of d.shares; track share.placeId) {
           <li class="share">
             <span class="name">
-              <strong>{{ share.name ?? 'Común' }}</strong>
+              <strong>
+                <ht-icon [name]="share.name ? pictogram(share.name) : 'people'" />
+                {{ share.name ?? 'Común' }}
+              </strong>
               <small>{{ share.percentage }} % · {{ share.budget | currency: 'EUR' }}</small>
             </span>
             <span class="amounts">

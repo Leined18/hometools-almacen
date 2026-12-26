@@ -3,7 +3,8 @@
 **Almacén**: qué tienes, dónde está y cuánto queda, compartido con tu casa o tu empresa. Es el primer módulo de
 HomeTools, la familia del hogar de VitaTools.
 
-- **Espacios** compartidos: una casa o una empresa. Se entra con un código de invitación de un solo uso.
+- **Espacios** compartidos: una casa o una empresa. Se entra con un código de invitación de un solo uso. Un propietario
+  puede eliminarlos desde «Mis espacios» o desde los ajustes, escribiendo su nombre para confirmar.
 - **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
   defina cada espacio.
 - **Lista de compras** por lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
