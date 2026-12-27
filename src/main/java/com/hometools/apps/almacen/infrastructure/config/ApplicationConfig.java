@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.PersonInvitationService;
+import com.hometools.apps.almacen.application.PhotoService;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
@@ -16,6 +17,7 @@ import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
 import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PersonInvitationRepository;
+import com.hometools.apps.almacen.domain.port.PhotoRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
@@ -137,6 +139,11 @@ class ApplicationConfig {
             SpaceRepository spaces,
             Clock clock) {
         return new ReceiptService(receipts, purchases, expenses, spaces, clock);
+    }
+
+    @Bean
+    PhotoService photoService(PhotoRepository photos, ItemRepository items, SpaceRepository spaces, Clock clock) {
+        return new PhotoService(photos, items, spaces, clock);
     }
 
     @Bean

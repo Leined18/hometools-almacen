@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.model.CatalogProduct;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ScannedProduct;
 import com.hometools.apps.almacen.domain.port.BarcodeRepository;
@@ -25,14 +26,14 @@ public class BarcodeService {
         this.access = new SpaceAccess(spaces);
     }
 
-    /** Primero, como lo llaman en casa; si es nuevo, como lo llama el catálogo. */
+    /** Primero, como lo llaman en casa; si es nuevo, como lo llama el catálogo. La foto que falte sale también de él. */
     public ScannedProduct identify(UUID spaceId, Barcode barcode, String userId) {
         access.requireMember(spaceId, userId);
         Optional<Item> known = barcodes.findItem(spaceId, barcode);
-        if (known.isPresent()) {
-            return ScannedProduct.of(known.get().details());
+        if (known.isPresent() && known.get().photo() != null) {
+            return ScannedProduct.of(known.get(), null);
         }
-        String name = barcode.isInternal() ? null : catalog.findName(barcode).orElse(null);
-        return ScannedProduct.unknown(name);
+        CatalogProduct product = barcode.isInternal() ? CatalogProduct.UNKNOWN : catalog.find(barcode);
+        return known.map(item -> ScannedProduct.of(item, product.photo())).orElseGet(() -> ScannedProduct.of(product));
     }
 }

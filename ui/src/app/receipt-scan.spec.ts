@@ -18,6 +18,7 @@ describe('ReceiptScan', () => {
   const shopping = { record: vi.fn(), scanned: vi.fn(), identify: vi.fn() };
   const prices = { read: vi.fn() };
   const receipts = { add: vi.fn() };
+  const putPhoto = vi.fn();
   const file = new File(['x'], 'tique.jpg', { type: 'image/jpeg' });
   let fixture: ComponentFixture<ReceiptScan>;
   let saved: number;
@@ -37,6 +38,7 @@ describe('ReceiptScan', () => {
     shopping.scanned.mockReturnValue(of([]));
     codes.read.mockResolvedValue([]);
     receipts.add.mockReturnValue(of({ id: 'r1' }));
+    putPhoto.mockReturnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         { provide: ReceiptReader, useValue: reader },
@@ -48,6 +50,8 @@ describe('ReceiptScan', () => {
         {
           provide: ItemsApi,
           useValue: {
+            putPhoto,
+            photo: () => of(new Blob(['x'])),
             search: () => of({ items: [{ name: 'Leche' }] }),
             facets: () => of({ categories: ['Bebidas'], locations: ['Despensa'] }),
           },
@@ -198,7 +202,7 @@ describe('ReceiptScan', () => {
     receipts.add.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     await scan({ lines });
     await submit();
-    expect(root().textContent).toContain('La foto no se guardó');
+    expect(root().textContent).toContain('La foto del tique no se guardó');
     expect(root().querySelector('form')).toBeNull();
     expect(saved).toBe(1);
   });
@@ -347,6 +351,43 @@ describe('ReceiptScan', () => {
     expect(shopping.record.mock.calls[0][1].lines).toMatchObject([
       { name: 'Leche', category: 'Comida', location: 'Despensa', total: 0.9 },
     ]);
+  });
+
+  it('keeps the photo of the catalog, and one failing does not repeat the purchases', async () => {
+    shopping.identify.mockImplementation((_: string, code: string) =>
+      of({ ...MILK, name: code, catalogPhoto: 'AQID' }),
+    );
+    shopping.record.mockReturnValue(
+      of([
+        { id: 'p1', itemId: 'i1' },
+        { id: 'p2', itemId: 'i2' },
+      ]),
+    );
+    putPhoto.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await scanProducts(['8480000109019'], ['3017620422003']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    expect(root().querySelectorAll('img.shot')).toHaveLength(2);
+
+    await submit();
+    const picture = 'data:image/jpeg;base64,AQID';
+    expect(putPhoto.mock.calls).toEqual([
+      ['i1', picture, true],
+      ['i2', picture, true],
+    ]);
+    expect(shopping.record).toHaveBeenCalledTimes(1);
+    expect(root().textContent).toContain('La foto de 8480000109019 no se guardó');
+    expect(saved).toBe(1);
+  });
+
+  it('shows the photo that a product already has and does not save it again', async () => {
+    shopping.identify.mockReturnValue(of({ ...MILK, photo: { id: 'f1', fromCatalog: false } }));
+    await scanProducts(['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    expect(root().querySelector('.shot img')).not.toBeNull();
+    await submit();
+    expect(putPhoto).not.toHaveBeenCalled();
   });
 
   it('says when a photo has no barcode', async () => {

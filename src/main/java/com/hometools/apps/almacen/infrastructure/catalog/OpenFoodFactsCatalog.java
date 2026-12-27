@@ -1,12 +1,17 @@
 package com.hometools.apps.almacen.infrastructure.catalog;
 
 import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.model.CatalogProduct;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.ItemPhoto;
 import com.hometools.apps.almacen.domain.port.ProductCatalog;
+import java.io.InputStream;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +25,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Adaptador de salida: Open Food Facts, catálogo público y gratuito (licencia ODbL) de comida, higiene y otros productos.
+ * Adaptador de salida: Open Food Facts, catálogo público y gratuito (datos ODbL, fotos CC BY-SA) de comida, higiene y otros productos.
  * Solo se le envía el código de barras, nunca quién pregunta. Se apaga dejando vacía {@code hometools.products.url}.
  */
 @Component
@@ -30,7 +35,12 @@ class OpenFoodFactsCatalog implements ProductCatalog {
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
     private static final ParameterizedTypeReference<Map<String, Object>> JSON = new ParameterizedTypeReference<>() {};
 
+    /** El catálogo y sus hermanos de higiene, mascotas y otros productos. */
+    private static final Pattern IMAGE_URL = Pattern.compile(
+            "https://(?:images|static|world)\\.open(?:food|beauty|petfood|products)facts\\.org/[\\w./-]+");
+
     private final RestClient client;
+    private final String baseUrl;
 
     OpenFoodFactsCatalog(@Value("${hometools.products.url}") String url) {
         // Los productos que no son comida están en catálogos hermanos: llega una redirección.
@@ -40,34 +50,67 @@ class OpenFoodFactsCatalog implements ProductCatalog {
                 .build();
         JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(http);
         requests.setReadTimeout(TIMEOUT);
+        this.baseUrl = url.strip();
         this.client = url.isBlank()
                 ? null
                 : RestClient.builder()
-                        .baseUrl(url.strip())
+                        .baseUrl(baseUrl)
                         .requestFactory(requests)
                         .defaultHeader(HttpHeaders.USER_AGENT, "Almacen/1.0")
                         .build();
     }
 
     @Override
-    public Optional<String> findName(Barcode barcode) {
+    public CatalogProduct find(Barcode barcode) {
         if (client == null) {
-            return Optional.empty();
+            return CatalogProduct.UNKNOWN;
         }
         try {
             Map<String, Object> found = client.get()
-                    .uri("/api/v3/product/{code}?product_type=all&fields=product_name_es,product_name", barcode.value())
+                    .uri(
+                            "/api/v3/product/{code}?product_type=all&fields=product_name_es,product_name,image_front_url",
+                            barcode.value())
                     .retrieve()
                     .body(JSON);
             return found != null && found.get("product") instanceof Map<?, ?> product
-                    ? nameOf(product)
-                    : Optional.empty();
+                    ? new CatalogProduct(nameOf(product).orElse(null), photoOf(product))
+                    : CatalogProduct.UNKNOWN;
         } catch (HttpClientErrorException.NotFound e) {
-            return Optional.empty();
+            return CatalogProduct.UNKNOWN;
         } catch (RestClientException e) {
             LOG.warn("El catálogo de productos no responde: {}", e.getClass().getSimpleName());
-            return Optional.empty();
+            return CatalogProduct.UNKNOWN;
         }
+    }
+
+    /** La descarga el servidor: así el navegador de la persona no se conecta con nadie más. */
+    private byte[] photoOf(Map<?, ?> product) {
+        if (!(product.get("image_front_url") instanceof String url) || !isCatalogImage(url)) {
+            return null;
+        }
+        try {
+            byte[] bytes = client.get().uri(URI.create(url)).exchange((request, response) -> {
+                if (!response.getStatusCode().is2xxSuccessful()) {
+                    return null;
+                }
+                try (InputStream body = response.getBody()) {
+                    return body.readNBytes(ItemPhoto.MAX_BYTES + 1);
+                }
+            });
+            return bytes != null && bytes.length <= ItemPhoto.MAX_BYTES && isJpeg(bytes) ? bytes : null;
+        } catch (RestClientException | IllegalArgumentException e) {
+            LOG.warn("No se pudo traer la foto del catálogo: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Lo que diga el catálogo no puede llevar al servidor a otra parte. */
+    private boolean isCatalogImage(String url) {
+        return url.startsWith(baseUrl + "/") || IMAGE_URL.matcher(url).matches();
+    }
+
+    private static boolean isJpeg(byte[] bytes) {
+        return bytes.length > 3 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8;
     }
 
     private static Optional<String> nameOf(Map<?, ?> product) {

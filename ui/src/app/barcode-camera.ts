@@ -19,6 +19,8 @@ const GONE_MS = 1500;
 
 /** Lo que queda fuera del recuadro por cada lado, en tanto por uno. El mismo que en los estilos. */
 const GUIDE = { x: 0.12, y: 0.28 };
+/** Sin dejar nada fuera: un producto no cabe en el recuadro. */
+export const WHOLE = { x: 0, y: 0 };
 
 /** La cámara en directo: avisa de cada producto que pasa por delante. Se enciende al crearse y se apaga al quitarse. */
 @Component({
@@ -107,8 +109,8 @@ export class BarcodeCamera {
     }
   }
 
-  /** Lo que se ve ahora dentro del recuadro; `null` si la cámara aún no está lista. */
-  capture(): HTMLCanvasElement | null {
+  /** Lo que se ve ahora, dentro del recuadro o entero; `null` si la cámara aún no está lista. */
+  capture(margin = GUIDE): HTMLCanvasElement | null {
     const video = this.video().nativeElement;
     if (!this.ready() || !video.videoWidth || !video.clientWidth) return null;
     // El vídeo llena su hueco y lo que sobra se recorta por los lados.
@@ -116,8 +118,8 @@ export class BarcodeCamera {
       video.clientWidth / video.videoWidth,
       video.clientHeight / video.videoHeight,
     );
-    const width = (video.clientWidth / scale) * (1 - 2 * GUIDE.x);
-    const height = (video.clientHeight / scale) * (1 - 2 * GUIDE.y);
+    const width = (video.clientWidth / scale) * (1 - 2 * margin.x);
+    const height = (video.clientHeight / scale) * (1 - 2 * margin.y);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(width);
     canvas.height = Math.round(height);

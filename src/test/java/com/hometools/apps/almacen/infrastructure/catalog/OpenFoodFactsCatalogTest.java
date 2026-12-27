@@ -3,10 +3,12 @@ package com.hometools.apps.almacen.infrastructure.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.model.CatalogProduct;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,15 +38,14 @@ class OpenFoodFactsCatalogTest {
     @Test
     void prefersTheSpanishName() {
         answer(200, "{\"product\": {\"product_name\": \"Milk\", \"product_name_es\": \" Leche  entera \"}}");
-        assertThat(catalog.findName(MILK)).contains("Leche entera");
+        assertThat(catalog.find(MILK).name()).isEqualTo("Leche entera");
         assertThat(asked).startsWith("/api/v3/product/8480000109019?product_type=all&fields=");
     }
 
     @Test
     void usesTheGeneralNameAndCutsIt() {
         answer(200, "{\"product\": {\"product_name\": \"" + "x".repeat(200) + "\", \"product_name_es\": \"\"}}");
-        assertThat(catalog.findName(MILK))
-                .hasValueSatisfying(name -> assertThat(name).hasSize(120));
+        assertThat(catalog.find(MILK).name()).hasSize(120);
     }
 
     @Test
@@ -55,20 +56,39 @@ class OpenFoodFactsCatalogTest {
             exchange.close();
         });
         answerAt("/otro", 200, "{\"product\": {\"product_name\": \"Champú\"}}");
-        assertThat(catalog.findName(MILK)).contains("Champú");
+        assertThat(catalog.find(MILK).name()).isEqualTo("Champú");
     }
 
     @Test
     void neverFails() {
         answer(404, "{\"status\": \"failure\"}");
-        assertThat(catalog.findName(MILK)).isEmpty();
+        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
         server.removeContext("/api");
         answer(503, "ocupado");
-        assertThat(catalog.findName(MILK)).isEmpty();
+        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
         server.removeContext("/api");
         answer(200, "esto no es JSON");
-        assertThat(catalog.findName(MILK)).isEmpty();
-        assertThat(new OpenFoodFactsCatalog("").findName(MILK)).isEmpty();
+        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
+        assertThat(new OpenFoodFactsCatalog("").find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
+    }
+
+    @Test
+    void bringsThePhotoOnlyFromTheCatalog() {
+        String jpeg = "\u00FF\u00D8\u00FF foto";
+        answer(200, "{\"product\": {\"image_front_url\": \"" + url() + "/foto.jpg\"}}");
+        answerAt("/foto.jpg", 200, jpeg, StandardCharsets.ISO_8859_1);
+        assertThat(catalog.find(MILK).photo()).isEqualTo(jpeg.getBytes(StandardCharsets.ISO_8859_1));
+
+        server.removeContext("/foto.jpg");
+        answerAt("/foto.jpg", 200, "<html>");
+        assertThat(catalog.find(MILK).photo()).isNull();
+
+        for (String other :
+                new String[] {"http://10.0.0.1/a.jpg", "https://images.openfoodfacts.org.malo.es/a.jpg", "x"}) {
+            server.removeContext("/api");
+            answer(200, "{\"product\": {\"product_name\": \"Pan\", \"image_front_url\": \"" + other + "\"}}");
+            assertThat(catalog.find(MILK)).isEqualTo(new CatalogProduct("Pan", null));
+        }
     }
 
     private void answer(int status, String body) {
@@ -76,9 +96,13 @@ class OpenFoodFactsCatalogTest {
     }
 
     private void answerAt(String path, int status, String body) {
+        answerAt(path, status, body, StandardCharsets.UTF_8);
+    }
+
+    private void answerAt(String path, int status, String body, Charset charset) {
         server.createContext(path, exchange -> {
             asked = exchange.getRequestURI().toString();
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = body.getBytes(charset);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);

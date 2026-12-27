@@ -1,11 +1,11 @@
 package com.hometools.apps.almacen.domain.port;
 
 import com.hometools.apps.almacen.domain.model.Barcode;
-import java.util.Optional;
+import com.hometools.apps.almacen.domain.model.CatalogProduct;
 
 /** Puerto de salida: catálogo público de productos. */
 public interface ProductCatalog {
 
-    /** El nombre del producto; vacío si no lo conoce o no responde. Nunca falla: es solo una ayuda. */
-    Optional<String> findName(Barcode barcode);
+    /** Lo que sabe de ese producto, que puede ser nada. Nunca falla: es solo una ayuda. */
+    CatalogProduct find(Barcode barcode);
 }

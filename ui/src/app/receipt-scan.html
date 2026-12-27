@@ -30,8 +30,8 @@
         </label>
       </footer>
       <p class="field-hint">
-        La lectura es gratis y se hace en tu dispositivo, sin enviar la foto a nadie. El nombre de
-        un producto nuevo se busca por su número en Open Food Facts, un catálogo público.
+        La lectura es gratis y se hace en tu dispositivo, sin enviar la foto a nadie. El nombre y la
+        foto de un producto nuevo se buscan por su número en Open Food Facts, un catálogo público.
       </p>
     }
     @case ('camera') {
@@ -61,14 +61,25 @@
             />
           </label>
           @if (!cameraProblem()) {
-            <button
-              type="button"
-              class="button button-ghost"
-              [disabled]="pricing()"
-              (click)="readPrice()"
-            >
-              {{ pricing() ? 'Leyendo el precio…' : 'Leer el precio de la etiqueta' }}
-            </button>
+            <p class="more wide">
+              <button
+                type="button"
+                class="button button-ghost button-sm"
+                [disabled]="pricing()"
+                (click)="readPrice()"
+              >
+                {{ pricing() ? 'Leyendo el precio…' : 'Leer el precio' }}
+              </button>
+              @if (!row.service) {
+                <button
+                  type="button"
+                  class="button button-ghost button-sm"
+                  (click)="takePicture(row)"
+                >
+                  Hacerle una foto
+                </button>
+              }
+            </p>
           }
           @if (row.priceFrom) {
             <small class="field-hint wide">{{ row.priceFrom }}</small>
@@ -318,16 +329,25 @@
   }
 
   <ng-template #place let-row>
-    <div class="wide">
+    <div class="wide with-photo">
+      @if (row.picture) {
+        <img class="shot" [src]="row.picture" [alt]="'Foto de ' + (row.name || 'este producto')" />
+      } @else if (row.photo) {
+        <span class="shot">
+          <ht-item-photo [photo]="row.photo" [alt]="'Foto de ' + (row.name || 'este producto')" />
+        </span>
+      }
       <button
         type="button"
         class="place"
         [attr.aria-expanded]="placing() === row.id"
         (click)="togglePlace(row)"
       >
-        {{ placeOf(row) || 'Poner categoría y lugar' }}
+        {{ placeOf(row) || 'Poner categoría, lugar o foto' }}
       </button>
-      @if (placing() === row.id) {
+    </div>
+    @if (placing() === row.id) {
+      <div class="wide">
         <ht-line-place
           [category]="row.category"
           [location]="row.location"
@@ -335,7 +355,30 @@
           [locations]="locations()"
           (changed)="change(row, $event)"
         />
-      }
-    </div>
+        <p class="more">
+          <label class="button button-ghost button-sm pick">
+            <input
+              type="file"
+              accept="image/*"
+              class="ht-visually-hidden"
+              (change)="choosePicture(row, $event)"
+            />
+            {{ row.picture || row.photo ? 'Elegir otra foto' : 'Elegir una foto suya' }}
+          </label>
+          @if (row.picture) {
+            <button
+              type="button"
+              class="button button-ghost button-sm"
+              (click)="change(row, { picture: null })"
+            >
+              No guardar esta foto
+            </button>
+          }
+        </p>
+        @if (row.picture && row.fromCatalog) {
+          <small class="field-hint">Foto: Open Food Facts, CC BY-SA</small>
+        }
+      </div>
+    }
   </ng-template>
 </ht-dialog>

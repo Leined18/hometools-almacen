@@ -108,6 +108,20 @@ img {
   grid-column: 1 / -1;
   min-width: 0;
 }
+.with-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shot {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fff;
+}
 small.wide {
   margin: 0;
 }
@@ -126,9 +140,7 @@ small.wide {
 }
 .current {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 4px 12px;
+  gap: 8px;
   margin-top: 12px;
 }
 .current > .field {
@@ -169,9 +181,6 @@ small.wide {
   }
   .lines .icon-button {
     justify-self: end;
-  }
-  .current {
-    grid-template-columns: minmax(0, 1fr);
   }
   .paid {
     justify-content: flex-end;
