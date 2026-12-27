@@ -18,7 +18,10 @@ HomeTools, la familia del hogar de VitaTools.
 - **Escanear un tique**: lee la foto en el propio dispositivo y apunta todas sus compras de una vez, descontándolas del
   presupuesto o solo como referencia. Distingue objetos de **servicios** y guarda el **comercio**, con el gasto en cada uno.
 - **Códigos de barras**: pasa los productos por delante de la cámara (o elige una foto) y se apuntan; la próxima vez ya se
-  reconocen. El código del tique da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
+  reconocen. Lee también el precio de la etiqueta, recuerda el último y deja elegir categoría y lugar. El código del
+  tique da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
+- **Fotos**: al escanear un producto se guarda la de su envase, del catálogo público, o una hecha con la cámara. Se ven en la
+  lista y en la ficha.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -81,6 +84,8 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
 | `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Cena fuera", "amount": 35, "kind": "EXTRA"}`; `kind` es `OTHER` si no se dice |
 | `DELETE` | `/api/v1/expenses/{id}` | miembros | borra también su tique, si no es de nada más |
+| `PUT`, `DELETE` | `/api/v1/items/{id}/photo` | miembros | poner, cambiar o quitar la foto de un objeto: `file` (JPEG, PNG o WebP de hasta 300 KB) y `fromCatalog` |
+| `GET` | `/api/v1/photos/{id}` | miembros | la foto, con el id que trae su objeto en `photo` |
 | `GET`, `POST` | `/api/v1/spaces/{id}/recurring-expenses` | miembros | gastos que se repiten: `{"concept": "Wifi", "amount": 30, "everyMonths": 1, "nextOn": "2027-01-05"}` |
 | `PUT`, `DELETE` | `/api/v1/recurring-expenses/{id}` | miembros | cambiarlo vale desde el próximo cobro; lo ya apuntado se queda |
 | `POST` | `/api/v1/spaces/{id}/receipts` | miembros | `multipart/form-data`: `file` (JPEG, PNG, WebP o PDF, hasta 5 MB), `purchaseIds` y `expenseIds` |
@@ -195,7 +200,8 @@ ui/              Angular 22 sin router: almacen (marco), inventory (objetos), sh
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
 [ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
 Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md); escanear tiques, en
-[ADR-0007](docs/adr/0007-escanear-tiques.md); códigos de barras, en [ADR-0008](docs/adr/0008-codigos-de-barras.md); invitar a una persona, en
+[ADR-0007](docs/adr/0007-escanear-tiques.md); códigos de barras, en [ADR-0008](docs/adr/0008-codigos-de-barras.md); fotos de los objetos, en
+[ADR-0010](docs/adr/0010-fotos-de-los-objetos.md); invitar a una persona, en
 [ADR-0009](docs/adr/0009-invitar-a-una-persona.md).
 
 ## Datos y privacidad

@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { ItemsApi } from './items.api';
+import { PriceReader } from './price-reader';
 import { ReadReceipt } from './receipt-parser';
 import { ReceiptReader } from './receipt-reader';
 import { ReceiptScan } from './receipt-scan';
@@ -15,7 +16,9 @@ describe('ReceiptScan', () => {
   const reader = { read: vi.fn() };
   const codes = { read: vi.fn() };
   const shopping = { record: vi.fn(), scanned: vi.fn(), identify: vi.fn() };
+  const prices = { read: vi.fn() };
   const receipts = { add: vi.fn() };
+  const putPhoto = vi.fn();
   const file = new File(['x'], 'tique.jpg', { type: 'image/jpeg' });
   let fixture: ComponentFixture<ReceiptScan>;
   let saved: number;
@@ -35,6 +38,7 @@ describe('ReceiptScan', () => {
     shopping.scanned.mockReturnValue(of([]));
     codes.read.mockResolvedValue([]);
     receipts.add.mockReturnValue(of({ id: 'r1' }));
+    putPhoto.mockReturnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         { provide: ReceiptReader, useValue: reader },
@@ -42,11 +46,21 @@ describe('ReceiptScan', () => {
         { provide: ShoppingApi, useValue: shopping },
         { provide: ReceiptsApi, useValue: receipts },
         { provide: BudgetApi, useValue: { merchants: () => of([{ name: 'Lidl', total: 5 }]) } },
-        { provide: ItemsApi, useValue: { search: () => of({ items: [{ name: 'Leche' }] }) } },
+        { provide: PriceReader, useValue: prices },
+        {
+          provide: ItemsApi,
+          useValue: {
+            putPhoto,
+            photo: () => of(new Blob(['x'])),
+            search: () => of({ items: [{ name: 'Leche' }] }),
+            facets: () => of({ categories: ['Bebidas'], locations: ['Despensa'] }),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(ReceiptScan);
     fixture.componentRef.setInput('spaceId', 's1');
+    fixture.componentRef.setInput('kind', 'HOME');
     saved = 0;
     picksProducts = false;
     fixture.componentInstance.saved.subscribe(() => saved++);
@@ -82,7 +96,7 @@ describe('ReceiptScan', () => {
 
   /** Aquí no hay cámara: se ofrece la foto. */
   async function openCamera(): Promise<void> {
-    button('Escanear productos').click();
+    button('Escanear productos')?.click();
     await fixture.whenStable();
   }
 
@@ -117,13 +131,24 @@ describe('ReceiptScan', () => {
       purchasedOn: today(),
       counted: true,
       lines: [
-        { name: 'Leche', quantity: 6, unit: 'UNIT', total: 6.6, service: false, barcode: null },
+        {
+          name: 'Leche',
+          quantity: 6,
+          unit: 'UNIT',
+          total: 6.6,
+          service: false,
+          category: null,
+          location: null,
+          barcode: null,
+        },
         {
           name: 'Reparación',
           quantity: 1,
           unit: 'UNIT',
           total: 1.68,
           service: true,
+          category: null,
+          location: null,
           barcode: null,
         },
       ],
@@ -177,7 +202,7 @@ describe('ReceiptScan', () => {
     receipts.add.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     await scan({ lines });
     await submit();
-    expect(root().textContent).toContain('La foto no se guardó');
+    expect(root().textContent).toContain('La foto del tique no se guardó');
     expect(root().querySelector('form')).toBeNull();
     expect(saved).toBe(1);
   });
@@ -207,7 +232,16 @@ describe('ReceiptScan', () => {
     await scan({ total: 12.5 });
     await submit();
     expect(shopping.record.mock.calls[0][1].lines).toEqual([
-      { name: 'Compra', quantity: 1, unit: 'UNIT', total: 12.5, service: true, barcode: null },
+      {
+        name: 'Compra',
+        quantity: 1,
+        unit: 'UNIT',
+        total: 12.5,
+        service: true,
+        category: null,
+        location: null,
+        barcode: null,
+      },
     ]);
   });
 
@@ -221,8 +255,8 @@ describe('ReceiptScan', () => {
     shopping.identify.mockImplementation((_: string, code: string) =>
       of(
         code === '8480000109019'
-          ? { name: 'Leche', unit: 'UNIT', known: true }
-          : { name: null, unit: 'UNIT', known: false },
+          ? { name: 'Leche', unit: 'UNIT', price: null, known: true }
+          : { name: null, unit: 'UNIT', price: null, known: false },
       ),
     );
     await scanProducts(['8480000109019', '8410000000001'], ['8480000109019']);
@@ -246,15 +280,114 @@ describe('ReceiptScan', () => {
 
   it('counts a product seen again by the camera while its name is still loading', async () => {
     await openCamera();
-    const name = new Subject<{ name: string; unit: string }>();
+    const name = new Subject<{ name: string; unit: string; price: null }>();
     shopping.identify.mockReturnValue(name);
     fixture.componentInstance['scanned']('8480000109019');
     fixture.componentInstance['scanned']('8480000109019');
     await Promise.resolve();
-    name.next({ name: 'Leche', unit: 'UNIT' });
+    name.next({ name: 'Leche', unit: 'UNIT', price: null });
     await fixture.whenStable();
     await vi.waitFor(() => expect(root().textContent).toContain('Leche: 2'));
     expect(shopping.identify).toHaveBeenCalledTimes(1);
+  });
+
+  const MILK = {
+    name: 'Leche',
+    unit: 'UNIT',
+    category: 'Bebidas',
+    location: null,
+    price: 0.9,
+    known: true,
+  };
+  const type = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+
+  it('proposes the last price, which follows the quantity until another is typed', async () => {
+    shopping.identify.mockReturnValue(of(MILK));
+    await scanProducts(['8480000109019'], ['8480000109019']);
+    const paid = () => root().querySelector<HTMLInputElement>('.current input')!;
+    expect(paid().value).toBe('1,80');
+    expect(root().textContent).toContain('lo que costó la última vez');
+
+    type(paid(), '2,10');
+    await scanProducts(['8480000109019']);
+    expect(paid().value).toBe('2,10');
+    expect(root().textContent).not.toContain('lo que costó la última vez');
+  });
+
+  it('puts the price of the label on the last product', async () => {
+    shopping.identify.mockReturnValue(of(MILK));
+    await scanProducts(['8480000109019'], ['8480000109019']);
+    const scan = fixture.componentInstance as unknown as Record<string, unknown>;
+    scan['camera'] = () => ({ capture: () => document.createElement('canvas') });
+
+    prices.read.mockResolvedValue(null);
+    await fixture.componentInstance['readPrice']();
+    await fixture.whenStable();
+    expect(root().textContent).toContain('No se ve ningún precio');
+
+    prices.read.mockResolvedValue(1.25);
+    await fixture.componentInstance['readPrice']();
+    await fixture.whenStable();
+    expect(root().querySelector<HTMLInputElement>('.current input')!.value).toBe('2,50');
+    expect(root().textContent).not.toContain('No se ve ningún precio');
+  });
+
+  it('saves the category and the place chosen for a product', async () => {
+    shopping.identify.mockReturnValue(of(MILK));
+    await scanProducts(['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    button('Bebidas').click();
+    await fixture.whenStable();
+    button('Comida').click();
+    type(root().querySelector('[formControlName=location]')!, ' despensa');
+    await fixture.whenStable();
+    expect(root().querySelector('.place')!.textContent).toContain('Comida');
+
+    await submit();
+    expect(shopping.record.mock.calls[0][1].lines).toMatchObject([
+      { name: 'Leche', category: 'Comida', location: 'Despensa', total: 0.9 },
+    ]);
+  });
+
+  it('keeps the photo of the catalog, and one failing does not repeat the purchases', async () => {
+    shopping.identify.mockImplementation((_: string, code: string) =>
+      of({ ...MILK, name: code, catalogPhoto: 'AQID' }),
+    );
+    shopping.record.mockReturnValue(
+      of([
+        { id: 'p1', itemId: 'i1' },
+        { id: 'p2', itemId: 'i2' },
+      ]),
+    );
+    putPhoto.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await scanProducts(['8480000109019'], ['3017620422003']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    expect(root().querySelectorAll('img.shot')).toHaveLength(2);
+
+    await submit();
+    const picture = 'data:image/jpeg;base64,AQID';
+    expect(putPhoto.mock.calls).toEqual([
+      ['i1', picture, true],
+      ['i2', picture, true],
+    ]);
+    expect(shopping.record).toHaveBeenCalledTimes(1);
+    expect(root().textContent).toContain('La foto de 8480000109019 no se guardó');
+    expect(saved).toBe(1);
+  });
+
+  it('shows the photo that a product already has and does not save it again', async () => {
+    shopping.identify.mockReturnValue(of({ ...MILK, photo: { id: 'f1', fromCatalog: false } }));
+    await scanProducts(['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    expect(root().querySelector('.shot img')).not.toBeNull();
+    await submit();
+    expect(putPhoto).not.toHaveBeenCalled();
   });
 
   it('says when a photo has no barcode', async () => {

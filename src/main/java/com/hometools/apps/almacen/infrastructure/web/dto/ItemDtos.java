@@ -4,6 +4,7 @@ import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
+import com.hometools.apps.almacen.domain.model.PhotoRef;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -97,6 +98,9 @@ public final class ItemDtos {
             @Schema(description = "Cuánto caduca cada día, primero lo más próximo")
             List<ExpiryDto> expiries,
 
+            @Schema(description = "Su foto; vacío si no tiene")
+            PhotoRef photo,
+
             Instant createdAt,
             Instant updatedAt,
             long version) {
@@ -120,6 +124,7 @@ public final class ItemDtos {
                     d.expiries().byDate().entrySet().stream()
                             .map(e -> new ExpiryDto(e.getKey(), e.getValue()))
                             .toList(),
+                    item.photo(),
                     item.createdAt(),
                     item.updatedAt(),
                     item.version());

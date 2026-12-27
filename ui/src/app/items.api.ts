@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
+import { toBlob } from './picture';
 import { MeasureUnit } from './units';
 
 export interface Expiry {
@@ -27,11 +28,19 @@ export interface ItemInput {
   expiries: Expiry[];
 }
 
+/** La foto de un objeto. Si cambia, cambia su id. */
+export interface PhotoRef {
+  id: string;
+  /** Es del catálogo público, no de la casa: hay que decir de dónde sale. */
+  fromCatalog: boolean;
+}
+
 export interface Item extends ItemInput {
   id: string;
   spaceId: string;
   number: number;
   low: boolean;
+  photo: PhotoRef | null;
   createdAt: string;
   updatedAt: string;
   version: number;
@@ -121,6 +130,22 @@ export class ItemsApi {
 
   adjustQuantity(item: Item, delta: number): Observable<Item> {
     return this.http.post<Item>(`${this.base}/items/${item.id}/quantity`, { delta });
+  }
+
+  /** Una dirección `data:` en JPEG. La del catálogo no quita la que ya tenga. */
+  putPhoto(itemId: string, picture: string, fromCatalog = false): Observable<Item> {
+    const form = new FormData();
+    form.append('file', toBlob(picture), 'foto.jpg');
+    form.append('fromCatalog', String(fromCatalog));
+    return this.http.put<Item>(`${this.base}/items/${itemId}/photo`, form);
+  }
+
+  removePhoto(itemId: string): Observable<Item> {
+    return this.http.delete<Item>(`${this.base}/items/${itemId}/photo`);
+  }
+
+  photo(id: string): Observable<Blob> {
+    return this.http.get(`${this.base}/photos/${id}`, { responseType: 'blob' });
   }
 
   delete(item: Item): Observable<void> {

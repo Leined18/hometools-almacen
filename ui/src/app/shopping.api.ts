@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Item, PageOf } from './items.api';
+import { Item, PageOf, PhotoRef } from './items.api';
 import { MeasureUnit } from './units';
 
 export type Priority = 'HIGH' | 'NORMAL' | 'LOW';
@@ -50,6 +50,9 @@ export interface BoughtLine {
   total: number | null;
   /** Se paga, pero no se guarda en el almacén. */
   service: boolean;
+  /** Vacíos: los que ya tenga el objeto. */
+  category: string | null;
+  location: string | null;
   /** Su código de barras, si se leyó: la próxima vez se reconoce. */
   barcode: string | null;
 }
@@ -70,6 +73,14 @@ export interface RecordInput {
 export interface ScannedProduct {
   name: string | null;
   unit: MeasureUnit;
+  category: string | null;
+  location: string | null;
+  /** Lo que costó la última vez, por unidad, kilo o litro. */
+  price: number | null;
+  /** La que ya tiene guardada. */
+  photo: PhotoRef | null;
+  /** La del catálogo público, en JPEG y base64, si no tiene ninguna guardada. */
+  catalogPhoto: string | null;
   /** Ya se guardó antes en este espacio. */
   known: boolean;
 }

@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -11,21 +11,39 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { catchError, firstValueFrom, map, of, switchMap } from 'rxjs';
+import {
+  catchError,
+  concat,
+  EMPTY,
+  firstValueFrom,
+  ignoreElements,
+  map,
+  Observable,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 import { fingerprint, productsIn, ReceiptCode, receiptCodeIn } from './barcode';
-import { BarcodeCamera } from './barcode-camera';
+import { BarcodeCamera, WHOLE } from './barcode-camera';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
+import { asKnown, categoriesToPick } from './categories';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
-import { ItemsApi } from './items.api';
+import { ItemPhoto } from './item-photo';
+import { ItemsApi, PhotoRef } from './items.api';
+import { LinePlace } from './line-place';
+import { pictureIn, pictureOf } from './picture';
+import { PriceReader } from './price-reader';
 import { toUiProblem } from './problem';
 import { sumOf } from './receipt-parser';
 import { ReceiptReader } from './receipt-reader';
 import { ReceiptsApi } from './receipts.api';
 import { today } from './shopping-list';
+import { SpaceKind } from './spaces.api';
 import { BoughtLine, Purchase, ShoppingApi } from './shopping.api';
 import {
+  costOf,
   INPUT_UNIT_KEYS,
   INPUT_UNITS,
   InputUnit,
@@ -44,7 +62,19 @@ interface Row {
   unit: InputUnit;
   total: string;
   service: boolean;
+  category: string;
+  location: string;
   barcode: string | null;
+  /** Lo que vale una unidad, un kilo o un litro. Mientras se sepa, el importe sale de aquí; escribirlo a mano lo quita. */
+  price: number | null;
+  /** De dónde salió ese precio. */
+  priceFrom: string;
+  /** La foto nueva que se guardará, como dirección `data:`. */
+  picture: string | null;
+  /** Es la del catálogo, no una hecha ahora. */
+  fromCatalog: boolean;
+  /** La que ya tenía guardada. */
+  photo: PhotoRef | null;
 }
 
 const MONTH = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -58,23 +88,35 @@ const SUGGESTIONS = 100;
  */
 @Component({
   selector: 'ht-receipt-scan',
-  imports: [BarcodeCamera, CurrencyPipe, DatePipe, Dialog, Icon],
+  imports: [
+    BarcodeCamera,
+    CurrencyPipe,
+    DatePipe,
+    Dialog,
+    Icon,
+    ItemPhoto,
+    LinePlace,
+    NgTemplateOutlet,
+  ],
   templateUrl: './receipt-scan.html',
   styleUrl: './receipt-scan.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReceiptScan {
   readonly spaceId = input.required<string>();
+  readonly kind = input.required<SpaceKind>();
   /** Hay compras nuevas: hay que volver a leer lo que se ve. */
   readonly saved = output<void>();
   readonly closed = output<void>();
 
   private readonly reader = inject(ReceiptReader);
   private readonly codes = inject(BarcodeReader);
+  private readonly prices = inject(PriceReader);
   private readonly shopping = inject(ShoppingApi);
   private readonly receipts = inject(ReceiptsApi);
   private readonly items = inject(ItemsApi);
   private readonly budget = inject(BudgetApi);
+  private readonly camera = viewChild(BarcodeCamera);
   private readonly dialog = viewChild.required(Dialog);
   private nextId = 0;
   /** Cambia al empezar de nuevo: la lectura de una foto anterior ya no interesa. */
@@ -98,6 +140,15 @@ export class ReceiptScan {
   protected readonly merchant = signal('');
   protected readonly merchants = signal<string[]>([]);
   protected readonly names = signal<string[]>([]);
+  private readonly used = signal<string[]>([]);
+  protected readonly categories = computed(() => categoriesToPick(this.used(), this.kind()));
+  protected readonly locations = signal<string[]>([]);
+  /** Lo último que se ha escaneado: a eso se le pone el precio desde la cámara. */
+  private readonly currentId = signal<number | null>(null);
+  protected readonly current = computed(() => this.rows().find((r) => r.id === this.currentId()));
+  /** La línea que enseña su categoría y su lugar para cambiarlos. */
+  protected readonly placing = signal<number | null>(null);
+  protected readonly pricing = signal(false);
   /** Huella del código del tique. */
   private readonly code = signal<string | null>(null);
   /** Una compra de este mismo tique, si ya se había apuntado. */
@@ -126,6 +177,14 @@ export class ReceiptScan {
       .merchants(this.spaceId())
       .pipe(catchError(() => of([])))
       .subscribe((merchants) => this.merchants.set(merchants.map(({ name }) => name)));
+    this.items.facets(this.spaceId()).subscribe({
+      next: ({ categories, locations }) => {
+        this.used.set(categories);
+        this.locations.set(locations);
+      },
+      // Sin ellos se puede escribir.
+      error: () => undefined,
+    });
     this.items
       .search(this.spaceId(), {
         q: '',
@@ -181,13 +240,12 @@ export class ReceiptScan {
       this.merchant.set(this.known(merchant ?? ''));
       this.rows.set(
         lines.map((line) => ({
-          id: this.nextId++,
+          ...this.emptyRow(),
           name: line.name,
           amount: String(line.amount).replace('.', ','),
           unit: line.unit,
           total: toPrice(line.total),
           service: line.service,
-          barcode: null,
         })),
       );
       // Una fecha futura es un número mal leído.
@@ -260,6 +318,7 @@ export class ReceiptScan {
     const listed = this.rows().find((row) => row.barcode === barcode);
     if (listed) {
       const amount = String((Number(listed.amount.replace(',', '.')) || 0) + 1).replace('.', ',');
+      this.currentId.set(listed.id);
       this.change(listed, { amount });
       this.notice.set(`${listed.name || barcode}: ${amount}`);
       return;
@@ -268,11 +327,20 @@ export class ReceiptScan {
       this.shopping.identify(this.spaceId(), barcode).pipe(catchError(() => of(null))),
     );
     if (attempt !== this.attempt) return;
-    this.addRow({
+    const row = this.addRow({
       name: product?.name ?? '',
       unit: inputUnitFor(1000, product?.unit ?? 'UNIT'),
+      category: product?.category ?? '',
+      location: product?.location ?? '',
       barcode,
+      picture: product?.catalogPhoto ? `data:image/jpeg;base64,${product.catalogPhoto}` : null,
+      fromCatalog: true,
+      photo: product?.photo ?? null,
     });
+    if (product && product.price !== null) {
+      this.price(row, product.price, 'Es lo que costó la última vez: cámbialo si ha subido.');
+    }
+    this.currentId.set(row.id);
     this.notice.set(
       product?.name
         ? `Añadido: ${product.name}`
@@ -280,6 +348,59 @@ export class ReceiptScan {
     );
     // Con la cámara abierta se sigue escaneando.
     if (this.step() === 'pick') this.step.set('review');
+  }
+
+  /** Lee la etiqueta que hay delante de la cámara y le pone ese precio a lo último que se escaneó. */
+  protected async readPrice(): Promise<void> {
+    const row = this.current();
+    const label = this.camera()?.capture();
+    if (!row || !label || this.pricing()) return;
+    const attempt = this.attempt;
+    this.pricing.set(true);
+    this.problem.set(null);
+    try {
+      const price = await this.prices.read(label);
+      if (attempt !== this.attempt) return;
+      if (price === null) {
+        this.problem.set('No se ve ningún precio. Acerca la etiqueta al recuadro o escríbelo.');
+      } else {
+        this.price(row, price, 'Leído de la etiqueta: comprueba que está bien.');
+      }
+    } catch (error) {
+      console.error('No se pudo leer el precio', error);
+      if (attempt === this.attempt) this.problem.set('No se pudo leer el precio. Escríbelo.');
+    } finally {
+      this.pricing.set(false);
+    }
+  }
+
+  /** Lo que se ve ahora en la cámara pasa a ser la foto del producto. */
+  protected takePicture(row: Row): void {
+    const view = this.camera()?.capture(WHOLE);
+    if (view) this.keepPicture(row, pictureOf(view, view.width, view.height));
+  }
+
+  protected async choosePicture(row: Row, event: Event): Promise<void> {
+    const picker = event.target as HTMLInputElement;
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    try {
+      this.keepPicture(row, await pictureIn(file));
+    } catch {
+      this.problem.set('No se pudo abrir esa foto. Prueba con otra.');
+    }
+  }
+
+  private keepPicture(row: Row, picture: string): void {
+    this.problem.set(null);
+    this.change(row, { picture, fromCatalog: false });
+  }
+
+  private price(row: Row, price: number, priceFrom: string): void {
+    this.rows.update((rows) =>
+      rows.map((r) => (r.id === row.id ? withTotal({ ...r, price, priceFrom }) : r)),
+    );
   }
 
   /** Sin él se puede seguir: el lector de texto no lo necesita. */
@@ -311,25 +432,49 @@ export class ReceiptScan {
     this.step.set('review');
   }
 
-  protected addRow(known: Partial<Row> = {}): void {
+  protected addRow(known: Partial<Row> = {}): Row {
     this.errors.set({});
-    this.rows.update((rows) => [
-      ...rows,
-      {
-        id: this.nextId++,
-        name: '',
-        amount: '1',
-        unit: 'ud',
-        total: '',
-        service: false,
-        barcode: null,
-        ...known,
-      },
-    ]);
+    const row = { ...this.emptyRow(), ...known };
+    this.rows.update((rows) => [...rows, row]);
+    return row;
+  }
+
+  private emptyRow(): Row {
+    return {
+      id: this.nextId++,
+      name: '',
+      amount: '1',
+      unit: 'ud',
+      total: '',
+      service: false,
+      category: '',
+      location: '',
+      barcode: null,
+      price: null,
+      priceFrom: '',
+      picture: null,
+      fromCatalog: false,
+      photo: null,
+    };
   }
 
   protected change(row: Row, change: Partial<Row>): void {
-    this.rows.update((rows) => rows.map((r) => (r.id === row.id ? { ...r, ...change } : r)));
+    this.rows.update((rows) =>
+      rows.map((r) => (r.id === row.id ? repriced(r, { ...r, ...change }) : r)),
+    );
+  }
+
+  /** Lo escrito a mano manda sobre el precio que se sabía. */
+  protected pay(row: Row, total: string): void {
+    this.change(row, { total, price: null, priceFrom: '' });
+  }
+
+  protected togglePlace(row: Row): void {
+    this.placing.update((id) => (id === row.id ? null : row.id));
+  }
+
+  protected placeOf(row: Row): string {
+    return [row.category, row.location].filter((text) => text.trim()).join(' · ');
   }
 
   protected remove(row: Row): void {
@@ -343,7 +488,7 @@ export class ReceiptScan {
   }
 
   protected errorsOf(index: number): string {
-    return ['name', 'quantity', 'unit', 'total']
+    return ['name', 'quantity', 'unit', 'total', 'category', 'location']
       .map((field) => this.errorOf(index, field))
       .filter(Boolean)
       .join('. ');
@@ -357,6 +502,7 @@ export class ReceiptScan {
     this.problem.set(null);
     const counted = this.counted();
     const file = this.keep() ? this.file() : null;
+    const rows = this.rows();
     this.shopping
       .record(this.spaceId(), {
         merchant: this.merchant().trim() || null,
@@ -366,18 +512,15 @@ export class ReceiptScan {
         code: this.code(),
       })
       .pipe(
-        switchMap((purchases) => {
-          if (!file) return of(null);
-          const purchaseIds = purchases.map((purchase) => purchase.id);
-          return this.receipts.add(this.spaceId(), file, { purchaseIds }).pipe(
-            map(() => null),
-            // Las compras ya están guardadas: repetirlo todo las duplicaría.
-            catchError((err) => of(toUiProblem(err).message)),
-          );
-        }),
+        // Las compras ya están guardadas: si falla una foto se avisa, porque repetirlo todo las duplicaría.
+        switchMap((purchases) =>
+          concat(this.keepReceipt(file, purchases), ...this.keepPictures(rows, purchases)).pipe(
+            toArray(),
+          ),
+        ),
       )
       .subscribe({
-        next: (photoProblem) => {
+        next: (photoProblems) => {
           this.busy.set(false);
           const count = `${lines.length} ${lines.length === 1 ? 'compra' : 'compras'}`;
           this.result.set(
@@ -385,11 +528,7 @@ export class ReceiptScan {
               ? `Guardado: ${count}, dentro del presupuesto de ${this.month()}.`
               : `Guardado: ${count} como referencia. El presupuesto y las cantidades no cambian.`,
           );
-          if (photoProblem) {
-            this.problem.set(
-              `La foto no se guardó: ${photoProblem} Puedes añadirla desde «Comprado».`,
-            );
-          }
+          this.problem.set(photoProblems.join(' ') || null);
           this.step.set('done');
           this.saved.emit();
         },
@@ -402,6 +541,36 @@ export class ReceiptScan {
       });
   }
 
+  /** Emite solo si algo va mal: el aviso. */
+  private keepReceipt(file: File | null, purchases: Purchase[]): Observable<string> {
+    if (!file) return EMPTY;
+    const purchaseIds = purchases.map((purchase) => purchase.id);
+    return this.receipts.add(this.spaceId(), file, { purchaseIds }).pipe(
+      ignoreElements(),
+      catchError((err) =>
+        of(
+          `La foto del tique no se guardó: ${toUiProblem(err).message} Puedes añadirla desde «Comprado».`,
+        ),
+      ),
+    );
+  }
+
+  /** Las compras vienen en el mismo orden que las líneas. */
+  private keepPictures(rows: Row[], purchases: Purchase[]): Observable<string>[] {
+    return rows.map((row, i) => {
+      const itemId = purchases[i]?.itemId;
+      if (!row.picture || !itemId) return EMPTY;
+      return this.items.putPhoto(itemId, row.picture, row.fromCatalog).pipe(
+        ignoreElements(),
+        catchError((err) =>
+          of(
+            `La foto de ${row.name} no se guardó: ${toUiProblem(err).message} Puedes ponerla desde su ficha.`,
+          ),
+        ),
+      );
+    });
+  }
+
   /** Deja la ventana como nueva y suelta la foto de la memoria. */
   protected reset(): void {
     this.attempt++;
@@ -411,6 +580,8 @@ export class ReceiptScan {
     this.photo.set(null);
     this.file.set(null);
     this.rows.set([]);
+    this.currentId.set(null);
+    this.placing.set(null);
     this.total.set(null);
     this.merchant.set('');
     this.day.set(this.today);
@@ -454,6 +625,8 @@ export class ReceiptScan {
         unit: INPUT_UNITS[row.unit].unit,
         total: parsePrice(row.total),
         service: row.service,
+        category: row.service ? null : asKnown(row.category, this.categories()),
+        location: row.service ? null : asKnown(row.location, this.locations()),
         barcode: row.service ? null : row.barcode,
       };
     });
@@ -462,4 +635,19 @@ export class ReceiptScan {
     this.problem.set(valid ? null : 'Revisa las líneas marcadas.');
     return valid ? lines : null;
   }
+}
+
+/** Al cambiar la cantidad, el importe la sigue; al pasar de unidades a kilos, el precio ya no vale. */
+function repriced(before: Row, row: Row): Row {
+  return INPUT_UNITS[before.unit].unit === INPUT_UNITS[row.unit].unit
+    ? withTotal(row)
+    : { ...row, price: null, priceFrom: '' };
+}
+
+/** El importe que sale del precio, si se sabe. */
+function withTotal(row: Row): Row {
+  const quantity = parseAmount(row.amount, row.unit);
+  return row.price === null || !quantity
+    ? row
+    : { ...row, total: toPrice(costOf(row.price, quantity, INPUT_UNITS[row.unit].unit)) };
 }

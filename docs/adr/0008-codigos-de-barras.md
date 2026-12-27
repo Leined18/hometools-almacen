@@ -25,10 +25,17 @@ el QR de Hacienda (VERI\*FACTU o TicketBAI) trae además la fecha y el total.
   del dispositivo ni se guarda. El gateway tiene que permitir la cámara al propio origen (`camera=(self)`).
 - **La foto sigue como alternativa**, si no hay cámara o no se da permiso. En las apps instaladas (otro origen y sin el permiso
   del sistema) la cámara en directo no se abre todavía. El tique siempre se lee con una foto.
+- **El precio sale de la etiqueta del estante o de la última compra** (ampliado el mismo día): no está en el código. Con la
+  cámara abierta se buscan en la etiqueta las cifras más grandes con forma de precio (el de por kilo va más pequeño), se
+  ponen del mismo alto y las lee Tesseract en el dispositivo. Leer la etiqueta entera fallaba con las de color y con los
+  céntimos pequeños.
+  Sin leerla, se propone lo que costó la última vez. Siempre se dice de dónde sale y se puede cambiar.
+- **Cada línea puede llevar categoría y lugar.** Los de un producto conocido vienen puestos; vacíos, no cambian nada.
 
 ## Consecuencias
 
-- El precio siempre se escribe a mano: no está en el código.
+- El lector de precios acierta unas 5 de cada 6 etiquetas simuladas nuevas; falta medirlo con etiquetas reales.
+- Un precio mal leído o antiguo entra en el presupuesto si no se revisa.
 - Escanear un producto que ya está en el tique leído añade otra línea: el total deja de cuadrar y se nota.
 - Open Food Facts lo escriben voluntarios: faltan productos y algún nombre estará mal. Admite 15 consultas por minuto.
 - La migración V7 solo añade una tabla y una columna vacía.

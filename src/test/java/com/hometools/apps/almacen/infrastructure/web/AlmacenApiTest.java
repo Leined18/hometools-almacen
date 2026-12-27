@@ -21,8 +21,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hometools.apps.almacen.application.PhotoService;
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.model.CatalogProduct;
 import com.hometools.apps.almacen.domain.model.PersonKey;
 import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.jayway.jsonpath.JsonPath;
@@ -31,13 +33,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.Optional;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -49,6 +53,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /** La API completa: seguridad, espacios compartidos, inventario, campos propios y buscador (H2 + Flyway). */
 @SpringBootTest
@@ -66,6 +71,9 @@ class AlmacenApiTest {
     private static final MockMultipartFile PDF =
             new MockMultipartFile("file", "tique.pdf", "application/pdf", "%PDF-1.7 tique".getBytes());
 
+    private static final MockMultipartFile JPEG =
+            new MockMultipartFile("file", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 7});
+
     @Autowired
     private MockMvc mvc;
 
@@ -79,6 +87,7 @@ class AlmacenApiTest {
 
     @BeforeEach
     void anaHasASpace() throws Exception {
+        when(catalog.find(any())).thenReturn(CatalogProduct.UNKNOWN);
         for (String table : new String[] {"shopping_entry", "item", "space"}) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -510,9 +519,11 @@ class AlmacenApiTest {
     @Test
     void aProductIsRecognisedByItsBarcodeOnceBought() throws Exception {
         String milk = space + "/barcodes/8480000109019";
-        when(catalog.findName(new Barcode("8480000109019"))).thenReturn(Optional.of("Leche entera Hacendado"));
+        when(catalog.find(new Barcode("8480000109019")))
+                .thenReturn(new CatalogProduct("Leche entera Hacendado", new byte[] {1, 2, 3}));
         as("ana", get(milk))
                 .andExpect(jsonPath("$.name").value("Leche entera Hacendado"))
+                .andExpect(jsonPath("$.catalogPhoto").value("AQID"))
                 .andExpect(jsonPath("$.known").value(false));
 
         record(true, null, "{\"name\": \"Leche\", \"quantity\": 1, \"barcode\": \"8480000109019\"}")
@@ -530,13 +541,95 @@ class AlmacenApiTest {
     }
 
     @Test
+    void aScannedProductKeepsItsCategoryPlaceAndPrice() throws Exception {
+        String line = "{\"name\": \"Leche\", \"quantity\": 2, \"total\": 1.8, \"barcode\": \"8480000109019\"%s}";
+        String milk = space + "/barcodes/8480000109019";
+        record(true, null, line.formatted(", \"category\": \"Comida\", \"location\": \"Despensa\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].location").value("Despensa"));
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Comida"))
+                .andExpect(jsonPath("$.location").value("Despensa"))
+                .andExpect(jsonPath("$.price").value(0.9));
+
+        // Sin decir nada se queda como estaba; un lugar que ya existe no se duplica.
+        record(true, null, line.formatted("")).andExpect(status().isCreated());
+        as("ana", get(milk)).andExpect(jsonPath("$.location").value("Despensa"));
+        record(false, null, line.formatted(", \"category\": \"Bebidas\", \"location\": \"DESPENSA\""));
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Bebidas"))
+                .andExpect(jsonPath("$.location").value("Despensa"));
+        as("ana", get(space + "/places")).andExpect(jsonPath("$", hasSize(1)));
+
+        record(true, null, line.formatted(", \"category\": \"" + "x".repeat(81) + "\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['lines[0].category']").exists());
+    }
+
+    @Test
+    void anItemHasOnePhotoThatOnlyItsSpaceSees() throws Exception {
+        String item = createItem("{\"name\": \"Leche\", \"quantity\": 1}");
+        String first = photoId(
+                as("ana", putPhoto(item, JPEG).param("fromCatalog", "true")).andExpect(status().isOk()));
+        as("ana", get("/api/v1/photos/" + first))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(header().string("Cache-Control", containsString("private")))
+                .andExpect(content().bytes(JPEG.getBytes()));
+        as("ana", get(item)).andExpect(jsonPath("$.photo.fromCatalog").value(true));
+        for (var request : List.of(get("/api/v1/photos/" + first), putPhoto(item, JPEG), delete(item + "/photo"))) {
+            as("eva", request).andExpect(status().isNotFound());
+        }
+
+        // Otra foto es otro id; editar o gastar el objeto no la pierde.
+        String second = photoId(as("ana", putPhoto(item, JPEG)));
+        as("ana", get("/api/v1/photos/" + first)).andExpect(status().isNotFound());
+        as("ana", json(post(item + "/quantity"), "{\"delta\": 1}"))
+                .andExpect(jsonPath("$.photo.id").value(second))
+                .andExpect(jsonPath("$.photo.fromCatalog").value(false));
+
+        // La del catálogo no quita la que puso la casa.
+        as("ana", putPhoto(item, JPEG).param("fromCatalog", "true"))
+                .andExpect(jsonPath("$.photo.id").value(second));
+
+        as("ana", putPhoto(item, PDF)).andExpect(status().isBadRequest());
+        var big = new MockMultipartFile("file", Arrays.copyOf(JPEG.getBytes(), 300 * 1024 + 1));
+        as("ana", putPhoto(item, big)).andExpect(status().isBadRequest());
+
+        as("ana", delete(item + "/photo")).andExpect(jsonPath("$.photo").isEmpty());
+        as("ana", putPhoto(item, JPEG)).andExpect(status().isOk());
+        as("ana", delete(item)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM item_photo", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void aSpaceCannotFillUpWithPhotos() throws Exception {
+        String item = createItem("{\"name\": \"Leche\", \"quantity\": 1}");
+        String other = createItem("{\"name\": \"Pan\", \"quantity\": 1}");
+        as("ana", putPhoto(item, JPEG)).andExpect(status().isOk());
+        jdbc.update("UPDATE item_photo SET size_bytes = ?", PhotoService.MAX_SPACE_BYTES);
+        as("ana", putPhoto(other, JPEG)).andExpect(status().isConflict());
+        // Cambiar la que ocupa el sitio sí se puede.
+        as("ana", putPhoto(item, JPEG)).andExpect(status().isOk());
+    }
+
+    private static MockMultipartHttpServletRequestBuilder putPhoto(String item, MockMultipartFile file) {
+        return multipart(HttpMethod.PUT, item + "/photo").file(file);
+    }
+
+    private static String photoId(ResultActions answer) throws Exception {
+        return JsonPath.read(answer.andReturn().getResponse().getContentAsString(), "$.photo.id");
+    }
+
+    @Test
     void barcodesAreCheckedAndShopOnesStayHome() throws Exception {
         as("ana", get(space + "/barcodes/123")).andExpect(status().isBadRequest());
         record(true, null, "{\"name\": \"Pan\", \"quantity\": 1, \"barcode\": \"x\"}")
                 .andExpect(status().isBadRequest());
         as("ana", get(space + "/barcodes/2412345012345"))
                 .andExpect(jsonPath("$.name").isEmpty());
-        verify(catalog, never()).findName(any());
+        verify(catalog, never()).find(any());
     }
 
     @Test

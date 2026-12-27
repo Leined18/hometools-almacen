@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
+import com.hometools.apps.almacen.domain.model.PhotoRef;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -83,6 +84,12 @@ class ItemJpaEntity {
     @Column(name = "next_expiry")
     LocalDate nextExpiry;
 
+    @Column(name = "photo_id")
+    UUID photoId;
+
+    @Column(name = "photo_from_catalog", nullable = false)
+    boolean photoFromCatalog;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     Instant createdAt;
 
@@ -119,6 +126,8 @@ class ItemJpaEntity {
         expiries.keySet().retainAll(details.expiries().byDate().keySet());
         expiries.putAll(details.expiries().byDate());
         nextExpiry = details.expiries().next();
+        photoId = item.photo() == null ? null : item.photo().id();
+        photoFromCatalog = item.photo() != null && item.photo().fromCatalog();
         updatedAt = item.updatedAt();
     }
 
@@ -134,6 +143,7 @@ class ItemJpaEntity {
                 price,
                 customValues,
                 Expiries.of(expiries));
-        return new Item(id, spaceId, number, details, createdAt, updatedAt, version);
+        PhotoRef photo = photoId == null ? null : new PhotoRef(photoId, photoFromCatalog);
+        return new Item(id, spaceId, number, details, photo, createdAt, updatedAt, version);
     }
 }

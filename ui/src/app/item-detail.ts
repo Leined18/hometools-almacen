@@ -1,16 +1,61 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { Observable } from 'rxjs';
 import { expiryLabel } from './expiry';
-import { Item } from './items.api';
+import { ItemPhoto } from './item-photo';
+import { Item, ItemsApi } from './items.api';
+import { pictureIn } from './picture';
+import { toUiProblem } from './problem';
 import { CustomField } from './spaces.api';
 import { formatQuantity, PRICE_LABELS } from './units';
 
 /** Ficha de un objeto. Solo enseña los datos que tiene. */
 @Component({
   selector: 'ht-item-detail',
-  imports: [CurrencyPipe, DatePipe],
+  imports: [CurrencyPipe, DatePipe, ItemPhoto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (item().photo; as photo) {
+      <figure>
+        <ht-item-photo [photo]="photo" [alt]="'Foto de ' + item().name" />
+        @if (photo.fromCatalog) {
+          <figcaption class="field-hint">Foto: Open Food Facts, CC BY-SA</figcaption>
+        }
+      </figure>
+    }
+    <p class="photo-actions">
+      <label class="button button-ghost button-sm pick">
+        <input
+          type="file"
+          accept="image/*"
+          class="ht-visually-hidden"
+          [disabled]="busy()"
+          (change)="choose($event)"
+        />
+        {{ busy() ? 'Guardando…' : item().photo ? 'Cambiar la foto' : 'Poner una foto' }}
+      </label>
+      @if (item().photo) {
+        <button
+          type="button"
+          class="button button-ghost button-sm"
+          [disabled]="busy()"
+          (click)="remove()"
+        >
+          Quitar la foto
+        </button>
+      }
+    </p>
+    @if (problem(); as message) {
+      <p class="alert alert-error" role="alert">{{ message }}</p>
+    }
     <dl class="detail">
       <div>
         <dt>Cantidad</dt>
@@ -83,10 +128,40 @@ import { formatQuantity, PRICE_LABELS } from './units';
       Nº {{ item().number }} · Última modificación: {{ item().updatedAt | date: 'd/M/y, H:mm' }}
     </p>
   `,
+  styles: `
+    figure {
+      margin: 0 0 8px;
+    }
+    ht-item-photo {
+      height: min(34vh, 260px);
+      border-radius: 16px;
+    }
+    figcaption {
+      margin: 4px 0 0;
+    }
+    .photo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 16px;
+    }
+    .pick {
+      position: relative;
+    }
+    .pick:focus-within {
+      box-shadow: var(--ht-focus-ring);
+    }
+  `,
 })
 export class ItemDetail {
   readonly item = input.required<Item>();
   readonly fields = input.required<CustomField[]>();
+  /** Tiene otra foto, o ninguna. */
+  readonly changed = output<Item>();
+
+  private readonly api = inject(ItemsApi);
+  protected readonly busy = signal(false);
+  protected readonly problem = signal<string | null>(null);
   protected readonly quantity = formatQuantity;
   protected readonly expiryLabel = expiryLabel;
   protected readonly undated = computed(() =>
@@ -96,4 +171,38 @@ export class ItemDetail {
   protected readonly filled = computed(() =>
     this.fields().filter((field) => this.item().customValues[field.id]),
   );
+
+  protected async choose(event: Event): Promise<void> {
+    const picker = event.target as HTMLInputElement;
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file || this.busy()) return;
+    const { id } = this.item();
+    this.busy.set(true);
+    try {
+      this.apply(this.api.putPhoto(id, await pictureIn(file)));
+    } catch {
+      this.busy.set(false);
+      this.problem.set('No se pudo abrir esa foto. Prueba con otra.');
+    }
+  }
+
+  protected remove(): void {
+    this.apply(this.api.removePhoto(this.item().id));
+  }
+
+  private apply(change: Observable<Item>): void {
+    this.busy.set(true);
+    this.problem.set(null);
+    change.subscribe({
+      next: (saved) => {
+        this.busy.set(false);
+        this.changed.emit(saved);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.problem.set(toUiProblem(err).message);
+      },
+    });
+  }
 }

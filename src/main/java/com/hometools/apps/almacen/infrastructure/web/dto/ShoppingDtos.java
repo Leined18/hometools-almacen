@@ -121,6 +121,8 @@ public final class ShoppingDtos {
                             line.unit(),
                             line.total(),
                             Boolean.TRUE.equals(line.service()),
+                            line.category(),
+                            line.location(),
                             line.barcode() == null ? null : new Barcode(line.barcode())))
                     .toList();
         }
@@ -141,6 +143,13 @@ public final class ShoppingDtos {
 
             @Schema(description = "Es un servicio, como una reparación: no se guarda en el almacén")
             Boolean service,
+
+            @Schema(description = "Su categoría. Vacía: la que ya tenga") @Size(max = ItemDetails.CATEGORY_MAX)
+            String category,
+
+            @Schema(description = "Dónde se guarda. Vacío: donde ya esté, o sin colocar si es nuevo")
+            @Size(max = ItemDetails.LOCATION_MAX)
+            String location,
 
             @Schema(description = "Su código de barras: la próxima vez se reconoce", example = "8480000109019")
             String barcode) {}

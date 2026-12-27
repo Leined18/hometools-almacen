@@ -104,6 +104,48 @@ img {
   width: 5.5em;
   text-align: right;
 }
+.wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.with-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shot {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fff;
+}
+small.wide {
+  margin: 0;
+}
+.place {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ht-color-primary);
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.current {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.current > .field {
+  margin: 0;
+}
 .lines .field-error {
   grid-column: 1 / -1;
 }

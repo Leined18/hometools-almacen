@@ -16,6 +16,7 @@ import { Dialog } from './dialog';
 import { expiryLabel, isExpiring } from './expiry';
 import { Icon } from './icon';
 import { ItemDetail } from './item-detail';
+import { ItemPhoto } from './item-photo';
 import { ItemForm } from './item-form';
 import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
 import { pictogramFor, tileTone } from './pictogram';
@@ -43,7 +44,7 @@ const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiring
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
 @Component({
   selector: 'ht-inventory',
-  imports: [Dialog, Icon, ItemDetail, ItemForm, ReceiptScan],
+  imports: [Dialog, Icon, ItemDetail, ItemForm, ItemPhoto, ReceiptScan],
   templateUrl: './inventory.html',
   styleUrl: './inventory.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,10 +196,7 @@ export class Inventory {
   private adjust(item: Item, delta: number): void {
     this.api.adjustQuantity(item, delta).subscribe({
       next: (saved) => {
-        this.page.update(
-          (page) =>
-            page && { ...page, items: page.items.map((i) => (i.id === saved.id ? saved : i)) },
-        );
+        this.replace(saved);
         this.announcement.set(`${saved.name}: ${formatQuantity(saved.quantity, saved.unit)}`);
         this.facets.update((f) => ({
           ...f,
@@ -212,6 +210,19 @@ export class Inventory {
         this.reload();
       },
     });
+  }
+
+  protected photographed(saved: Item): void {
+    this.replace(saved);
+    // Se pudo abrir otra ficha mientras se guardaba.
+    if (this.selected()?.id === saved.id) this.selected.set(saved);
+    this.announcement.set(`${saved.name}: ${saved.photo ? 'foto guardada' : 'sin foto'}`);
+  }
+
+  private replace(saved: Item): void {
+    this.page.update(
+      (page) => page && { ...page, items: page.items.map((i) => (i.id === saved.id ? saved : i)) },
+    );
   }
 
   // --- Alta y edición ---

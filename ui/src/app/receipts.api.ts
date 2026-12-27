@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { from, Observable, switchMap } from 'rxjs';
+import { shrink } from './picture';
 
 /** De qué es un tique: al menos una compra o un gasto. */
 export interface ReceiptLinks {
@@ -51,15 +52,7 @@ async function lighten(file: File): Promise<Blob> {
   }
   try {
     const image = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_PIXELS / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
-    const context = canvas.getContext('2d')!;
-    // JPEG no tiene transparencia: sin esto, el fondo de un PNG saldría negro.
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const canvas = shrink(image, image.width, image.height, MAX_PIXELS);
     image.close();
     return await new Promise<Blob>((resolve) =>
       canvas.toBlob((blob) => resolve(blob ?? file), 'image/jpeg', 0.8),
