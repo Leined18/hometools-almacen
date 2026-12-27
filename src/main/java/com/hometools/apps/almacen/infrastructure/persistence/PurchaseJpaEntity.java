@@ -54,6 +54,15 @@ class PurchaseJpaEntity {
     @Column(name = "receipt_id")
     UUID receiptId;
 
+    @Column(nullable = false)
+    boolean counted;
+
+    @Column(nullable = false)
+    boolean service;
+
+    @Column(length = Purchase.MERCHANT_MAX)
+    String merchant;
+
     protected PurchaseJpaEntity() {}
 
     PurchaseJpaEntity(Purchase purchase) {
@@ -68,10 +77,26 @@ class PurchaseJpaEntity {
         this.total = purchase.total();
         this.purchasedAt = purchase.purchasedAt();
         this.receiptId = purchase.receiptId();
+        this.counted = purchase.counted();
+        this.service = purchase.service();
+        this.merchant = purchase.merchant();
     }
 
     Purchase toDomain() {
         return new Purchase(
-                id, spaceId, itemId, name, category, location, quantity, unit, total, purchasedAt, receiptId);
+                id,
+                spaceId,
+                itemId,
+                name,
+                category,
+                location,
+                quantity,
+                unit,
+                total,
+                purchasedAt,
+                receiptId,
+                counted,
+                service,
+                merchant);
     }
 }

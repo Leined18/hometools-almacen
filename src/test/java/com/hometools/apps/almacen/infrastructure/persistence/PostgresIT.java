@@ -14,10 +14,12 @@ import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.FieldType;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
+import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.ReceiptFile;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
@@ -200,6 +202,26 @@ class PostgresIT {
         assertThat(summary.shares().getFirst().balance().available()).isEqualByComparingTo("99.50");
         spaces.delete(spaceId, ANA);
         assertThatThrownBy(() -> budgets.summary(spaceId, null, ANA)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void wholeReceiptsAtOnceAllCount() throws Exception {
+        List<BoughtLine> lines = List.of(
+                new BoughtLine("Pan", 1, MeasureUnit.UNIT, new BigDecimal("0.90"), false),
+                new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true));
+
+        inParallel(() -> shopping.record(spaceId, "Barrio", lines, null, true, ANA));
+        shopping.record(spaceId, "barrio", lines, null, false, ANA);
+
+        assertThat(items.search(spaceId, new ItemSearch("pan", null, null, false, false, false, 0, 10), ANA)
+                        .items())
+                .singleElement()
+                .satisfies(item -> assertThat(item.details().quantity()).isEqualTo(THREADS));
+        assertThat(budgets.summary(spaceId, null, ANA).balance().spent()).isEqualByComparingTo("103.20");
+        assertThat(budgets.merchants(spaceId, null, ANA))
+                .singleElement()
+                .satisfies(merchant -> assertThat(merchant.total()).isEqualByComparingTo("103.20"));
+        spaces.delete(spaceId, ANA);
     }
 
     @Test

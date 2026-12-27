@@ -80,8 +80,9 @@ class ApplicationConfig {
             ItemRepository items,
             PlaceRepository places,
             SpaceRepository spaces,
-            Clock clock) {
-        return new ShoppingService(shopping, purchases, items, places, spaces, clock);
+            Clock clock,
+            @Value("${hometools.time-zone}") ZoneId zone) {
+        return new ShoppingService(shopping, purchases, items, places, spaces, clock, zone);
     }
 
     @Bean

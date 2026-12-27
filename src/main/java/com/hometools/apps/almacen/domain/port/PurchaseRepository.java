@@ -1,5 +1,6 @@
 package com.hometools.apps.almacen.domain.port;
 
+import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.Spending;
@@ -20,8 +21,19 @@ public interface PurchaseRepository {
 
     Optional<Purchase> findLast(UUID itemId);
 
-    /** @param to no incluido */
+    /**
+     * Sin las que son solo una referencia.
+     *
+     * @param to no incluido
+     */
     List<Spending> spentByPlace(UUID spaceId, Instant from, Instant to);
+
+    /**
+     * Todos los comercios donde se compró algo, también si solo es una referencia.
+     *
+     * @param to no incluido
+     */
+    List<MerchantTotal> spentByMerchant(UUID spaceId, Instant from, Instant to);
 
     void movePlace(UUID spaceId, String location, String newLocation);
 }

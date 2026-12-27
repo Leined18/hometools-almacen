@@ -1,5 +1,6 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
+import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.Spending;
 import java.time.Instant;
 import java.util.List;
@@ -17,10 +18,17 @@ interface PurchaseJpaRepository extends JpaRepository<PurchaseJpaEntity, UUID> {
 
     Optional<PurchaseJpaEntity> findFirstByItemIdOrderByPurchasedAtDesc(UUID itemId);
 
-    @Query("select new com.hometools.apps.almacen.domain.model.Spending(p.location, sum(p.total),"
-            + " count(p.id) - count(p.total)) from PurchaseJpaEntity p"
-            + " where p.spaceId = :spaceId and p.purchasedAt >= :from and p.purchasedAt < :to group by p.location")
+    @Query(
+            "select new com.hometools.apps.almacen.domain.model.Spending(p.location, sum(p.total),"
+                    + " count(p.id) - count(p.total)) from PurchaseJpaEntity p"
+                    + " where p.spaceId = :spaceId and p.counted = true and p.purchasedAt >= :from and p.purchasedAt < :to group by p.location")
     List<Spending> spentByPlace(UUID spaceId, Instant from, Instant to);
+
+    @Query("select new com.hometools.apps.almacen.domain.model.MerchantTotal(p.merchant,"
+            + " sum(case when p.counted = true then p.total end)) from PurchaseJpaEntity p"
+            + " where p.spaceId = :spaceId and p.merchant is not null and p.purchasedAt >= :from"
+            + " and p.purchasedAt < :to group by p.merchant")
+    List<MerchantTotal> spentByMerchant(UUID spaceId, Instant from, Instant to);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update PurchaseJpaEntity p set p.location = :newLocation"

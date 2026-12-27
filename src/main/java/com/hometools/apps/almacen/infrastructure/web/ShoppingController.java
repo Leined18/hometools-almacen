@@ -9,6 +9,7 @@ import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.AddShoppin
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.EditShoppingRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.RecordPurchasesRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.ShoppingResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.TotalRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -107,6 +108,30 @@ class ShoppingController {
             @AuthenticationPrincipal Jwt jwt) {
         return PageResponse.from(
                 service.history(spaceId, page, size, jwt.getSubject()).map(PurchaseResponse::from));
+    }
+
+    @PostMapping("/spaces/{spaceId}/purchases")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(
+            summary = "Apuntar un tique entero, todo o nada",
+            description = "Suma al objeto que se llame igual o lo crea. Con counted=false solo queda como referencia:"
+                    + " no cambia cantidades, lista ni presupuesto, y lo nuevo se crea con cantidad cero. Los servicios no"
+                    + " crean objetos")
+    List<PurchaseResponse> record(
+            @PathVariable UUID spaceId,
+            @Valid @RequestBody RecordPurchasesRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service
+                .record(
+                        spaceId,
+                        request.merchant(),
+                        request.toLines(),
+                        request.purchasedOn(),
+                        request.counted(),
+                        jwt.getSubject())
+                .stream()
+                .map(PurchaseResponse::from)
+                .toList();
     }
 
     @PutMapping("/purchases/{id}/total")

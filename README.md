@@ -13,7 +13,9 @@ HomeTools, la familia del hogar de VitaTools.
   para la lista. Admite gastos sueltos, como una reparación, y recurrentes, como el wifi, que se
   apuntan solos al llegar su fecha. Avisa, nunca impide comprar.
 - **Caducidad** por tandas: cada compra guarda su fecha y se gasta primero lo que antes caduca. Avisa con 7 días.
-- **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos. No se leen solos.
+- **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos.
+- **Escanear un tique**: lee la foto en el propio dispositivo y apunta todas sus compras de una vez, descontándolas del
+  presupuesto o solo como referencia. Distingue objetos de **servicios** y guarda el **comercio**, con el gasto en cada uno.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -63,6 +65,8 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
 | `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera", "expiresOn": "2027-01-15"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
+| `POST` | `/api/v1/spaces/{id}/purchases` | miembros | un tique entero, todo o nada: `{"merchant": "Mercadona", "purchasedOn": "2026-12-20", "counted": true, "lines": [{"name": "Leche", "quantity": 6, "unit": "UNIT", "total": 6.60, "service": false}]}`; con `counted: false`, solo referencia |
+| `GET` | `/api/v1/spaces/{id}/merchants?month=AAAA-MM` | miembros | gasto por comercio, de más a menos; sin mes, desde siempre |
 | `PUT` | `/api/v1/purchases/{id}/total` | miembros | corrige lo pagado: `{"total": 6.60}` |
 | `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual); de los pasados, solo el gasto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
@@ -179,7 +183,8 @@ ui/              Angular 22 sin router: almacen (marco), inventory (objetos), sh
 
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
 [ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
-Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md).
+Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md); escanear tiques, en
+[ADR-0007](docs/adr/0007-escanear-tiques.md).
 
 ## Datos y privacidad
 
@@ -190,4 +195,4 @@ Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md).
 - El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
 - Lo que se busca no se guarda ni se escribe en los logs.
 - Los objetos se guardan sin cifrar por campo (no son datos de salud): cifra el disco del servidor.
-- Cabeceras de seguridad: CSP estricta sin scripts en línea y `frame-ancestors` limitado al portal, sin cookies de sesión.
+- Cabeceras de seguridad: CSP estricta sin scripts en línea (`'wasm-unsafe-eval'` solo permite el WebAssembly del lector de tiques) y `frame-ancestors` limitado al portal, sin cookies de sesión.

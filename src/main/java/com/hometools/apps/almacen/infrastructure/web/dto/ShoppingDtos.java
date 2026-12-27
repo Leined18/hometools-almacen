@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.web.dto;
 
 import com.hometools.apps.almacen.application.NewShoppingEntry;
+import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
@@ -8,12 +9,18 @@ import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /** Lo que entra y sale de la API de compras. */
@@ -80,6 +87,51 @@ public final class ShoppingDtos {
             @Schema(description = "Cuándo caduca lo comprado", example = "2027-01-15")
             LocalDate expiresOn) {}
 
+    @Schema(description = "Todo lo que hay en un tique")
+    public record RecordPurchasesRequest(
+            @Schema(description = "Dónde se compró", example = "Mercadona") @Size(max = Purchase.MERCHANT_MAX)
+            String merchant,
+
+            @Schema(description = "Cuándo se compró; por defecto, hoy", example = "2026-12-20")
+            LocalDate purchasedOn,
+
+            @Schema(
+                    description = "true: cuenta en el presupuesto de ese mes y se suma al almacén."
+                            + " false: solo queda como referencia, sin cambiar cantidades ni presupuesto")
+            @NotNull
+            Boolean counted,
+
+            @NotNull @Size(min = 1, max = BoughtLine.MAX_PER_RECEIPT)
+            List<@NotNull @Valid BoughtLineRequest> lines) {
+
+        public List<BoughtLine> toLines() {
+            return lines.stream()
+                    .map(line -> new BoughtLine(
+                            line.name(),
+                            line.quantity(),
+                            line.unit(),
+                            line.total(),
+                            Boolean.TRUE.equals(line.service())))
+                    .toList();
+        }
+    }
+
+    public record BoughtLineRequest(
+            @Schema(example = "Leche") @NotBlank @Size(max = ItemDetails.NAME_MAX)
+            String name,
+
+            @NotNull @Min(1) @Max(ItemDetails.QUANTITY_MAX) Integer quantity,
+
+            MeasureUnit unit,
+
+            @Schema(description = "Lo pagado por la línea entera, en euros")
+            @DecimalMin("0")
+            @Digits(integer = 7, fraction = 2)
+            BigDecimal total,
+
+            @Schema(description = "Es un servicio, como una reparación: no se guarda en el almacén")
+            Boolean service) {}
+
     public record TotalRequest(
             @Schema(description = "Lo pagado de verdad, en euros; vacío si no se sabe")
             BigDecimal total) {}
@@ -141,7 +193,15 @@ public final class ShoppingDtos {
             MeasureUnit unit,
             BigDecimal total,
             Instant purchasedAt,
-            @Schema(description = "Vacío si no tiene tique") UUID receiptId) {
+            @Schema(description = "Vacío si no tiene tique") UUID receiptId,
+
+            @Schema(description = "false si es solo una referencia y no cuenta en el presupuesto")
+            boolean counted,
+
+            @Schema(description = "Es un servicio: no tiene objeto")
+            boolean service,
+
+            @Schema(description = "El comercio, si se sabe") String merchant) {
 
         public static PurchaseResponse from(Purchase p) {
             return new PurchaseResponse(
@@ -154,7 +214,10 @@ public final class ShoppingDtos {
                     p.unit(),
                     p.total(),
                     p.purchasedAt(),
-                    p.receiptId());
+                    p.receiptId(),
+                    p.counted(),
+                    p.service(),
+                    p.merchant());
         }
     }
 }
