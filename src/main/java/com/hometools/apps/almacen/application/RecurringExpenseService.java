@@ -51,7 +51,7 @@ public class RecurringExpenseService {
         return recurring.findBySpace(spaceId);
     }
 
-    /** @param firstOn puede ser un día ya pasado de este mes: así cuenta también el recibo que ya llegó */
+    /** @param firstOn hoy o más adelante: un cobro ya pasado se apunta como gasto suelto */
     public RecurringExpense add(
             UUID spaceId,
             String concept,
@@ -61,7 +61,7 @@ public class RecurringExpenseService {
             LocalDate firstOn,
             String userId) {
         access.requireMember(spaceId, userId);
-        requireBetween(firstOn, due.today().withDayOfMonth(1), "La fecha no puede ser de un mes anterior");
+        requireBetween(firstOn, due.today(), "El primer cobro tiene que ser hoy o más adelante");
         RecurringExpense expense = new RecurringExpense(
                 UUID.randomUUID(),
                 spaceId,
