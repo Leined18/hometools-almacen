@@ -18,6 +18,8 @@ class StaticFilesConfig implements WebMvcConfigurer {
     private static final String STATIC = "classpath:/static/";
     private static final CacheControl FOREVER =
             CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
+    private static final CacheControl ONE_WEEK =
+            CacheControl.maxAge(Duration.ofDays(7)).cachePublic();
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -27,5 +29,9 @@ class StaticFilesConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/media/**")
                 .addResourceLocations(STATIC + "media/")
                 .setCacheControl(FOREVER);
+        // El lector de tiques: unos 6 MB sin hash en el nombre, que solo cambian al actualizar la librería.
+        registry.addResourceHandler("/ocr/**")
+                .addResourceLocations(STATIC + "ocr/")
+                .setCacheControl(ONE_WEEK);
     }
 }

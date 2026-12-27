@@ -126,6 +126,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return switch (code) {
             case "NotNull", "NotBlank" -> "Este campo es obligatorio";
             case "Size" -> "Es demasiado largo";
+            case "Min", "Max", "DecimalMin", "Digits" -> "Está fuera de los límites";
             default -> fallback;
         };
     }

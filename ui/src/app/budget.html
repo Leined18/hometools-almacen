@@ -144,6 +144,20 @@
     </section>
   }
 
+  @if (merchants().length > 0) {
+    <section aria-labelledby="merchants-title">
+      <h4 id="merchants-title">Gasto por comercio</h4>
+      <ul class="list">
+        @for (merchant of merchants(); track merchant.name) {
+          <li>
+            <span class="name">{{ merchant.name }}</span>
+            <span class="money">{{ merchant.total | currency: 'EUR' }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   <section aria-labelledby="expenses-title">
     <div class="section-head">
       <h4 id="expenses-title">Otros gastos</h4>

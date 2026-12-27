@@ -37,6 +37,15 @@ class Restocker {
         }
     }
 
+    /** Se acaba de comprar: si sigue escaso, vuelve a la lista. */
+    void restocked(Item item) {
+        if (item.details().isLow()) {
+            list(item);
+        } else {
+            stockChanged(true, item);
+        }
+    }
+
     void itemDeleted(UUID itemId) {
         shopping.deleteAutomatic(itemId);
     }

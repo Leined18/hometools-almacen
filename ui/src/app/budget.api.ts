@@ -36,6 +36,12 @@ export interface MonthBudget extends Balance {
   places: { name: string | null; total: number }[];
 }
 
+/** Lo gastado en un comercio; cero si de él solo hay referencias. */
+export interface MerchantTotal {
+  name: string;
+  total: number;
+}
+
 export interface BudgetInput {
   amount: number;
   shares: { placeId: string; percentage: number }[];
@@ -76,6 +82,13 @@ export class BudgetApi {
 
   month(spaceId: string, month: string | null = null): Observable<MonthBudget> {
     return this.http.get<MonthBudget>(this.url(spaceId, 'budget'), { params: inMonth(month) });
+  }
+
+  /** Los comercios, de más a menos gasto. Sin mes, desde siempre. */
+  merchants(spaceId: string, month: string | null = null): Observable<MerchantTotal[]> {
+    return this.http.get<MerchantTotal[]>(this.url(spaceId, 'merchants'), {
+      params: inMonth(month),
+    });
   }
 
   save(spaceId: string, input: BudgetInput): Observable<void> {

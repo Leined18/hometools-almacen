@@ -15,6 +15,7 @@ import { PageOf } from './items.api';
 import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { ReceiptDialog } from './receipt-dialog';
+import { ReceiptScan } from './receipt-scan';
 import { Purchase, ShoppingApi } from './shopping.api';
 import { Space } from './spaces.api';
 import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
@@ -22,9 +23,14 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
 /** Histórico de compras: qué se compró, cuándo y por cuánto. */
 @Component({
   selector: 'ht-purchases',
-  imports: [CurrencyPipe, DatePipe, Icon, ReceiptDialog],
+  imports: [CurrencyPipe, DatePipe, Icon, ReceiptDialog, ReceiptScan],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <p class="top">
+      <button type="button" class="button button-primary" (click)="scanning.set(true)">
+        <ht-icon name="receipt" /> Escanear tique
+      </button>
+    </p>
     @if (problem(); as p) {
       <div class="placeholder" role="alert">
         <p>{{ p.message }}</p>
@@ -34,7 +40,10 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       @if (p.items.length === 0) {
         <div class="placeholder">
           <span class="tile tile-lg"><ht-icon name="receipt" /></span>
-          <p>Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado.</p>
+          <p>
+            Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado o al
+            escanear un tique.
+          </p>
         </div>
       } @else {
         <ul class="list">
@@ -49,9 +58,19 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
               <span class="what">
                 <strong>{{ purchase.name }}</strong>
                 <small>
-                  {{ quantity(purchase.quantity, purchase.unit) }}
-                  · {{ purchase.location ?? 'Sin colocar' }}
+                  @if (purchase.service) {
+                    Servicio
+                  } @else {
+                    {{ quantity(purchase.quantity, purchase.unit) }}
+                    · {{ purchase.location ?? 'Sin colocar' }}
+                  }
+                  @if (purchase.merchant) {
+                    · en {{ purchase.merchant }}
+                  }
                 </small>
+                @if (!purchase.counted) {
+                  <span class="chip">Solo referencia</span>
+                }
               </span>
               @if (editing() === purchase.id) {
                 <form class="inline-form" (submit)="correct($event, purchase, total.value)">
@@ -132,9 +151,20 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       </div>
     }
     <p class="ht-visually-hidden" role="status">{{ announcement() }}</p>
+    @if (scanning()) {
+      <!-- Se descarga al abrirlo: la app arranca antes. -->
+      @defer (on immediate) {
+        <ht-receipt-scan [spaceId]="space().id" (saved)="reload()" (closed)="scanning.set(false)" />
+      } @error {
+        <p class="alert alert-error" role="alert">No se pudo abrir el lector. Recarga la página.</p>
+      }
+    }
     <ht-receipt-dialog [spaceId]="space().id" (changed)="receiptChanged($event)" />
   `,
   styles: `
+    .top {
+      margin: 0 0 16px;
+    }
     .list {
       list-style: none;
       margin: 0;
@@ -205,6 +235,7 @@ export class Purchases {
   protected readonly pictogram = pictogramFor;
   protected readonly tone = tileTone;
   protected readonly price = toPrice;
+  protected readonly scanning = signal(false);
   protected readonly announcement = signal('');
   protected readonly editing = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);

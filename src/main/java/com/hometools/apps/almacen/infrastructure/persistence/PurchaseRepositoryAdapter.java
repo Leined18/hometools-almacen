@@ -1,5 +1,6 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
+import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.Spending;
@@ -37,6 +38,11 @@ class PurchaseRepositoryAdapter implements PurchaseRepository {
     @Override
     public List<Spending> spentByPlace(UUID spaceId, Instant from, Instant to) {
         return jpa.spentByPlace(spaceId, from, to);
+    }
+
+    @Override
+    public List<MerchantTotal> spentByMerchant(UUID spaceId, Instant from, Instant to) {
+        return jpa.spentByMerchant(spaceId, from, to);
     }
 
     @Override

@@ -19,7 +19,9 @@
     "@angular/platform-browser": "^22.3.0",
     "@auth0/auth0-angular": "^2.17.0",
     "@healthtools/design-system": "https://codeload.github.com/Leined18/healthtools-design-system/tar.gz/bb26500c22bc1c57cd1ee3eaaff4fdeb5a9f4c5c",
+    "@tesseract.js-data/spa": "^1.0.0",
     "rxjs": "~7.8.0",
+    "tesseract.js": "^7.0.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

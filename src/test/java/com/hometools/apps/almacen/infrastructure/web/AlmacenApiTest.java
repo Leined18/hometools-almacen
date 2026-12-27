@@ -104,6 +104,7 @@ class AlmacenApiTest {
             get(space + "/shopping"),
             get(space + "/purchases"),
             get(space + "/budget"),
+            get(space + "/merchants"),
             get(space + "/expenses"),
             json(put(space + "/budget"), "{\"amount\": 1}"),
             delete(space + "/budget"),
@@ -114,6 +115,7 @@ class AlmacenApiTest {
             json(put("/api/v1/recurring-expenses/" + wifi), recurring(30, 1, LocalDate.now(HOME))),
             delete("/api/v1/recurring-expenses/" + wifi),
             json(put("/api/v1/purchases/" + bought + "/total"), "{\"total\": 1}"),
+            json(post(space + "/purchases"), "{\"counted\": true, \"lines\": [{\"name\": \"X\", \"quantity\": 1}]}"),
             multipart(space + "/receipts").file(PDF).param("purchaseIds", bought),
             get("/api/v1/receipts/" + receipt),
             delete("/api/v1/receipts/" + receipt),
@@ -343,6 +345,117 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.items[0].location").value("Nevera"))
                 .andExpect(jsonPath("$.items[0].total").isEmpty())
                 .andExpect(jsonPath("$.items[1].total").value(6.60));
+    }
+
+    @Test
+    void aWholeReceiptCountsInItsMonthStocksAndClearsTheList() throws Exception {
+        String milk = createItem("{\"name\": \"Leche\", \"location\": \"Nevera\", \"quantity\": 1, \"price\": 1}");
+        addToList("{\"name\": \"Pan\"}");
+        addToList("{\"name\": \"Sal\"}");
+
+        record(true, null, """
+                {"name": "leche", "quantity": 6, "total": 6.6}, {"name": "Pan", "quantity": 1, "total": 0.9},
+                {"name": "Pan", "quantity": 1, "total": 0.9},
+                {"name": "Plátano", "quantity": 842, "unit": "GRAM", "total": 1.68}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(4)))
+                .andExpect(jsonPath("$[0].name").value("Leche"))
+                .andExpect(jsonPath("$[0].location").value("Nevera"))
+                .andExpect(jsonPath("$[0].counted").value(true));
+
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.quantity").value(7))
+                .andExpect(jsonPath("$.price").value(1.10));
+        as("ana", get(space + "/items").param("q", "pan"))
+                .andExpect(jsonPath("$.items[0].quantity").value(2));
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Sal"));
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.spent").value(10.08));
+
+        // Un tique del mes pasado cuenta en ese mes, no en este.
+        LocalDate before = YearMonth.now(HOME).minusMonths(1).atEndOfMonth();
+        record(true, before, "{\"name\": \"Aceite\", \"quantity\": 1, \"total\": 5}")
+                .andExpect(status().isCreated());
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.spent").value(10.08));
+        as("ana", get(space + "/budget").param("month", YearMonth.from(before).toString()))
+                .andExpect(jsonPath("$.spent").value(5.0));
+    }
+
+    @Test
+    void aReferenceChangesNeitherTheStockNorTheListNorTheBudget() throws Exception {
+        String milk = createItem("{\"name\": \"Leche\", \"quantity\": 2, \"price\": 1.2}");
+        addToList("{\"name\": \"Pan\"}");
+
+        record(false, null, """
+                {"name": "Leche", "quantity": 6, "total": 6}, {"name": "Pan", "quantity": 2, "total": 1.8},
+                {"name": "Sal", "quantity": 1}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[1].counted").value(false));
+
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.quantity").value(2))
+                .andExpect(jsonPath("$.price").value(1.2));
+        as("ana", get(space + "/items").param("q", "pan"))
+                .andExpect(jsonPath("$.items[0].quantity").value(0))
+                .andExpect(jsonPath("$.items[0].price").value(0.9));
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(1)));
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.spent").value(0))
+                .andExpect(jsonPath("$.unpricedBought").value(0));
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.totalItems").value(3));
+    }
+
+    @Test
+    void servicesArePaidButNotStoredAndMerchantsAddUp() throws Exception {
+        recordAt(
+                        "Taller Paco",
+                        true,
+                        "{\"name\": \"Cambio de aceite\", \"quantity\": 1, \"total\": 40, \"service\": true},"
+                                + " {\"name\": \"Filtro\", \"quantity\": 1, \"total\": 12}")
+                .andExpect(jsonPath("$[0].service").value(true))
+                .andExpect(jsonPath("$[0].itemId").isEmpty())
+                .andExpect(jsonPath("$[1].service").value(false));
+        recordAt("TALLER PACO", true, "{\"name\": \"Filtro\", \"quantity\": 1, \"total\": 10}")
+                .andExpect(jsonPath("$[0].merchant").value("Taller Paco"));
+        recordAt("Ikea", false, "{\"name\": \"Mesa\", \"quantity\": 1, \"total\": 90}");
+
+        as("ana", get(space + "/items")).andExpect(jsonPath("$.totalItems").value(2));
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.spent").value(62.0));
+        as("ana", get(space + "/merchants").param("month", YearMonth.now(HOME).toString()))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("Taller Paco"))
+                .andExpect(jsonPath("$[0].total").value(62.0))
+                .andExpect(jsonPath("$[1].total").value(0));
+        as("ana", get(space + "/merchants")).andExpect(jsonPath("$", hasSize(2)));
+        as(
+                        "ana",
+                        get(space + "/merchants")
+                                .param(
+                                        "month",
+                                        YearMonth.now(HOME).minusMonths(1).toString()))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void aReceiptWithAMistakeSavesNothingAndSaysWhere() throws Exception {
+        createItem("{\"name\": \"Harina\", \"quantity\": 500, \"unit\": \"GRAM\"}");
+
+        record(true, null, "{\"name\": \"Pan\", \"quantity\": 1}, {\"name\": \"Harina\", \"quantity\": 1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['lines[1].unit']").exists());
+        record(true, null, "{\"name\": \"Pan\", \"quantity\": 1}, {\"name\": \" \", \"quantity\": 0, \"total\": 1.234}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['lines[1].name']").exists())
+                .andExpect(jsonPath("$.errors['lines[1].quantity']").exists())
+                .andExpect(jsonPath("$.errors['lines[1].total']").exists());
+        record(true, LocalDate.now(HOME).plusDays(1), "{\"name\": \"Pan\", \"quantity\": 1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.purchasedOn").exists());
+        record(true, null, "").andExpect(status().isBadRequest());
+
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.totalItems").value(0));
+        as("ana", get(space + "/items")).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test
@@ -931,6 +1044,20 @@ class AlmacenApiTest {
         purchase(
                 addToList("{\"name\": \"" + name + "\"}"),
                 "{\"quantity\": " + quantity + ", \"expiresOn\": " + date + "}");
+    }
+
+    private ResultActions record(boolean counted, LocalDate day, String lines) throws Exception {
+        String date = day == null ? "null" : "\"" + day + "\"";
+        return as(
+                "ana",
+                json(
+                        post(space + "/purchases"),
+                        "{\"counted\": %s, \"purchasedOn\": %s, \"lines\": [%s]}".formatted(counted, date, lines)));
+    }
+
+    private ResultActions recordAt(String merchant, boolean counted, String lines) throws Exception {
+        String request = "{\"merchant\": \"%s\", \"counted\": %s, \"lines\": [%s]}".formatted(merchant, counted, lines);
+        return as("ana", json(post(space + "/purchases"), request)).andExpect(status().isCreated());
     }
 
     private String addReceipt(MockMultipartFile file, String... links) throws Exception {

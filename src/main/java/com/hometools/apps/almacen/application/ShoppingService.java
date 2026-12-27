@@ -1,10 +1,14 @@
 package com.hometools.apps.almacen.application;
 
+import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.DomainValidationException;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.MeasureUnit;
+import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.Purchase;
+import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
@@ -16,6 +20,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,14 +46,17 @@ public class ShoppingService {
     private final PlaceDirectory places;
     private final Restocker restocker;
     private final Clock clock;
+    private final ZoneId zone;
 
+    /** @param zone de qué lugar es el día en que se compró */
     public ShoppingService(
             ShoppingRepository shopping,
             PurchaseRepository purchases,
             ItemRepository items,
             PlaceRepository places,
             SpaceRepository spaces,
-            Clock clock) {
+            Clock clock,
+            ZoneId zone) {
         this.shopping = shopping;
         this.purchases = purchases;
         this.items = items;
@@ -56,6 +65,7 @@ public class ShoppingService {
         this.places = new PlaceDirectory(places, spaces);
         this.restocker = new Restocker(shopping, purchases, clock);
         this.clock = clock;
+        this.zone = zone;
     }
 
     public List<ShoppingEntry> list(UUID spaceId, String userId) {
@@ -131,21 +141,112 @@ public class ShoppingService {
         Instant now = clock.instant();
         Item item = itemOf(entry)
                 .flatMap(known -> items.findByIdForUpdate(known.id()))
-                .orElseGet(() -> newItem(entry, now));
-        ensureSameUnit(entry.details(), item);
+                .orElseGet(() -> newItem(
+                        spaceId,
+                        entry.details().name(),
+                        entry.details().category(),
+                        entry.details().unit(),
+                        entry.details().price(),
+                        now));
+        ensureSameUnit(entry.details().unit(), item);
         String place = places.resolve(spaceId, location);
         // Se crea antes de cambiar nada: valida la cantidad y el importe.
-        Purchase.of(item, quantity, total, now);
+        Purchase.of(item, quantity, total, now, true, null);
         Item stocked = items.save(item.withDetails(item.details().restocked(quantity, total, place, expiresOn), now));
-        purchases.save(Purchase.of(stocked, quantity, total, now));
+        purchases.save(Purchase.of(stocked, quantity, total, now, true, null));
         shopping.delete(id);
-        if (stocked.details().isLow()) {
-            restocker.list(stocked);
-        } else {
-            restocker.stockChanged(true, stocked);
-        }
+        restocker.restocked(stocked);
         AUDIT.info("shopping.purchased id={} item={} space={} by={}", id, stocked.id(), spaceId, userId);
         return stocked;
+    }
+
+    /**
+     * Apunta de una vez todo lo que hay en un tique, todo o nada. Los objetos que no existían se crean, sin colocar; los
+     * servicios solo quedan en el histórico.
+     *
+     * @param merchant    dónde se compró; {@code null} si no se sabe
+     * @param purchasedOn cuándo se compró; {@code null} para hoy
+     * @param counted     {@code true}: cuenta en el presupuesto de ese mes, se suma a lo que hay y sale de la lista.
+     *                    {@code false}: solo queda como referencia, sin tocar cantidades, lista ni presupuesto
+     */
+    @Transactional
+    public List<Purchase> record(
+            UUID spaceId,
+            String merchant,
+            List<BoughtLine> lines,
+            LocalDate purchasedOn,
+            boolean counted,
+            String userId) {
+        access.requireMember(spaceId, userId);
+        if (lines.isEmpty() || lines.size() > BoughtLine.MAX_PER_RECEIPT) {
+            throw new DomainValidationException(
+                    "lines", "Indica entre 1 y " + BoughtLine.MAX_PER_RECEIPT + " cosas compradas");
+        }
+        Instant purchasedAt = momentOf(purchasedOn);
+        spaces.lock(spaceId);
+        String shop = knownMerchant(spaceId, merchant);
+        List<Purchase> recorded = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            try {
+                recorded.add(record(spaceId, shop, lines.get(i), purchasedAt, counted));
+            } catch (DomainValidationException e) {
+                throw new DomainValidationException("lines[" + i + "]." + e.field(), e.getMessage());
+            }
+        }
+        AUDIT.info("purchases.recorded count={} counted={} space={} by={}", recorded.size(), counted, spaceId, userId);
+        return recorded;
+    }
+
+    private Purchase record(UUID spaceId, String merchant, BoughtLine line, Instant purchasedAt, boolean counted) {
+        if (line.service()) {
+            Purchase paid = Purchase.ofService(spaceId, line, purchasedAt, counted, merchant);
+            purchases.save(paid);
+            return paid;
+        }
+        Instant now = clock.instant();
+        Item item = items.findByName(spaceId, line.name())
+                .flatMap(known -> items.findByIdForUpdate(known.id()))
+                .orElseGet(() -> newItem(spaceId, line.name(), null, line.unit(), null, now));
+        ensureSameUnit(line.unit(), item);
+        ItemDetails details = counted
+                ? item.details().restocked(line.quantity(), line.total(), null, null)
+                : item.details().pricedIfUnknown(line.quantity(), line.total());
+        Item saved = items.save(item.withDetails(details, now));
+        Purchase purchase = Purchase.of(saved, line.quantity(), line.total(), purchasedAt, counted, merchant);
+        purchases.save(purchase);
+        if (counted) {
+            shopping.findBySpace(spaceId).stream()
+                    .filter(entry -> saved.id().equals(entry.itemId()) || entry.isNamed(line.name()))
+                    .forEach(entry -> shopping.delete(entry.id()));
+            restocker.restocked(saved);
+        }
+        return purchase;
+    }
+
+    /** «MERCADONA» y «Mercadona» son el mismo: se queda como se escribió la primera vez. */
+    private String knownMerchant(UUID spaceId, String merchant) {
+        if (merchant == null || merchant.isBlank()) {
+            return null;
+        }
+        String wanted = SearchText.fold(merchant).strip();
+        return purchases.spentByMerchant(spaceId, Instant.EPOCH, clock.instant()).stream()
+                .map(MerchantTotal::name)
+                .filter(name -> SearchText.fold(name).equals(wanted))
+                .findFirst()
+                .orElse(merchant);
+    }
+
+    /** De un día pasado no se sabe la hora: el mediodía cae siempre en ese día. */
+    private Instant momentOf(LocalDate day) {
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        if (day == null || day.equals(today)) {
+            return now;
+        }
+        if (day.isAfter(today) || day.getYear() < 2000) {
+            throw new DomainValidationException("purchasedOn", "Indica una fecha válida, que no sea futura");
+        }
+        return day.atTime(12, 0).atZone(zone).toInstant();
     }
 
     public Page<Purchase> history(UUID spaceId, int page, int size, String userId) {
@@ -172,11 +273,9 @@ public class ShoppingService {
         return corrected;
     }
 
-    private Item newItem(ShoppingEntry entry, Instant now) {
-        ShoppingDetails d = entry.details();
-        ItemDetails details =
-                new ItemDetails(d.name(), d.category(), null, null, 0, d.unit(), null, d.price(), Map.of());
-        return Item.create(entry.spaceId(), spaces.nextItemNumber(entry.spaceId()), details, now);
+    private Item newItem(UUID spaceId, String name, String category, MeasureUnit unit, BigDecimal price, Instant now) {
+        ItemDetails details = new ItemDetails(name, category, null, null, 0, unit, null, price, Map.of());
+        return Item.create(spaceId, spaces.nextItemNumber(spaceId), details, now);
     }
 
     /** El objeto enlazado; si se borró o se creó después de apuntarlo, el que se llame igual. */
@@ -188,14 +287,14 @@ public class ShoppingService {
 
     private ShoppingDetails resolved(UUID spaceId, ShoppingDetails details, Item known) {
         if (known != null) {
-            ensureSameUnit(details, known);
+            ensureSameUnit(details.unit(), known);
         }
         return details.withLocation(places.resolve(spaceId, details.location()));
     }
 
     /** No se pueden sumar gramos a unidades. */
-    private static void ensureSameUnit(ShoppingDetails details, Item item) {
-        if (details.unit() != item.details().unit()) {
+    private static void ensureSameUnit(MeasureUnit unit, Item item) {
+        if (unit != item.details().unit()) {
             throw new DomainValidationException(
                     "unit", "En el almacén se mide de otra forma. Usa la misma medida o cámbiala en su ficha");
         }

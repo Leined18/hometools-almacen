@@ -130,6 +130,12 @@ public final class BudgetDtos {
 
             BigDecimal total) {}
 
+    public record MerchantResponse(
+            @Schema(example = "Mercadona") String name,
+
+            @Schema(description = "Lo gastado; cero si solo hay referencias o compras sin importe")
+            BigDecimal total) {}
+
     public record ExpenseRequest(
             @Schema(example = "Fontanero") @NotBlank @Size(max = Expense.CONCEPT_MAX)
             String concept,

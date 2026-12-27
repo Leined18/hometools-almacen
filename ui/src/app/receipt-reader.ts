@@ -1,0 +1,88 @@
+import { Injectable } from '@angular/core';
+import type { Worker } from 'tesseract.js';
+import { matches, parseReceipt, ReadReceipt } from './receipt-parser';
+
+/**
+ * Anchos a los que se lee la foto, en orden. Ninguno es el mejor para todas: si las cuentas no salen con uno, se prueba
+ * el siguiente.
+ */
+const WIDTHS = [1050, 1600, 750];
+
+let worker: Promise<Worker> | null = null;
+
+/**
+ * Lector de texto (Tesseract) que funciona dentro del navegador: gratis y sin enviar la foto a nadie. Se descarga la
+ * primera vez que se usa, desde esta misma app.
+ */
+function reader(): Promise<Worker> {
+  worker ??= import('tesseract.js').then(async (module) => {
+    // tesseract.js es CommonJS: en el build de Angular sus funciones llegan dentro de `default`.
+    const { createWorker, OEM, PSM } =
+      (module as unknown as { default?: typeof module }).default ?? module;
+    const base = new URL('ocr/', document.baseURI).href;
+    const created = await createWorker('spa', OEM.LSTM_ONLY, {
+      workerPath: `${base}worker.min.js`,
+      corePath: `${base}core/`,
+      langPath: `${base}lang`,
+      workerBlobURL: false, // la CSP no admite workers desde blob:
+      gzip: true,
+    });
+    // Un solo bloque: si no, separa la columna de los importes de la de los nombres.
+    await created.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+    return created;
+  });
+  worker.catch((error: unknown) => {
+    console.error('No se pudo cargar el lector de tiques', error);
+    worker = null;
+  });
+  return worker;
+}
+
+/** La foto girada `turns` cuartos de vuelta y reducida a ese ancho. */
+function draw(photo: ImageBitmap, turns: number, width: number): HTMLCanvasElement {
+  const sideways = turns % 2 === 1;
+  const scale = Math.min(1, width / (sideways ? photo.height : photo.width));
+  const [w, h] = [photo.width * scale, photo.height * scale];
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(sideways ? h : w);
+  canvas.height = Math.round(sideways ? w : h);
+  const context = canvas.getContext('2d')!;
+  context.imageSmoothingQuality = 'high';
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate((turns * Math.PI) / 2);
+  context.drawImage(photo, -w / 2, -h / 2, w, h);
+  return canvas;
+}
+
+/** Lee tiques en el propio dispositivo. Es un servicio para poder cambiarlo en las pruebas. */
+@Injectable({ providedIn: 'root' })
+export class ReceiptReader {
+  read = readReceipt;
+}
+
+/** Lee la foto de un tique. Sin líneas si no encuentra ninguna compra. */
+async function readReceipt(file: Blob): Promise<ReadReceipt> {
+  const photo = await createImageBitmap(file);
+  try {
+    const ocr = await reader();
+    const read = async (turns: number, width: number) =>
+      parseReceipt((await ocr.recognize(draw(photo, turns, width))).data.text);
+
+    let best = await read(0, WIDTHS[0]);
+    let turns = 0;
+    for (const other of [1, 3, 2]) {
+      if (best.lines.length > 0) break;
+      best = await read(other, WIDTHS[0]);
+      turns = other;
+    }
+    if (best.lines.length === 0) return best;
+    for (const width of WIDTHS.slice(1)) {
+      if (matches(best)) break;
+      const again = await read(turns, width);
+      if (matches(again) || again.lines.length > best.lines.length) best = again;
+    }
+    return best;
+  } finally {
+    photo.close();
+  }
+}

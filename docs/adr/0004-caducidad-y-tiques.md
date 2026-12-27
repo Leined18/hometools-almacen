@@ -23,7 +23,8 @@ PDF de sus tiques.
 - **La interfaz reduce las fotos antes de subirlas**: ocupan mucho menos y pierden los datos ocultos, como el lugar donde
   se hicieron.
 - **El tipo sale del contenido del archivo**, no de lo que diga el navegador, y se sirve siempre como descarga.
-- **No se leen solos**: el importe lo pone la persona.
+- **No se leen solos**: el importe lo pone la persona. (Cambia en [ADR-0007](0007-escanear-tiques.md): ahora también se
+  pueden escanear.)
 
 ## Consecuencias
 

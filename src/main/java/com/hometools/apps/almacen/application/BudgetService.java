@@ -3,6 +3,7 @@ package com.hometools.apps.almacen.application;
 import com.hometools.apps.almacen.domain.model.Budget;
 import com.hometools.apps.almacen.domain.model.DomainValidationException;
 import com.hometools.apps.almacen.domain.model.Expense;
+import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.Place;
 import com.hometools.apps.almacen.domain.model.RecurringExpense;
@@ -19,9 +20,11 @@ import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -114,6 +117,23 @@ public class BudgetService {
                 upcoming,
                 list,
                 average(spaceId, month));
+    }
+
+    /**
+     * Cuánto se ha gastado en cada comercio, de más a menos.
+     *
+     * @param requested {@code null} para todas las compras, no solo las de un mes
+     */
+    public List<MerchantTotal> merchants(UUID spaceId, YearMonth requested, String userId) {
+        access.requireMember(spaceId, userId);
+        YearMonth month = monthOrCurrent(requested);
+        Instant from = requested == null
+                ? Instant.EPOCH
+                : month.atDay(1).atStartOfDay(zone).toInstant();
+        Instant to = month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
+        return purchases.spentByMerchant(spaceId, from, to).stream()
+                .sorted(Comparator.comparing(MerchantTotal::total).reversed().thenComparing(MerchantTotal::name))
+                .toList();
     }
 
     /** @param shares porcentaje de cada lugar; los que faltan gastan de lo común */

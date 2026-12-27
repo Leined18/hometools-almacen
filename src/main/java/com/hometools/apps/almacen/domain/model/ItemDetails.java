@@ -109,7 +109,6 @@ public record ItemDetails(
     public ItemDetails restocked(int bought, BigDecimal total, String newLocation, LocalDate expiresOn) {
         int stocked = Math.min(quantity + bought, QUANTITY_MAX);
         Expiries dated = expiresOn == null ? expiries : expiries.plus(expiresOn, bought);
-        BigDecimal paid = total == null || total.signum() == 0 ? price : unit.priceFrom(total, bought);
         return new ItemDetails(
                 name,
                 category,
@@ -118,9 +117,35 @@ public record ItemDetails(
                 stocked,
                 unit,
                 minQuantity,
-                paid != null && paid.compareTo(Money.MAX) > 0 ? price : paid,
+                priceAfter(bought, total),
                 customValues,
                 dated.consume(dated.total() - stocked));
+    }
+
+    /** Toma el precio de una compra antigua si no había ninguno: uno más reciente vale más. */
+    public ItemDetails pricedIfUnknown(int bought, BigDecimal total) {
+        return price != null
+                ? this
+                : new ItemDetails(
+                        name,
+                        category,
+                        location,
+                        notes,
+                        quantity,
+                        unit,
+                        minQuantity,
+                        priceAfter(bought, total),
+                        customValues,
+                        expiries);
+    }
+
+    /** El precio que sale de lo pagado, o el que había si no se sabe. */
+    private BigDecimal priceAfter(int bought, BigDecimal total) {
+        if (total == null || total.signum() == 0) {
+            return price;
+        }
+        BigDecimal paid = unit.priceFrom(total, bought);
+        return paid.compareTo(Money.MAX) > 0 ? price : paid;
     }
 
     private static void checkQuantity(String field, int value) {

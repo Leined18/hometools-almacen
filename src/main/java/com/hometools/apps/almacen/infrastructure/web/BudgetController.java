@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.BudgetReques
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.BudgetResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.ExpenseRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.ExpenseResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.MerchantResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -63,6 +64,19 @@ class BudgetController {
     @Operation(summary = "Quitar el presupuesto, no los gastos", description = "Solo propietarios")
     void delete(@PathVariable UUID spaceId, @AuthenticationPrincipal Jwt jwt) {
         service.delete(spaceId, jwt.getSubject());
+    }
+
+    @GetMapping("/spaces/{spaceId}/merchants")
+    @Operation(
+            summary = "Comercios donde se ha comprado y cuánto se ha gastado en cada uno",
+            description = "De más a menos. Sin month, desde siempre")
+    List<MerchantResponse> merchants(
+            @PathVariable UUID spaceId,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "uuuu-MM") YearMonth month,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.merchants(spaceId, month, jwt.getSubject()).stream()
+                .map(merchant -> new MerchantResponse(merchant.name(), merchant.total()))
+                .toList();
     }
 
     @GetMapping("/spaces/{spaceId}/expenses")

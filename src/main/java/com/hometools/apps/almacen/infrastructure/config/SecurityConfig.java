@@ -46,13 +46,17 @@ class SecurityConfig {
     static final Set<String> KNOWN_ROLES = Set.of("HOGAR");
 
     private static final String[] PUBLIC_FILES = {
-        "/", "/index.html", "/favicon.ico", "/*.js", "/*.css", "/media/**", "/manifest"
+        "/", "/index.html", "/favicon.ico", "/*.js", "/*.css", "/media/**", "/ocr/**", "/manifest"
     };
 
-    /** CSP sin frame-ancestors: quién puede abrir la app en un iframe se configura aparte (csp(...)). */
-    static final String CSP_BASE = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            + "img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https://*.auth0.com; "
-            + "frame-src https://*.auth0.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+    /**
+     * 'wasm-unsafe-eval' solo permite compilar WebAssembly, no ejecutar texto como JavaScript: lo usa el lector de
+     * tiques. CSP sin frame-ancestors: quién puede abrir la app en un iframe se configura aparte (csp(...)).
+     */
+    static final String CSP_BASE =
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+                    + "img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https://*.auth0.com; "
+                    + "frame-src https://*.auth0.com; object-src 'none'; base-uri 'self'; form-action 'self'";
 
     /**
      * CSP completa. frame-ancestors sustituye a X-Frame-Options (que no admite varios orígenes): por defecto el
