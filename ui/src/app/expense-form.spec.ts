@@ -46,6 +46,19 @@ describe('ExpenseForm', () => {
     ]);
   });
 
+  it('cannot start repeating before today', async () => {
+    const now = new Date();
+    for (const days of [1, 7]) {
+      const past = today(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+      await submit({ concept: 'Wifi', amount: '30', everyMonths: '1', spentOn: past });
+    }
+    expect(repeated).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Hoy o una fecha posterior');
+
+    await submit({ spentOn: today() });
+    expect(repeated).toHaveLength(1);
+  });
+
   it('changes a recurring one only from the next charge', async () => {
     const { max } = chargeDates(true);
     const wifi = { concept: 'Wifi', amount: 30.5, everyMonths: 2, nextOn: max, location: null };

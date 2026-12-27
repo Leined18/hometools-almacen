@@ -8,9 +8,9 @@ describe('recurring expenses', () => {
     expect(monthlyCost([expense(30, 1), expense(120, 12), expense(50, 2)])).toBe(65);
   });
 
-  it('accepts this month when new and only what is to come when changed', () => {
+  it('starts today at the earliest when new and tomorrow when changed', () => {
     const now = new Date(2026, 11, 31);
-    expect(chargeDates(false, now)).toEqual({ min: '2026-12-01', max: '2027-12-31' });
+    expect(chargeDates(false, now)).toEqual({ min: '2026-12-31', max: '2027-12-31' });
     expect(chargeDates(true, now).min).toBe('2027-01-01');
   });
 });

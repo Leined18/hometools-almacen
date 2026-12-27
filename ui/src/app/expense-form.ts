@@ -199,7 +199,7 @@ export class ExpenseForm {
   private dateMessage(): string {
     if (this.editing()) return 'Una fecha a partir de mañana, dentro de un año como mucho';
     return this.repeats()
-      ? 'Una fecha de este mes o posterior, dentro de un año como mucho'
+      ? 'Hoy o una fecha posterior, dentro de un año como mucho'
       : 'Una fecha que no sea futura';
   }
 

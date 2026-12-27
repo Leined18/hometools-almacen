@@ -17,7 +17,8 @@ el presupuesto dice que queda más dinero del que hay.
 - **Lo que falta por cobrarse este mes se aparta** en la previsión, junto a la lista de compras. No cuenta como gastado
   hasta su fecha.
 - **Cada 1, 2, 3, 6 o 12 meses.** Se guarda el día elegido: un cobro del 31 pasa por el 28 de febrero y vuelve al 31.
-- **Al crearlo se admite un día ya pasado de este mes**, para contar el recibo que ya llegó, pero no meses anteriores.
+- **El primer cobro es hoy o más adelante**, nunca un día pasado (pedido por Daniel el 2026-12-27; antes se admitían los
+  de este mes). El recibo que ya llegó se apunta como gasto suelto.
 - **Los lleva cualquier miembro**, como los gastos sueltos. Quitarlo no borra lo ya apuntado.
 
 ## Consecuencias

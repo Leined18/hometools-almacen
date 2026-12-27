@@ -590,7 +590,8 @@ class AlmacenApiTest {
         for (String bad : new String[] {
             recurring(0, 1, today),
             recurring(30, 5, today),
-            recurring(30, 1, YearMonth.from(today).atDay(1).minusDays(1)),
+            recurring(30, 1, today.minusDays(1)),
+            recurring(30, 1, today.minusWeeks(1)),
             recurring(30, 1, today.plusYears(1).plusDays(1)),
             "{\"concept\": \"Wifi\", \"amount\": 30}"
         }) {

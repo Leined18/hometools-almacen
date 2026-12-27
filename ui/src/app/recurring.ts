@@ -19,11 +19,11 @@ export function monthlyCost(expenses: RecurringExpense[]): number {
   return expenses.reduce((sum, expense) => sum + expense.amount / expense.everyMonths, 0);
 }
 
-/** Fechas que admite la API: uno nuevo puede incluir el cobro ya pasado de este mes; al cambiarlo, solo los que vienen. */
+/** Fechas que admite la API: uno nuevo empieza hoy o más adelante; al cambiarlo, desde mañana. */
 export function chargeDates(editing: boolean, now = new Date()): { min: string; max: string } {
   const [year, month, day] = [now.getFullYear(), now.getMonth(), now.getDate()];
   return {
-    min: today(editing ? new Date(year, month, day + 1) : new Date(year, month, 1)),
+    min: today(new Date(year, month, editing ? day + 1 : day)),
     max: today(new Date(year + 1, month, day)),
   };
 }

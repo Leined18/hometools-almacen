@@ -28,7 +28,7 @@ public final class RecurringExpenseDtos {
             @Schema(description = "Cada cuántos meses se cobra: 1, 2, 3, 6 o 12", example = "1") @NotNull
             Integer everyMonths,
 
-            @Schema(description = "Al crearlo, el primer cobro, desde el día 1 de este mes. Al cambiarlo, el próximo")
+            @Schema(description = "Al crearlo, el primer cobro, desde hoy. Al cambiarlo, el próximo, desde mañana")
             @NotNull
             LocalDate nextOn) {}
 
