@@ -19,6 +19,7 @@ import { ItemForm } from './item-form';
 import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
 import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
+import { ReceiptScan } from './receipt-scan';
 import { ShoppingApi } from './shopping.api';
 import { CustomField, Space } from './spaces.api';
 import { formatQuantity } from './units';
@@ -41,7 +42,7 @@ const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiring
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
 @Component({
   selector: 'ht-inventory',
-  imports: [Dialog, Icon, ItemDetail, ItemForm],
+  imports: [Dialog, Icon, ItemDetail, ItemForm, ReceiptScan],
   templateUrl: './inventory.html',
   styleUrl: './inventory.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +78,7 @@ export class Inventory {
   protected readonly tone = tileTone;
   protected readonly expiryLabel = expiryLabel;
   protected readonly editing = signal<Item | null>(null);
+  protected readonly scanning = signal(false);
   protected readonly busy = signal(false);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
   protected readonly announcement = signal('');

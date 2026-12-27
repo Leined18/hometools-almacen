@@ -1,0 +1,223 @@
+<ht-dialog #dialog size="wide" heading="Escanear tique" (closed)="closed.emit()">
+  @switch (step()) {
+    @case ('pick') {
+      <p>
+        Haz una foto del tique entero, plano y con buena luz. Se leen sus compras y las revisas
+        antes de guardar.
+      </p>
+      @if (problem(); as message) {
+        <p class="alert alert-error" role="alert">{{ message }}</p>
+      }
+      <footer class="dialog-actions">
+        <button type="button" class="button button-ghost" (click)="writeByHand()">
+          Escribirlo a mano
+        </button>
+        <label class="button button-primary pick">
+          <input
+            type="file"
+            accept="image/*"
+            class="ht-visually-hidden"
+            (change)="choose($event)"
+          />
+          <ht-icon name="receipt" /> Hacer o elegir foto
+        </label>
+      </footer>
+      <p class="field-hint">
+        La lectura es gratis y se hace en tu dispositivo. La primera vez tarda algo más.
+      </p>
+    }
+    @case ('reading') {
+      <div class="placeholder" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        Leyendo el tique…
+      </div>
+    }
+    @case ('review') {
+      <form (submit)="save($event)" novalidate>
+        <fieldset class="modes">
+          <legend>¿Qué hacemos con estas compras?</legend>
+          <label class="mode">
+            <input type="radio" name="mode" [checked]="counted()" (change)="counted.set(true)" />
+            <span>
+              <strong>Descontar del presupuesto</strong>
+              <small>Cuenta en {{ month() }} y los objetos se suman a lo que tienes.</small>
+            </span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="mode" [checked]="!counted()" (change)="counted.set(false)" />
+            <span>
+              <strong>Solo como referencia</strong>
+              <small>No toca el presupuesto ni las cantidades. Lo nuevo se crea con 0.</small>
+            </span>
+          </label>
+        </fieldset>
+        <div class="form-grid">
+          <label class="field">
+            <span>Dónde compraste</span>
+            <input
+              maxlength="120"
+              list="ht-scan-merchants"
+              autocomplete="off"
+              placeholder="Mercadona, el taller…"
+              [value]="merchant()"
+              (input)="merchant.set($any($event.target).value)"
+            />
+          </label>
+          <label class="field">
+            <span>Fecha de la compra</span>
+            <input
+              type="date"
+              [max]="today"
+              [value]="day()"
+              [attr.aria-invalid]="!!errors()['purchasedOn']"
+              aria-describedby="err-scan-day"
+              (change)="day.set($any($event.target).value || today)"
+            />
+            <small id="err-scan-day" class="field-error">{{ errors()['purchasedOn'] }}</small>
+          </label>
+        </div>
+        <datalist id="ht-scan-merchants">
+          @for (name of merchants(); track name) {
+            <option [value]="name"></option>
+          }
+        </datalist>
+
+        @if (photo(); as source) {
+          <details>
+            <summary>Ver la foto para comparar</summary>
+            <img [src]="source" alt="Foto del tique" />
+          </details>
+        }
+
+        <ul class="lines">
+          @for (row of rows(); track row.id; let i = $index) {
+            <li>
+              <input
+                class="name"
+                maxlength="120"
+                list="ht-scan-names"
+                autocomplete="off"
+                placeholder="Qué es"
+                [value]="row.name"
+                [attr.aria-label]="'Nombre de la línea ' + (i + 1)"
+                [attr.aria-invalid]="!!errorOf(i, 'name')"
+                (input)="change(row, { name: $any($event.target).value })"
+              />
+              <select
+                class="kind"
+                [attr.aria-label]="'Qué tipo de compra es ' + (row.name || 'la línea ' + (i + 1))"
+                (change)="change(row, { service: $any($event.target).value === 'service' })"
+              >
+                <option value="item" [selected]="!row.service">Objeto</option>
+                <option value="service" [selected]="row.service">Servicio</option>
+              </select>
+              <span class="quantity">
+                <input
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="row.amount"
+                  [attr.aria-label]="'Cantidad de ' + (row.name || 'la línea ' + (i + 1))"
+                  [attr.aria-invalid]="!!errorOf(i, 'quantity')"
+                  (input)="change(row, { amount: $any($event.target).value })"
+                />
+                <select
+                  [attr.aria-label]="'Medida de ' + (row.name || 'la línea ' + (i + 1))"
+                  [attr.aria-invalid]="!!errorOf(i, 'unit')"
+                  (change)="change(row, { unit: $any($event.target).value })"
+                >
+                  @for (key of unitKeys; track key) {
+                    <option [value]="key" [selected]="key === row.unit">
+                      {{ units[key].label }}
+                    </option>
+                  }
+                </select>
+              </span>
+              <span class="paid">
+                <input
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="Importe"
+                  [value]="row.total"
+                  [attr.aria-label]="
+                    'Lo pagado por ' + (row.name || 'la línea ' + (i + 1)) + ', en euros'
+                  "
+                  [attr.aria-invalid]="!!errorOf(i, 'total')"
+                  (input)="change(row, { total: $any($event.target).value })"
+                />
+                €
+              </span>
+              <button
+                type="button"
+                class="icon-button icon-danger"
+                [attr.aria-label]="'Quitar ' + (row.name || 'la línea ' + (i + 1))"
+                (click)="remove(row)"
+              >
+                ✕
+              </button>
+              @if (errorsOf(i); as message) {
+                <small class="field-error" role="alert">{{ message }}</small>
+              }
+            </li>
+          }
+        </ul>
+        <p class="field-hint">
+          Los servicios, como una reparación, cuentan en el gasto pero no se guardan en el almacén.
+        </p>
+        <datalist id="ht-scan-names">
+          @for (name of names(); track name) {
+            <option [value]="name"></option>
+          }
+        </datalist>
+        <button type="button" class="button button-ghost button-sm" (click)="addRow()">
+          <ht-icon name="plus" /> Añadir línea
+        </button>
+
+        <p class="sum" aria-live="polite">
+          Suma <strong>{{ sum() | currency: 'EUR' }}</strong>&ngsp;
+          @if (total() !== null) {
+            @if (sum() === total()) {
+              <span>· cuadra con el tique</span>
+            } @else {
+              <span class="off">
+                · el tique pone {{ total() | currency: 'EUR' }}: revisa si falta o sobra algo
+              </span>
+            }
+          }
+        </p>
+        @if (file()) {
+          <label class="check">
+            <input type="checkbox" [checked]="keep()" (change)="keep.set(!keep())" />
+            Guardar también la foto con las compras
+          </label>
+        }
+        @if (problem(); as message) {
+          <p class="alert alert-error" role="alert">{{ message }}</p>
+        }
+        <footer class="dialog-actions">
+          <button type="button" class="button button-ghost" (click)="reset()">Otra foto</button>
+          <button
+            type="submit"
+            class="button button-primary"
+            [disabled]="busy() || rows().length === 0"
+          >
+            {{
+              busy()
+                ? 'Guardando…'
+                : 'Guardar ' + rows().length + (rows().length === 1 ? ' compra' : ' compras')
+            }}
+          </button>
+        </footer>
+      </form>
+    }
+    @case ('done') {
+      <p role="status">{{ result() }}</p>
+      @if (problem(); as message) {
+        <p class="alert alert-warning" role="alert">{{ message }}</p>
+      }
+      <footer class="dialog-actions">
+        <button type="button" class="button button-ghost" (click)="reset()">Escanear otro</button>
+        <button type="button" class="button button-primary" (click)="dialog.close()">Listo</button>
+      </footer>
+    }
+  }
+</ht-dialog>

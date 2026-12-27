@@ -41,6 +41,27 @@ export interface PurchaseInput {
   expiresOn: string | null;
 }
 
+/** Una línea de un tique. */
+export interface BoughtLine {
+  name: string;
+  quantity: number;
+  unit: MeasureUnit;
+  /** Lo pagado por la línea entera. */
+  total: number | null;
+  /** Se paga, pero no se guarda en el almacén. */
+  service: boolean;
+}
+
+export interface RecordInput {
+  /** Dónde se compró. */
+  merchant: string | null;
+  /** AAAA-MM-DD. */
+  purchasedOn: string;
+  /** Si es falso, solo queda como referencia: no cambia cantidades ni presupuesto. */
+  counted: boolean;
+  lines: BoughtLine[];
+}
+
 export interface Purchase {
   id: string;
   itemId: string | null;
@@ -52,6 +73,12 @@ export interface Purchase {
   total: number | null;
   purchasedAt: string;
   receiptId: string | null;
+  /** Falso si es solo una referencia y no cuenta en el presupuesto. */
+  counted: boolean;
+  /** Es un servicio: no tiene objeto. */
+  service: boolean;
+  /** El comercio, si se sabe. */
+  merchant: string | null;
 }
 
 /** Cliente de la API de compras. */
@@ -85,6 +112,11 @@ export class ShoppingApi {
 
   purchase(entry: ShoppingEntry, input: PurchaseInput): Observable<Item> {
     return this.http.post<Item>(`${this.base}/shopping/${entry.id}/purchase`, input);
+  }
+
+  /** Apunta un tique entero, todo o nada. */
+  record(spaceId: string, input: RecordInput): Observable<Purchase[]> {
+    return this.http.post<Purchase[]>(`${this.base}/spaces/${spaceId}/purchases`, input);
   }
 
   /** Corrige lo que se pagó; no cambia el precio del objeto. */

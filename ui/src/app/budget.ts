@@ -17,6 +17,7 @@ import {
   BudgetShare,
   Expense,
   ExpenseInput,
+  MerchantTotal,
   MonthBudget,
   RecurringExpense,
   RecurringExpenseInput,
@@ -29,6 +30,7 @@ import { ReceiptDialog } from './receipt-dialog';
 import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { frequencyLabel, monthlyCost } from './recurring';
+import { today } from './shopping-list';
 import { Place, Space, SpacesApi } from './spaces.api';
 
 /** Cuánto se ha gastado este mes, cuánto queda y si llega para la lista. Avisa, nunca impide comprar. */
@@ -68,6 +70,7 @@ export class Budget {
   /** El recurrente que se está cambiando; `null` al apuntar un gasto nuevo. */
   protected readonly changing = signal<RecurringExpense | null>(null);
   protected readonly places = signal<Place[]>([]);
+  protected readonly merchants = signal<MerchantTotal[]>([]);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
   protected readonly expenseProblem = signal<string | null>(null);
@@ -109,6 +112,7 @@ export class Budget {
             this.api.expenses(id, month),
             this.api.recurring(id),
             this.spacesApi.places(id).pipe(catchError(() => of([]))),
+            this.api.merchants(id, month ?? today().slice(0, 7)).pipe(catchError(() => of([]))),
           ]).pipe(
             catchError((err) => {
               this.problem.set(toUiProblem(err));
@@ -118,7 +122,7 @@ export class Budget {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(([data, expenses, recurring, places]) => {
+      .subscribe(([data, expenses, recurring, places, merchants]) => {
         this.problem.set(null);
         if (this.isCurrent()) {
           this.currentMonth = data.month;
@@ -127,6 +131,7 @@ export class Budget {
         this.expenses.set(expenses);
         this.recurring.set(recurring);
         this.places.set(places);
+        this.merchants.set(merchants.filter((merchant) => merchant.total > 0));
       });
   }
 

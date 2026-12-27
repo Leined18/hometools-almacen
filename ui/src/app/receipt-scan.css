@@ -1,0 +1,133 @@
+.pick {
+  position: relative;
+}
+.pick:focus-within {
+  box-shadow: var(--ht-focus-ring);
+}
+fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mode {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 16px;
+  cursor: pointer;
+}
+.mode:has(:checked) {
+  border-color: var(--ht-color-primary);
+  background: var(--ht-color-primary-soft);
+}
+.mode input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--ht-color-primary);
+}
+.mode small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ht-color-text-muted);
+}
+details {
+  margin-bottom: 12px;
+}
+summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--ht-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: var(--ht-radius-md);
+}
+.lines {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ht-color-border);
+}
+.lines input,
+.lines select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 12px;
+  background: var(--ht-color-surface-muted);
+}
+.lines input:focus,
+.lines select:focus {
+  border-color: var(--ht-color-primary);
+  box-shadow: var(--ht-focus-ring);
+  outline: none;
+}
+.lines [aria-invalid='true'] {
+  border-color: var(--ht-color-danger);
+}
+.quantity,
+.paid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.quantity input {
+  width: 4.5em;
+}
+.paid input {
+  width: 5.5em;
+  text-align: right;
+}
+.lines .field-error {
+  grid-column: 1 / -1;
+}
+.sum {
+  margin: 16px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.off {
+  color: var(--ht-color-warning);
+}
+@media (max-width: 620px) {
+  .modes {
+    grid-template-columns: 1fr;
+  }
+  .lines li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .lines .name {
+    grid-column: 1 / 3;
+  }
+  .lines .icon-button {
+    justify-self: end;
+  }
+  .paid {
+    justify-content: flex-end;
+  }
+}
