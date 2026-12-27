@@ -121,15 +121,18 @@ class ShoppingController {
             @PathVariable UUID spaceId,
             @Valid @RequestBody RecordPurchasesRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return service
-                .record(
-                        spaceId,
-                        request.merchant(),
-                        request.toLines(),
-                        request.purchasedOn(),
-                        request.counted(),
-                        jwt.getSubject())
-                .stream()
+        return service.record(spaceId, request.toReceipt(), jwt.getSubject()).stream()
+                .map(PurchaseResponse::from)
+                .toList();
+    }
+
+    @GetMapping("/spaces/{spaceId}/purchases/scanned")
+    @Operation(
+            summary = "Lo que ya se apuntó de un tique",
+            description = "Por la huella SHA-256 de su código, en hexadecimal. Vacío si es nuevo")
+    List<PurchaseResponse> scanned(
+            @PathVariable UUID spaceId, @RequestParam String code, @AuthenticationPrincipal Jwt jwt) {
+        return service.recordedFrom(spaceId, code, jwt.getSubject()).stream()
                 .map(PurchaseResponse::from)
                 .toList();
     }

@@ -3,6 +3,7 @@ package com.hometools.apps.almacen.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hometools.apps.almacen.application.BoughtReceipt;
 import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.ConflictException;
 import com.hometools.apps.almacen.application.CustomFieldService;
@@ -14,6 +15,7 @@ import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.domain.model.Barcode;
 import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.FieldType;
 import com.hometools.apps.almacen.domain.model.Item;
@@ -207,11 +209,11 @@ class PostgresIT {
     @Test
     void wholeReceiptsAtOnceAllCount() throws Exception {
         List<BoughtLine> lines = List.of(
-                new BoughtLine("Pan", 1, MeasureUnit.UNIT, new BigDecimal("0.90"), false),
-                new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true));
+                new BoughtLine("Pan", 1, MeasureUnit.UNIT, new BigDecimal("0.90"), false, new Barcode("8480000109019")),
+                new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true, null));
 
-        inParallel(() -> shopping.record(spaceId, "Barrio", lines, null, true, ANA));
-        shopping.record(spaceId, "barrio", lines, null, false, ANA);
+        inParallel(() -> shopping.record(spaceId, new BoughtReceipt("Barrio", lines, null, true, null), ANA));
+        shopping.record(spaceId, new BoughtReceipt("barrio", lines, null, false, null), ANA);
 
         assertThat(items.search(spaceId, new ItemSearch("pan", null, null, false, false, false, 0, 10), ANA)
                         .items())

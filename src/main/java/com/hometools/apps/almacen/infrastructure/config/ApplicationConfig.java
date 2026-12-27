@@ -1,5 +1,6 @@
 package com.hometools.apps.almacen.infrastructure.config;
 
+import com.hometools.apps.almacen.application.BarcodeService;
 import com.hometools.apps.almacen.application.BudgetService;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
@@ -8,11 +9,13 @@ import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.BudgetRepository;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
 import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
+import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ReceiptRepository;
 import com.hometools.apps.almacen.domain.port.RecurringExpenseRepository;
@@ -78,11 +81,17 @@ class ApplicationConfig {
             ShoppingRepository shopping,
             PurchaseRepository purchases,
             ItemRepository items,
+            BarcodeRepository barcodes,
             PlaceRepository places,
             SpaceRepository spaces,
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
-        return new ShoppingService(shopping, purchases, items, places, spaces, clock, zone);
+        return new ShoppingService(shopping, purchases, items, barcodes, places, spaces, clock, zone);
+    }
+
+    @Bean
+    BarcodeService barcodeService(BarcodeRepository barcodes, ProductCatalog catalog, SpaceRepository spaces) {
+        return new BarcodeService(barcodes, catalog, spaces);
     }
 
     @Bean

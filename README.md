@@ -16,6 +16,8 @@ HomeTools, la familia del hogar de VitaTools.
 - **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos.
 - **Escanear un tique**: lee la foto en el propio dispositivo y apunta todas sus compras de una vez, descontándolas del
   presupuesto o solo como referencia. Distingue objetos de **servicios** y guarda el **comercio**, con el gasto en cada uno.
+- **Códigos de barras**: una foto al código de un producto lo apunta, y la próxima vez ya se reconoce. El código del tique
+  da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:
@@ -65,7 +67,9 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
 | `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera", "expiresOn": "2027-01-15"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
-| `POST` | `/api/v1/spaces/{id}/purchases` | miembros | un tique entero, todo o nada: `{"merchant": "Mercadona", "purchasedOn": "2026-12-20", "counted": true, "lines": [{"name": "Leche", "quantity": 6, "unit": "UNIT", "total": 6.60, "service": false}]}`; con `counted: false`, solo referencia |
+| `POST` | `/api/v1/spaces/{id}/purchases` | miembros | un tique entero, todo o nada: `{"merchant": "Mercadona", "purchasedOn": "2026-12-20", "counted": true, "lines": [{"name": "Leche", "quantity": 6, "unit": "UNIT", "total": 6.60, "service": false, "barcode": "8480000109019"}]}`; con `counted: false`, solo referencia. `code`: huella SHA-256 del código del tique |
+| `GET` | `/api/v1/spaces/{id}/purchases/scanned?code=` | miembros | lo ya apuntado del tique con esa huella; vacío si es nuevo |
+| `GET` | `/api/v1/spaces/{id}/barcodes/{código}` | miembros | qué producto es: como se guardó aquí o, si es nuevo, como lo llama el catálogo público |
 | `GET` | `/api/v1/spaces/{id}/merchants?month=AAAA-MM` | miembros | gasto por comercio, de más a menos; sin mes, desde siempre |
 | `PUT` | `/api/v1/purchases/{id}/total` | miembros | corrige lo pagado: `{"total": 6.60}` |
 | `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual); de los pasados, solo el gasto |
@@ -164,6 +168,7 @@ Dentro del portal el login se abre en una ventana emergente (una redirección sa
 | `TRACING_SAMPLING_PROBABILITY` | `1.0` | proporción de peticiones con traza |
 | `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` | vacío (no envía) | destino OTLP de las trazas; no la definas vacía |
 | `OTLP_METRICS_ENABLED` | `false` | envía también las métricas por OTLP |
+| `ALMACEN_PRODUCTS_URL` | `https://world.openfoodfacts.org` | catálogo que da el nombre de un producto nuevo por su código de barras; vacío para no consultarlo |
 | `ALMACEN_PUBLIC_ROUTE` | `/apps/almacen/` | ruta que anuncia el manifiesto |
 
 ## Arquitectura
@@ -184,7 +189,7 @@ ui/              Angular 22 sin router: almacen (marco), inventory (objetos), sh
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
 [ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
 Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md); escanear tiques, en
-[ADR-0007](docs/adr/0007-escanear-tiques.md).
+[ADR-0007](docs/adr/0007-escanear-tiques.md); códigos de barras, en [ADR-0008](docs/adr/0008-codigos-de-barras.md).
 
 ## Datos y privacidad
 
@@ -193,6 +198,9 @@ Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md); esca
 - De las invitaciones solo se guarda la huella SHA-256 del código.
 - El histórico de compras y los gastos no guardan quién los hizo: no hace falta para llevar las cuentas de la casa.
 - El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
+- Del código de un tique solo se guarda su huella SHA-256: puede llevar el NIF de quien vende.
+- El código de barras de un producto nuevo se envía a Open Food Facts desde el servidor, sin ningún dato de quién pregunta.
+  Se apaga con `ALMACEN_PRODUCTS_URL` vacía.
 - Lo que se busca no se guarda ni se escribe en los logs.
 - Los objetos se guardan sin cifrar por campo (no son datos de salud): cifra el disco del servidor.
 - Cabeceras de seguridad: CSP estricta sin scripts en línea (`'wasm-unsafe-eval'` solo permite el WebAssembly del lector de tiques) y `frame-ancestors` limitado al portal, sin cookies de sesión.

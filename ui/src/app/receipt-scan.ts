@@ -1,4 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -11,7 +11,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, firstValueFrom, map, of, switchMap } from 'rxjs';
+import { fingerprint, productsIn, ReceiptCode, receiptCodeIn } from './barcode';
+import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
@@ -21,11 +23,12 @@ import { sumOf } from './receipt-parser';
 import { ReceiptReader } from './receipt-reader';
 import { ReceiptsApi } from './receipts.api';
 import { today } from './shopping-list';
-import { BoughtLine, ShoppingApi } from './shopping.api';
+import { BoughtLine, Purchase, ShoppingApi } from './shopping.api';
 import {
   INPUT_UNIT_KEYS,
   INPUT_UNITS,
   InputUnit,
+  inputUnitFor,
   parseAmount,
   parsePrice,
   PRICE_PATTERN,
@@ -40,6 +43,7 @@ interface Row {
   unit: InputUnit;
   total: string;
   service: boolean;
+  barcode: string | null;
 }
 
 const MONTH = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -47,10 +51,13 @@ const MONTH = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', ti
 /** Los que caben en una petición; de sobra como sugerencias al corregir un nombre. */
 const SUGGESTIONS = 100;
 
-/** Apuntar de una vez lo que hay en un tique: foto, revisión y qué hacer con ello. Se abre al crearse. */
+/**
+ * Apuntar de una vez lo que hay en un tique o los productos que se escanean: foto, revisión y qué hacer con ello. Se abre
+ * al crearse.
+ */
 @Component({
   selector: 'ht-receipt-scan',
-  imports: [CurrencyPipe, Dialog, Icon],
+  imports: [CurrencyPipe, DatePipe, Dialog, Icon, NgTemplateOutlet],
   templateUrl: './receipt-scan.html',
   styleUrl: './receipt-scan.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +69,7 @@ export class ReceiptScan {
   readonly closed = output<void>();
 
   private readonly reader = inject(ReceiptReader);
+  private readonly codes = inject(BarcodeReader);
   private readonly shopping = inject(ShoppingApi);
   private readonly receipts = inject(ReceiptsApi);
   private readonly items = inject(ItemsApi);
@@ -85,6 +93,12 @@ export class ReceiptScan {
   protected readonly merchant = signal('');
   protected readonly merchants = signal<string[]>([]);
   protected readonly names = signal<string[]>([]);
+  /** Huella del código del tique. */
+  private readonly code = signal<string | null>(null);
+  /** Una compra de este mismo tique, si ya se había apuntado. */
+  protected readonly repeated = signal<Purchase | null>(null);
+  protected readonly scanning = signal(false);
+  protected readonly notice = signal('');
   protected readonly busy = signal(false);
   protected readonly problem = signal<string | null>(null);
   protected readonly errors = signal<Record<string, string>>({});
@@ -138,12 +152,24 @@ export class ReceiptScan {
     const attempt = this.attempt;
     this.step.set('reading');
     try {
-      const { lines, total, date, merchant } = await this.reader.read(file);
+      const code = await this.receiptCode(file);
+      const receipt = await this.reader.read(file, code?.total);
+      const { lines, total, merchant } = receipt;
+      const date = code?.date ?? receipt.date;
       if (attempt !== this.attempt) return;
+      if (lines.length === 0 && total !== null) {
+        // El código dice cuánto se pagó, pero no en qué: al menos cuenta en el presupuesto.
+        lines.push({ name: 'Compra', amount: 1, unit: 'ud', total, service: true });
+        this.notice.set('Solo se ha podido leer el código del tique: pon qué compraste.');
+      }
       if (lines.length === 0) {
-        this.fail('No se ha encontrado ninguna compra. Prueba con otra foto, más cerca y recta.');
+        this.fail(
+          'No se ha encontrado ninguna compra. Prueba con otra foto, más cerca y recta.' +
+            (code ? ' El código de barras de este tique no dice qué se compró.' : ''),
+        );
         return;
       }
+      if (code) void this.recognise(code, attempt);
       this.file.set(file);
       this.photo.set(URL.createObjectURL(file));
       this.total.set(total);
@@ -156,6 +182,7 @@ export class ReceiptScan {
           unit: line.unit,
           total: toPrice(line.total),
           service: line.service,
+          barcode: null,
         })),
       );
       // Una fecha futura es un número mal leído.
@@ -168,17 +195,109 @@ export class ReceiptScan {
     }
   }
 
+  /** Una o varias fotos de productos: cada código es una línea, y repetirlo suma otro. */
+  protected async chooseProducts(event: Event): Promise<void> {
+    const picker = event.target as HTMLInputElement;
+    const files = [...(picker.files ?? [])];
+    picker.value = '';
+    if (files.length === 0 || this.scanning()) return;
+    const attempt = this.attempt;
+    this.scanning.set(true);
+    this.problem.set(null);
+    this.notice.set('');
+    let missed = 0;
+    try {
+      for (const file of files) {
+        const products = productsIn(await this.codes.read(file));
+        if (products.length === 0) missed++;
+        for (const barcode of products) {
+          if (attempt !== this.attempt) return;
+          await this.addProduct(barcode, attempt);
+        }
+      }
+      if (attempt === this.attempt && missed > 0) {
+        this.problem.set(
+          `${files.length > 1 ? `En ${missed} de las fotos no` : 'No'} se ve ningún código de barras. Acércate y que salga entero, sin brillos.`,
+        );
+      }
+    } catch (error) {
+      console.error('No se pudo leer el código de barras', error);
+      if (attempt === this.attempt) {
+        this.problem.set('No se pudo abrir la foto o cargar el lector.');
+      }
+    } finally {
+      this.scanning.set(false);
+    }
+  }
+
+  private async addProduct(barcode: string, attempt: number): Promise<void> {
+    const listed = this.rows().find((row) => row.barcode === barcode);
+    if (listed) {
+      const amount = String((Number(listed.amount.replace(',', '.')) || 0) + 1).replace('.', ',');
+      this.change(listed, { amount });
+      this.notice.set(`${listed.name || barcode}: ${amount}`);
+      return;
+    }
+    const product = await firstValueFrom(
+      this.shopping.identify(this.spaceId(), barcode).pipe(catchError(() => of(null))),
+    );
+    if (attempt !== this.attempt) return;
+    this.addRow({
+      name: product?.name ?? '',
+      unit: inputUnitFor(1000, product?.unit ?? 'UNIT'),
+      barcode,
+    });
+    this.notice.set(
+      product?.name
+        ? `Añadido: ${product.name}`
+        : `Nadie conoce aún el código ${barcode}: escribe su nombre y la próxima vez saldrá solo.`,
+    );
+    this.step.set('review');
+  }
+
+  /** Sin él se puede seguir: el lector de texto no lo necesita. */
+  private async receiptCode(file: File): Promise<ReceiptCode | null> {
+    try {
+      return receiptCodeIn(await this.codes.read(file));
+    } catch (error) {
+      console.error('No se pudo leer el código del tique', error);
+      return null;
+    }
+  }
+
+  /** Recuerda el tique y avisa si ya estaba apuntado. */
+  private async recognise(code: ReceiptCode, attempt: number): Promise<void> {
+    const id = await fingerprint(code.text);
+    if (attempt !== this.attempt) return;
+    this.code.set(id);
+    this.shopping
+      .scanned(this.spaceId(), id)
+      .pipe(catchError(() => of([])))
+      .subscribe((purchases) => {
+        if (attempt === this.attempt) this.repeated.set(purchases[0] ?? null);
+      });
+  }
+
   protected writeByHand(): void {
     this.reset();
     this.addRow();
     this.step.set('review');
   }
 
-  protected addRow(): void {
+  protected addRow(known: Partial<Row> = {}): void {
     this.errors.set({});
     this.rows.update((rows) => [
       ...rows,
-      { id: this.nextId++, name: '', amount: '1', unit: 'ud', total: '', service: false },
+      {
+        id: this.nextId++,
+        name: '',
+        amount: '1',
+        unit: 'ud',
+        total: '',
+        service: false,
+        barcode: null,
+        ...known,
+      },
     ]);
   }
 
@@ -217,6 +336,7 @@ export class ReceiptScan {
         purchasedOn: this.day(),
         counted,
         lines,
+        code: this.code(),
       })
       .pipe(
         switchMap((purchases) => {
@@ -269,6 +389,9 @@ export class ReceiptScan {
     this.day.set(this.today);
     this.counted.set(true);
     this.keep.set(true);
+    this.code.set(null);
+    this.repeated.set(null);
+    this.notice.set('');
     this.problem.set(null);
     this.errors.set({});
     this.step.set('pick');
@@ -304,6 +427,7 @@ export class ReceiptScan {
         unit: INPUT_UNITS[row.unit].unit,
         total: parsePrice(row.total),
         service: row.service,
+        barcode: row.service ? null : row.barcode,
       };
     });
     this.errors.set(errors);

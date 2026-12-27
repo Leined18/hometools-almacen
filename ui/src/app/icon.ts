@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /** Trazos sobre una rejilla de 24 × 24, todos con el mismo grosor. */
 const PATHS = {
+  barcode: 'M4 6v12M7.5 6v12M11 6v12M13.5 6v12M17 6v12M20 6v12',
   basket: 'M4 10h16l-1.6 9H5.6L4 10ZM8 10l3-6M16 10l-3-6M10 13.5v2.5M14 13.5v2.5',
   bath: 'M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-2ZM7 12V6.5a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2',
   bed: 'M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5M7 12.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z',

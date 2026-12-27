@@ -22,7 +22,8 @@
     "@tesseract.js-data/spa": "^1.0.0",
     "rxjs": "~7.8.0",
     "tesseract.js": "^7.0.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@angular/build": "^22.3.1",

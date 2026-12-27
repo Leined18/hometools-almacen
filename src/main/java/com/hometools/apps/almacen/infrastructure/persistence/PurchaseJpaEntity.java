@@ -63,6 +63,9 @@ class PurchaseJpaEntity {
     @Column(length = Purchase.MERCHANT_MAX)
     String merchant;
 
+    @Column(name = "receipt_code", length = 64)
+    String receiptCode;
+
     protected PurchaseJpaEntity() {}
 
     PurchaseJpaEntity(Purchase purchase) {
@@ -80,6 +83,7 @@ class PurchaseJpaEntity {
         this.counted = purchase.counted();
         this.service = purchase.service();
         this.merchant = purchase.merchant();
+        this.receiptCode = purchase.receiptCode();
     }
 
     Purchase toDomain() {
@@ -97,6 +101,7 @@ class PurchaseJpaEntity {
                 receiptId,
                 counted,
                 service,
-                merchant);
+                merchant,
+                receiptCode);
     }
 }

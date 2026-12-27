@@ -107,6 +107,19 @@ img {
 .lines .field-error {
   grid-column: 1 / -1;
 }
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.notice {
+  margin: 8px 0 0;
+  color: var(--ht-color-text-muted);
+}
+.notice:empty {
+  display: none;
+}
 .sum {
   margin: 16px 0 4px;
   font-variant-numeric: tabular-nums;
