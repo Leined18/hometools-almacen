@@ -18,6 +18,8 @@ interface PurchaseJpaRepository extends JpaRepository<PurchaseJpaEntity, UUID> {
 
     Optional<PurchaseJpaEntity> findFirstByItemIdOrderByPurchasedAtDesc(UUID itemId);
 
+    List<PurchaseJpaEntity> findBySpaceIdAndReceiptCodeOrderByPurchasedAtDesc(UUID spaceId, String receiptCode);
+
     @Query(
             "select new com.hometools.apps.almacen.domain.model.Spending(p.location, sum(p.total),"
                     + " count(p.id) - count(p.total)) from PurchaseJpaEntity p"

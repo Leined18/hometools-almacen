@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { ItemsApi } from './items.api';
 import { ReadReceipt } from './receipt-parser';
@@ -12,11 +13,13 @@ import { ShoppingApi } from './shopping.api';
 
 describe('ReceiptScan', () => {
   const reader = { read: vi.fn() };
-  const shopping = { record: vi.fn() };
+  const codes = { read: vi.fn() };
+  const shopping = { record: vi.fn(), scanned: vi.fn(), identify: vi.fn() };
   const receipts = { add: vi.fn() };
   const file = new File(['x'], 'tique.jpg', { type: 'image/jpeg' });
   let fixture: ComponentFixture<ReceiptScan>;
   let saved: number;
+  let picksProducts: boolean;
 
   beforeEach(async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -29,10 +32,13 @@ describe('ReceiptScan', () => {
     URL.revokeObjectURL = vi.fn();
     vi.resetAllMocks();
     shopping.record.mockReturnValue(of([{ id: 'p1' }, { id: 'p2' }]));
+    shopping.scanned.mockReturnValue(of([]));
+    codes.read.mockResolvedValue([]);
     receipts.add.mockReturnValue(of({ id: 'r1' }));
     TestBed.configureTestingModule({
       providers: [
         { provide: ReceiptReader, useValue: reader },
+        { provide: BarcodeReader, useValue: codes },
         { provide: ShoppingApi, useValue: shopping },
         { provide: ReceiptsApi, useValue: receipts },
         { provide: BudgetApi, useValue: { merchants: () => of([{ name: 'Lidl', total: 5 }]) } },
@@ -42,6 +48,7 @@ describe('ReceiptScan', () => {
     fixture = TestBed.createComponent(ReceiptScan);
     fixture.componentRef.setInput('spaceId', 's1');
     saved = 0;
+    picksProducts = false;
     fixture.componentInstance.saved.subscribe(() => saved++);
     await fixture.whenStable();
   });
@@ -57,10 +64,25 @@ describe('ReceiptScan', () => {
       merchant: null,
       ...receipt,
     });
-    const picker = root().querySelector('input[type=file]')!;
-    Object.defineProperty(picker, 'files', { value: [file] });
+    await pick(file);
+  }
+
+  async function pick(...files: File[]): Promise<void> {
+    const pickers = [...root().querySelectorAll<HTMLInputElement>('input[type=file]')];
+    // El de productos admite varias fotos; el del tique, una.
+    const picker = pickers.find((input) => input.multiple === picksProducts)!;
+    Object.defineProperty(picker, 'files', { value: files, configurable: true });
     picker.dispatchEvent(new Event('change'));
+    await new Promise((done) => setTimeout(done, 20));
     await fixture.whenStable();
+  }
+
+  async function scanProducts(...photos: string[][]): Promise<void> {
+    for (const photo of photos) {
+      codes.read.mockResolvedValueOnce(photo.map((text) => ({ format: 'EAN13', text })));
+    }
+    picksProducts = true;
+    await pick(...photos.map(() => file));
   }
 
   async function submit(): Promise<void> {
@@ -85,9 +107,17 @@ describe('ReceiptScan', () => {
       purchasedOn: today(),
       counted: true,
       lines: [
-        { name: 'Leche', quantity: 6, unit: 'UNIT', total: 6.6, service: false },
-        { name: 'Reparación', quantity: 1, unit: 'UNIT', total: 1.68, service: true },
+        { name: 'Leche', quantity: 6, unit: 'UNIT', total: 6.6, service: false, barcode: null },
+        {
+          name: 'Reparación',
+          quantity: 1,
+          unit: 'UNIT',
+          total: 1.68,
+          service: true,
+          barcode: null,
+        },
       ],
+      code: null,
     });
     expect(receipts.add).toHaveBeenCalledWith('s1', file, { purchaseIds: ['p1', 'p2'] });
     expect(root().textContent).toContain('dentro del presupuesto');
@@ -140,6 +170,71 @@ describe('ReceiptScan', () => {
     expect(root().textContent).toContain('La foto no se guardó');
     expect(root().querySelector('form')).toBeNull();
     expect(saved).toBe(1);
+  });
+
+  it('trusts the code of the receipt over the text and warns when it was already recorded', async () => {
+    const text = 'https://www2.agenciatributaria.gob.es/x?fecha=02-03-2025&importe=8.28';
+    codes.read.mockResolvedValue([{ format: 'QRCode', text }]);
+    shopping.scanned.mockReturnValue(
+      of([{ merchant: 'Lidl', purchasedAt: '2025-03-02T11:00:00Z' }]),
+    );
+    await scan({ lines, total: 8.28, date: '2025-03-22' });
+
+    expect(reader.read).toHaveBeenCalledWith(file, 8.28);
+    expect(root().textContent).toContain('ya está apuntado, de Lidl');
+
+    await submit();
+    const sent = shopping.record.mock.calls[0][1];
+    expect(sent.purchasedOn).toBe('2025-03-02');
+    expect(sent.code).toMatch(/^[0-9a-f]{64}$/);
+    expect(shopping.scanned).toHaveBeenCalledWith('s1', sent.code);
+  });
+
+  it('keeps at least the total when only the code can be read', async () => {
+    codes.read.mockResolvedValue([
+      { format: 'QRCode', text: 'https://batuz.eus/QRTBAI/?id=TBAI-X-020325-a-1&i=12.5' },
+    ]);
+    await scan({ total: 12.5 });
+    await submit();
+    expect(shopping.record.mock.calls[0][1].lines).toEqual([
+      { name: 'Compra', quantity: 1, unit: 'UNIT', total: 12.5, service: true, barcode: null },
+    ]);
+  });
+
+  it('reads the receipt even if the code reader fails', async () => {
+    codes.read.mockRejectedValue(new Error('sin lector'));
+    await scan({ lines });
+    expect(root().querySelectorAll('.lines li').length).toBe(2);
+  });
+
+  it('adds products by their barcode and counts the repeated ones', async () => {
+    shopping.identify.mockImplementation((_: string, code: string) =>
+      of(
+        code === '8480000109019'
+          ? { name: 'Leche', unit: 'UNIT', known: true }
+          : { name: null, unit: 'UNIT', known: false },
+      ),
+    );
+    await scanProducts(['8480000109019', '8410000000001'], ['8480000109019']);
+    expect(root().querySelectorAll('.lines li').length).toBe(2);
+    expect(shopping.identify).toHaveBeenCalledTimes(2);
+
+    await submit();
+    expect(shopping.record).not.toHaveBeenCalled();
+    const name = root().querySelectorAll<HTMLInputElement>('.name')[1];
+    name.value = 'Nata';
+    name.dispatchEvent(new Event('input'));
+    await submit();
+
+    expect(shopping.record.mock.calls[0][1].lines).toMatchObject([
+      { name: 'Leche', quantity: 2, barcode: '8480000109019' },
+      { name: 'Nata', quantity: 1, barcode: '8410000000001' },
+    ]);
+  });
+
+  it('says when a photo has no barcode', async () => {
+    await scanProducts([]);
+    expect(root().textContent).toContain('No se ve ningún código de barras');
   });
 
   it('offers another photo when it finds nothing', async () => {

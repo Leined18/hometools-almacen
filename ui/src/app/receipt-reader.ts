@@ -60,13 +60,19 @@ export class ReceiptReader {
   read = readReceipt;
 }
 
-/** Lee la foto de un tique. Sin líneas si no encuentra ninguna compra. */
-async function readReceipt(file: Blob): Promise<ReadReceipt> {
+/**
+ * Lee la foto de un tique. Sin líneas si no encuentra ninguna compra.
+ *
+ * @param total el que dice el código del tique, si lo dice: es más de fiar que el leído
+ */
+async function readReceipt(file: Blob, total: number | null = null): Promise<ReadReceipt> {
   const photo = await createImageBitmap(file);
   try {
     const ocr = await reader();
-    const read = async (turns: number, width: number) =>
-      parseReceipt((await ocr.recognize(draw(photo, turns, width))).data.text);
+    const read = async (turns: number, width: number) => {
+      const receipt = parseReceipt((await ocr.recognize(draw(photo, turns, width))).data.text);
+      return { ...receipt, total: total ?? receipt.total };
+    };
 
     let best = await read(0, WIDTHS[0]);
     let turns = 0;

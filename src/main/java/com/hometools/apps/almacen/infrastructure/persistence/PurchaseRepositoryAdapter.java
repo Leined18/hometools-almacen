@@ -64,4 +64,11 @@ class PurchaseRepositoryAdapter implements PurchaseRepository {
     public Optional<Purchase> findLast(UUID itemId) {
         return jpa.findFirstByItemIdOrderByPurchasedAtDesc(itemId).map(PurchaseJpaEntity::toDomain);
     }
+
+    @Override
+    public List<Purchase> findByReceiptCode(UUID spaceId, String receiptCode) {
+        return jpa.findBySpaceIdAndReceiptCodeOrderByPurchasedAtDesc(spaceId, receiptCode).stream()
+                .map(PurchaseJpaEntity::toDomain)
+                .toList();
+    }
 }

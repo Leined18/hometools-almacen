@@ -21,6 +21,9 @@ public interface PurchaseRepository {
 
     Optional<Purchase> findLast(UUID itemId);
 
+    /** Lo que ya se apuntó de ese tique. */
+    List<Purchase> findByReceiptCode(UUID spaceId, String receiptCode);
+
     /**
      * Sin las que son solo una referencia.
      *

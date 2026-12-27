@@ -1,6 +1,8 @@
 package com.hometools.apps.almacen.infrastructure.web.dto;
 
+import com.hometools.apps.almacen.application.BoughtReceipt;
 import com.hometools.apps.almacen.application.NewShoppingEntry;
+import com.hometools.apps.almacen.domain.model.Barcode;
 import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
@@ -102,16 +104,24 @@ public final class ShoppingDtos {
             Boolean counted,
 
             @NotNull @Size(min = 1, max = BoughtLine.MAX_PER_RECEIPT)
-            List<@NotNull @Valid BoughtLineRequest> lines) {
+            List<@NotNull @Valid BoughtLineRequest> lines,
 
-        public List<BoughtLine> toLines() {
+            @Schema(description = "Huella SHA-256 del código del tique, en hexadecimal, si se leyó")
+            String code) {
+
+        public BoughtReceipt toReceipt() {
+            return new BoughtReceipt(merchant, toLines(), purchasedOn, counted, code);
+        }
+
+        private List<BoughtLine> toLines() {
             return lines.stream()
                     .map(line -> new BoughtLine(
                             line.name(),
                             line.quantity(),
                             line.unit(),
                             line.total(),
-                            Boolean.TRUE.equals(line.service())))
+                            Boolean.TRUE.equals(line.service()),
+                            line.barcode() == null ? null : new Barcode(line.barcode())))
                     .toList();
         }
     }
@@ -130,7 +140,10 @@ public final class ShoppingDtos {
             BigDecimal total,
 
             @Schema(description = "Es un servicio, como una reparación: no se guarda en el almacén")
-            Boolean service) {}
+            Boolean service,
+
+            @Schema(description = "Su código de barras: la próxima vez se reconoce", example = "8480000109019")
+            String barcode) {}
 
     public record TotalRequest(
             @Schema(description = "Lo pagado de verdad, en euros; vacío si no se sabe")

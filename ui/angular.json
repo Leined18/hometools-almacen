@@ -32,6 +32,11 @@
                 "glob": "spa.traineddata.gz",
                 "input": "node_modules/@tesseract.js-data/spa/4.0.0_best_int",
                 "output": "ocr/lang"
+              },
+              {
+                "glob": "zxing_reader.wasm",
+                "input": "node_modules/zxing-wasm/dist/reader",
+                "output": "ocr"
               }
             ],
             "styles": [

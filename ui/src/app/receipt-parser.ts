@@ -90,7 +90,9 @@ function quantityIn(text: string): { amount: number; unit: InputUnit; rest: stri
 /** El nombre del comercio, si la línea parece uno: sin números, que son la dirección, el teléfono o el CIF. */
 function merchantIn(line: string): string | null {
   const name = line.replace(COMPANY, '');
-  return !NOISE.test(name) && !/\d/.test(name) && LETTERS.test(name) ? toName(name) || null : null;
+  return !NOISE.test(name) && !/\d/.test(name) && /\p{L}{3,}/u.test(name)
+    ? toName(name) || null
+    : null;
 }
 
 function dateIn(text: string): string | null {

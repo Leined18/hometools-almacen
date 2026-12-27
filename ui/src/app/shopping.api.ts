@@ -50,6 +50,8 @@ export interface BoughtLine {
   total: number | null;
   /** Se paga, pero no se guarda en el almacén. */
   service: boolean;
+  /** Su código de barras, si se leyó: la próxima vez se reconoce. */
+  barcode: string | null;
 }
 
 export interface RecordInput {
@@ -60,6 +62,16 @@ export interface RecordInput {
   /** Si es falso, solo queda como referencia: no cambia cantidades ni presupuesto. */
   counted: boolean;
   lines: BoughtLine[];
+  /** Huella del código del tique, si se leyó. */
+  code: string | null;
+}
+
+/** Lo que se sabe de un código de barras. */
+export interface ScannedProduct {
+  name: string | null;
+  unit: MeasureUnit;
+  /** Ya se guardó antes en este espacio. */
+  known: boolean;
 }
 
 export interface Purchase {
@@ -117,6 +129,19 @@ export class ShoppingApi {
   /** Apunta un tique entero, todo o nada. */
   record(spaceId: string, input: RecordInput): Observable<Purchase[]> {
     return this.http.post<Purchase[]>(`${this.base}/spaces/${spaceId}/purchases`, input);
+  }
+
+  /** Lo que ya se apuntó del tique con esa huella; vacío si es nuevo. */
+  scanned(spaceId: string, code: string): Observable<Purchase[]> {
+    const params = new HttpParams().set('code', code);
+    return this.http.get<Purchase[]>(`${this.base}/spaces/${spaceId}/purchases/scanned`, {
+      params,
+    });
+  }
+
+  /** Qué producto es un código de barras. */
+  identify(spaceId: string, barcode: string): Observable<ScannedProduct> {
+    return this.http.get<ScannedProduct>(`${this.base}/spaces/${spaceId}/barcodes/${barcode}`);
   }
 
   /** Corrige lo que se pagó; no cambia el precio del objeto. */

@@ -28,7 +28,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
   template: `
     <p class="top">
       <button type="button" class="button button-primary" (click)="scanning.set(true)">
-        <ht-icon name="receipt" /> Escanear tique
+        <ht-icon name="barcode" /> Escanear
       </button>
     </p>
     @if (problem(); as p) {
@@ -42,7 +42,7 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
           <span class="tile tile-lg"><ht-icon name="receipt" /></span>
           <p>
             Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado o al
-            escanear un tique.
+            escanear un tique o un producto.
           </p>
         </div>
       } @else {

@@ -7,8 +7,10 @@ import java.math.BigDecimal;
  *
  * @param service es un servicio, como una reparación: se paga, pero no se guarda en el almacén
  * @param total lo pagado por toda la línea; {@code null} si no se sabe
+ * @param barcode su código de barras, para reconocerlo la próxima vez; {@code null} si no se leyó
  */
-public record BoughtLine(String name, int quantity, MeasureUnit unit, BigDecimal total, boolean service) {
+public record BoughtLine(
+        String name, int quantity, MeasureUnit unit, BigDecimal total, boolean service, Barcode barcode) {
 
     /** Las que caben en un tique. */
     public static final int MAX_PER_RECEIPT = 100;

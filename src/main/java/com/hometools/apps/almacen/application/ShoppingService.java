@@ -11,6 +11,7 @@ import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
@@ -41,6 +42,7 @@ public class ShoppingService {
     private final ShoppingRepository shopping;
     private final PurchaseRepository purchases;
     private final ItemRepository items;
+    private final BarcodeRepository barcodes;
     private final SpaceRepository spaces;
     private final SpaceAccess access;
     private final PlaceDirectory places;
@@ -53,6 +55,7 @@ public class ShoppingService {
             ShoppingRepository shopping,
             PurchaseRepository purchases,
             ItemRepository items,
+            BarcodeRepository barcodes,
             PlaceRepository places,
             SpaceRepository spaces,
             Clock clock,
@@ -60,6 +63,7 @@ public class ShoppingService {
         this.shopping = shopping;
         this.purchases = purchases;
         this.items = items;
+        this.barcodes = barcodes;
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.places = new PlaceDirectory(places, spaces);
@@ -151,9 +155,9 @@ public class ShoppingService {
         ensureSameUnit(entry.details().unit(), item);
         String place = places.resolve(spaceId, location);
         // Se crea antes de cambiar nada: valida la cantidad y el importe.
-        Purchase.of(item, quantity, total, now, true, null);
+        Purchase.of(item, quantity, total, now, true, null, null);
         Item stocked = items.save(item.withDetails(item.details().restocked(quantity, total, place, expiresOn), now));
-        purchases.save(Purchase.of(stocked, quantity, total, now, true, null));
+        purchases.save(Purchase.of(stocked, quantity, total, now, true, null, null));
         shopping.delete(id);
         restocker.restocked(stocked);
         AUDIT.info("shopping.purchased id={} item={} space={} by={}", id, stocked.id(), spaceId, userId);
@@ -162,44 +166,42 @@ public class ShoppingService {
 
     /**
      * Apunta de una vez todo lo que hay en un tique, todo o nada. Los objetos que no existían se crean, sin colocar; los
-     * servicios solo quedan en el histórico.
-     *
-     * @param merchant    dónde se compró; {@code null} si no se sabe
-     * @param purchasedOn cuándo se compró; {@code null} para hoy
-     * @param counted     {@code true}: cuenta en el presupuesto de ese mes, se suma a lo que hay y sale de la lista.
-     *                    {@code false}: solo queda como referencia, sin tocar cantidades, lista ni presupuesto
+     * servicios solo quedan en el histórico. Un tique repetido no se rechaza: su código puede ser el mismo en todos los
+     * de una tienda. Avisa la interfaz, con {@link #recordedFrom}.
      */
     @Transactional
-    public List<Purchase> record(
-            UUID spaceId,
-            String merchant,
-            List<BoughtLine> lines,
-            LocalDate purchasedOn,
-            boolean counted,
-            String userId) {
+    public List<Purchase> record(UUID spaceId, BoughtReceipt receipt, String userId) {
         access.requireMember(spaceId, userId);
+        List<BoughtLine> lines = receipt.lines();
         if (lines.isEmpty() || lines.size() > BoughtLine.MAX_PER_RECEIPT) {
             throw new DomainValidationException(
                     "lines", "Indica entre 1 y " + BoughtLine.MAX_PER_RECEIPT + " cosas compradas");
         }
-        Instant purchasedAt = momentOf(purchasedOn);
+        Instant purchasedAt = momentOf(receipt.purchasedOn());
         spaces.lock(spaceId);
-        String shop = knownMerchant(spaceId, merchant);
+        String shop = knownMerchant(spaceId, receipt.merchant());
         List<Purchase> recorded = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             try {
-                recorded.add(record(spaceId, shop, lines.get(i), purchasedAt, counted));
+                recorded.add(record(spaceId, shop, lines.get(i), purchasedAt, receipt));
             } catch (DomainValidationException e) {
                 throw new DomainValidationException("lines[" + i + "]." + e.field(), e.getMessage());
             }
         }
-        AUDIT.info("purchases.recorded count={} counted={} space={} by={}", recorded.size(), counted, spaceId, userId);
+        AUDIT.info(
+                "purchases.recorded count={} counted={} space={} by={}",
+                recorded.size(),
+                receipt.counted(),
+                spaceId,
+                userId);
         return recorded;
     }
 
-    private Purchase record(UUID spaceId, String merchant, BoughtLine line, Instant purchasedAt, boolean counted) {
+    private Purchase record(
+            UUID spaceId, String merchant, BoughtLine line, Instant purchasedAt, BoughtReceipt receipt) {
+        boolean counted = receipt.counted();
         if (line.service()) {
-            Purchase paid = Purchase.ofService(spaceId, line, purchasedAt, counted, merchant);
+            Purchase paid = Purchase.ofService(spaceId, line, purchasedAt, counted, merchant, receipt.code());
             purchases.save(paid);
             return paid;
         }
@@ -212,8 +214,12 @@ public class ShoppingService {
                 ? item.details().restocked(line.quantity(), line.total(), null, null)
                 : item.details().pricedIfUnknown(line.quantity(), line.total());
         Item saved = items.save(item.withDetails(details, now));
-        Purchase purchase = Purchase.of(saved, line.quantity(), line.total(), purchasedAt, counted, merchant);
+        Purchase purchase =
+                Purchase.of(saved, line.quantity(), line.total(), purchasedAt, counted, merchant, receipt.code());
         purchases.save(purchase);
+        if (line.barcode() != null) {
+            barcodes.link(spaceId, line.barcode(), saved.id());
+        }
         if (counted) {
             shopping.findBySpace(spaceId).stream()
                     .filter(entry -> saved.id().equals(entry.itemId()) || entry.isNamed(line.name()))
@@ -221,6 +227,12 @@ public class ShoppingService {
             restocker.restocked(saved);
         }
         return purchase;
+    }
+
+    /** Lo que ya se apuntó de un tique, por la huella de su código; vacío si es nuevo. */
+    public List<Purchase> recordedFrom(UUID spaceId, String receiptCode, String userId) {
+        access.requireMember(spaceId, userId);
+        return purchases.findByReceiptCode(spaceId, receiptCode);
     }
 
     /** «MERCADONA» y «Mercadona» son el mismo: se queda como se escribió la primera vez. */

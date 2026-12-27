@@ -6,6 +6,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -18,12 +22,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hometools.apps.almacen.application.ReceiptService;
+import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +43,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -62,6 +70,9 @@ class AlmacenApiTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @MockitoBean
+    private ProductCatalog catalog;
 
     private String space;
 
@@ -105,6 +116,8 @@ class AlmacenApiTest {
             get(space + "/purchases"),
             get(space + "/budget"),
             get(space + "/merchants"),
+            get(space + "/barcodes/8480000109019"),
+            get(space + "/purchases/scanned").param("code", "a".repeat(64)),
             get(space + "/expenses"),
             json(put(space + "/budget"), "{\"amount\": 1}"),
             delete(space + "/budget"),
@@ -435,6 +448,57 @@ class AlmacenApiTest {
                                         "month",
                                         YearMonth.now(HOME).minusMonths(1).toString()))
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void aProductIsRecognisedByItsBarcodeOnceBought() throws Exception {
+        String milk = space + "/barcodes/8480000109019";
+        when(catalog.findName(new Barcode("8480000109019"))).thenReturn(Optional.of("Leche entera Hacendado"));
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.name").value("Leche entera Hacendado"))
+                .andExpect(jsonPath("$.known").value(false));
+
+        record(true, null, "{\"name\": \"Leche\", \"quantity\": 1, \"barcode\": \"8480000109019\"}")
+                .andExpect(status().isCreated());
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.name").value("Leche"))
+                .andExpect(jsonPath("$.unit").value("UNIT"))
+                .andExpect(jsonPath("$.known").value(true));
+
+        // Si resulta que era otra cosa, manda lo último; al borrar el objeto se olvida.
+        record(true, null, "{\"name\": \"Nata\", \"quantity\": 1, \"barcode\": \"8480000109019\"}");
+        as("ana", get(milk)).andExpect(jsonPath("$.name").value("Nata"));
+        jdbc.update("DELETE FROM item WHERE name = 'Nata'");
+        as("ana", get(milk)).andExpect(jsonPath("$.known").value(false));
+    }
+
+    @Test
+    void barcodesAreCheckedAndShopOnesStayHome() throws Exception {
+        as("ana", get(space + "/barcodes/123")).andExpect(status().isBadRequest());
+        record(true, null, "{\"name\": \"Pan\", \"quantity\": 1, \"barcode\": \"x\"}")
+                .andExpect(status().isBadRequest());
+        as("ana", get(space + "/barcodes/2412345012345"))
+                .andExpect(jsonPath("$.name").isEmpty());
+        verify(catalog, never()).findName(any());
+    }
+
+    @Test
+    void aReceiptAlreadyRecordedIsFoundByItsCode() throws Exception {
+        String code = "0f".repeat(32);
+        String receipt = "{\"counted\": true, \"merchant\": \"Lidl\", \"code\": \"%s\","
+                + " \"lines\": [{\"name\": \"Pan\", \"quantity\": 1},"
+                + " {\"name\": \"Envío\", \"quantity\": 1, \"service\": true}]}";
+        as("ana", get(space + "/purchases/scanned").param("code", code)).andExpect(jsonPath("$", hasSize(0)));
+
+        as("ana", json(post(space + "/purchases"), receipt.formatted(code))).andExpect(status().isCreated());
+        // Corregir una compra no olvida de qué tique era.
+        as("ana", json(put("/api/v1/purchases/" + purchaseId("Pan") + "/total"), "{\"total\": 1}"));
+
+        as("ana", get(space + "/purchases/scanned").param("code", code))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].merchant").value("Lidl"));
+        as("ana", json(post(space + "/purchases"), receipt.formatted("https://ejemplo")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -12,7 +12,7 @@ gasta en cada comercio.
 ## Decisión
 
 - **Se lee el texto de la foto, no el código de barras.** El código de un tique lo identifica, pero no lleva la lista de lo
-  comprado.
+  comprado. (Ampliado en [ADR-0008](0008-codigos-de-barras.md): el código se lee además del texto.)
 - **Lector dentro del navegador** (Tesseract, el mismo que Biomagnetismo): gratis y sin enviar la foto a terceros. Lo sirve
   la propia app en `/ocr/` y solo se descarga al usarlo.
 - **El total del tique comprueba la lectura.** Si las líneas no suman lo que pone, se lee otra vez a otro tamaño; si sigue
