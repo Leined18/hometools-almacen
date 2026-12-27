@@ -40,24 +40,29 @@ class OpenFoodFactsCatalog implements ProductCatalog {
             "https://(?:images|static|world)\\.open(?:food|beauty|petfood|products)facts\\.org/[\\w./-]+");
 
     private final RestClient client;
+    /** Sin redirecciones: solo se descarga de la dirección comprobada. */
+    private final RestClient photos;
+
     private final String baseUrl;
 
     OpenFoodFactsCatalog(@Value("${hometools.products.url}") String url) {
-        // Los productos que no son comida están en catálogos hermanos: llega una redirección.
-        HttpClient http = HttpClient.newBuilder()
-                .connectTimeout(TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(http);
-        requests.setReadTimeout(TIMEOUT);
         this.baseUrl = url.strip();
-        this.client = url.isBlank()
-                ? null
-                : RestClient.builder()
-                        .baseUrl(baseUrl)
-                        .requestFactory(requests)
-                        .defaultHeader(HttpHeaders.USER_AGENT, "Almacen/1.0")
-                        .build();
+        // Los productos que no son comida están en catálogos hermanos: llega una redirección.
+        this.client = url.isBlank() ? null : client(HttpClient.Redirect.NORMAL);
+        this.photos = client(HttpClient.Redirect.NEVER);
+    }
+
+    private RestClient client(HttpClient.Redirect redirect) {
+        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .connectTimeout(TIMEOUT)
+                .followRedirects(redirect)
+                .build());
+        requests.setReadTimeout(TIMEOUT);
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(requests)
+                .defaultHeader(HttpHeaders.USER_AGENT, "Almacen/1.0")
+                .build();
     }
 
     @Override
@@ -89,7 +94,7 @@ class OpenFoodFactsCatalog implements ProductCatalog {
             return null;
         }
         try {
-            byte[] bytes = client.get().uri(URI.create(url)).exchange((request, response) -> {
+            byte[] bytes = photos.get().uri(URI.create(url)).exchange((request, response) -> {
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     return null;
                 }

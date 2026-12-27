@@ -83,6 +83,15 @@ class OpenFoodFactsCatalogTest {
         answerAt("/foto.jpg", 200, "<html>");
         assertThat(catalog.find(MILK).photo()).isNull();
 
+        server.removeContext("/foto.jpg");
+        server.createContext("/foto.jpg", exchange -> {
+            exchange.getResponseHeaders().add("Location", url() + "/otra.jpg");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        answerAt("/otra.jpg", 200, jpeg, StandardCharsets.ISO_8859_1);
+        assertThat(catalog.find(MILK).photo()).isNull();
+
         for (String other :
                 new String[] {"http://10.0.0.1/a.jpg", "https://images.openfoodfacts.org.malo.es/a.jpg", "x"}) {
             server.removeContext("/api");
