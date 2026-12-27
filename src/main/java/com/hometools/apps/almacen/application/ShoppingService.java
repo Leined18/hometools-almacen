@@ -165,7 +165,7 @@ public class ShoppingService {
     }
 
     /**
-     * Apunta de una vez todo lo que hay en un tique, todo o nada. Los objetos que no existían se crean, sin colocar; los
+     * Apunta de una vez todo lo que hay en un tique, todo o nada. Los objetos que no existían se crean; los
      * servicios solo quedan en el histórico. Un tique repetido no se rechaza: su código puede ser el mismo en todos los
      * de una tienda. Avisa la interfaz, con {@link #recordedFrom}.
      */
@@ -210,9 +210,10 @@ public class ShoppingService {
                 .flatMap(known -> items.findByIdForUpdate(known.id()))
                 .orElseGet(() -> newItem(spaceId, line.name(), null, line.unit(), null, now));
         ensureSameUnit(line.unit(), item);
+        ItemDetails placed = item.details().classified(line.category(), places.resolve(spaceId, line.location()));
         ItemDetails details = counted
-                ? item.details().restocked(line.quantity(), line.total(), null, null)
-                : item.details().pricedIfUnknown(line.quantity(), line.total());
+                ? placed.restocked(line.quantity(), line.total(), null, null)
+                : placed.pricedIfUnknown(line.quantity(), line.total());
         Item saved = items.save(item.withDetails(details, now));
         Purchase purchase =
                 Purchase.of(saved, line.quantity(), line.total(), purchasedAt, counted, merchant, receipt.code());

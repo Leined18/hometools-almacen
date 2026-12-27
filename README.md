@@ -18,7 +18,8 @@ HomeTools, la familia del hogar de VitaTools.
 - **Escanear un tique**: lee la foto en el propio dispositivo y apunta todas sus compras de una vez, descontándolas del
   presupuesto o solo como referencia. Distingue objetos de **servicios** y guarda el **comercio**, con el gasto en cada uno.
 - **Códigos de barras**: pasa los productos por delante de la cámara (o elige una foto) y se apuntan; la próxima vez ya se
-  reconocen. El código del tique da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
+  reconocen. Lee también el precio de la etiqueta, recuerda el último y deja elegir categoría y lugar. El código del
+  tique da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:

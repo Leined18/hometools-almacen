@@ -214,8 +214,16 @@ class PostgresIT {
     @Test
     void wholeReceiptsAtOnceAllCount() throws Exception {
         List<BoughtLine> lines = List.of(
-                new BoughtLine("Pan", 1, MeasureUnit.UNIT, new BigDecimal("0.90"), false, new Barcode("8480000109019")),
-                new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true, null));
+                new BoughtLine(
+                        "Pan",
+                        1,
+                        MeasureUnit.UNIT,
+                        new BigDecimal("0.90"),
+                        false,
+                        "Comida",
+                        "Despensa",
+                        new Barcode("8480000109019")),
+                new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true, null, null, null));
 
         inParallel(() -> shopping.record(spaceId, new BoughtReceipt("Barrio", lines, null, true, null), ANA));
         shopping.record(spaceId, new BoughtReceipt("barrio", lines, null, false, null), ANA);

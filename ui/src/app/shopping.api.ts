@@ -50,6 +50,9 @@ export interface BoughtLine {
   total: number | null;
   /** Se paga, pero no se guarda en el almacén. */
   service: boolean;
+  /** Vacíos: los que ya tenga el objeto. */
+  category: string | null;
+  location: string | null;
   /** Su código de barras, si se leyó: la próxima vez se reconoce. */
   barcode: string | null;
 }
@@ -70,6 +73,10 @@ export interface RecordInput {
 export interface ScannedProduct {
   name: string | null;
   unit: MeasureUnit;
+  category: string | null;
+  location: string | null;
+  /** Lo que costó la última vez, por unidad, kilo o litro. */
+  price: number | null;
   /** Ya se guardó antes en este espacio. */
   known: boolean;
 }

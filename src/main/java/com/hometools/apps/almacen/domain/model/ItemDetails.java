@@ -89,6 +89,21 @@ public record ItemDetails(
                 name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues, expiries);
     }
 
+    /** Con otra categoría o en otro lugar; {@code null} deja lo que había. */
+    public ItemDetails classified(String newCategory, String newLocation) {
+        return new ItemDetails(
+                name,
+                newCategory == null ? category : newCategory,
+                newLocation == null ? location : newLocation,
+                notes,
+                quantity,
+                unit,
+                minQuantity,
+                price,
+                customValues,
+                expiries);
+    }
+
     public ItemDetails withCustomValues(Map<UUID, String> values) {
         return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values, expiries);
     }

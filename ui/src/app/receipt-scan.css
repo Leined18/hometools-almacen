@@ -104,6 +104,36 @@ img {
   width: 5.5em;
   text-align: right;
 }
+.wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+small.wide {
+  margin: 0;
+}
+.place {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ht-color-primary);
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.current {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+.current > .field {
+  margin: 0;
+}
 .lines .field-error {
   grid-column: 1 / -1;
 }
@@ -139,6 +169,9 @@ img {
   }
   .lines .icon-button {
     justify-self: end;
+  }
+  .current {
+    grid-template-columns: minmax(0, 1fr);
   }
   .paid {
     justify-content: flex-end;

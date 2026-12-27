@@ -2,7 +2,6 @@ package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.Barcode;
 import com.hometools.apps.almacen.domain.model.Item;
-import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.ScannedProduct;
 import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.ProductCatalog;
@@ -31,10 +30,9 @@ public class BarcodeService {
         access.requireMember(spaceId, userId);
         Optional<Item> known = barcodes.findItem(spaceId, barcode);
         if (known.isPresent()) {
-            return new ScannedProduct(
-                    known.get().details().name(), known.get().details().unit(), true);
+            return ScannedProduct.of(known.get().details());
         }
         String name = barcode.isInternal() ? null : catalog.findName(barcode).orElse(null);
-        return new ScannedProduct(name, MeasureUnit.UNIT, false);
+        return ScannedProduct.unknown(name);
     }
 }

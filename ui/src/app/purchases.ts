@@ -154,7 +154,12 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
     @if (scanning()) {
       <!-- Se descarga al abrirlo: la app arranca antes. -->
       @defer (on immediate) {
-        <ht-receipt-scan [spaceId]="space().id" (saved)="reload()" (closed)="scanning.set(false)" />
+        <ht-receipt-scan
+          [spaceId]="space().id"
+          [kind]="space().kind"
+          (saved)="reload()"
+          (closed)="scanning.set(false)"
+        />
       } @error {
         <p class="alert alert-error" role="alert">No se pudo abrir el lector. Recarga la página.</p>
       }

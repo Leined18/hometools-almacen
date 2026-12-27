@@ -41,11 +41,45 @@
         <ht-barcode-camera (found)="scanned($event)" (failed)="cameraProblem.set($event)" />
         <p class="field-hint">
           Pon el código dentro del recuadro. Para sumar otro igual, apártalo y vuelve a pasarlo.
+          Para el precio, enfoca la etiqueta del estante y toca «Leer el precio».
         </p>
       }
       <p class="notice" role="status">{{ notice() }}</p>
       @if (problem(); as message) {
         <p class="alert alert-error" role="alert">{{ message }}</p>
+      }
+      @if (current(); as row) {
+        <section class="current" [attr.aria-label]="row.name || 'Producto sin nombre'">
+          <label class="field">
+            <span>Importe de {{ row.name || 'este producto' }}, en euros</span>
+            <input
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="0,00"
+              [value]="row.total"
+              (input)="pay(row, $any($event.target).value)"
+            />
+          </label>
+          @if (!cameraProblem()) {
+            <button
+              type="button"
+              class="button button-ghost"
+              [disabled]="pricing()"
+              (click)="readPrice()"
+            >
+              {{ pricing() ? 'Leyendo el precio…' : 'Leer el precio de la etiqueta' }}
+            </button>
+          }
+          @if (row.priceFrom) {
+            <small class="field-hint wide">{{ row.priceFrom }}</small>
+          }
+          @if (!row.service) {
+            <ng-container
+              [ngTemplateOutlet]="place"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          }
+        </section>
       }
       <footer class="dialog-actions">
         <label class="button button-ghost pick">
@@ -187,7 +221,7 @@
                     'Lo pagado por ' + (row.name || 'la línea ' + (i + 1)) + ', en euros'
                   "
                   [attr.aria-invalid]="!!errorOf(i, 'total')"
-                  (input)="change(row, { total: $any($event.target).value })"
+                  (input)="pay(row, $any($event.target).value)"
                 />
                 €
               </span>
@@ -199,6 +233,15 @@
               >
                 ✕
               </button>
+              @if (row.priceFrom) {
+                <small class="field-hint wide">{{ row.priceFrom }}</small>
+              }
+              @if (!row.service) {
+                <ng-container
+                  [ngTemplateOutlet]="place"
+                  [ngTemplateOutletContext]="{ $implicit: row }"
+                />
+              }
               @if (errorsOf(i); as message) {
                 <small class="field-error" role="alert">{{ message }}</small>
               }
@@ -273,4 +316,26 @@
       </footer>
     }
   }
+
+  <ng-template #place let-row>
+    <div class="wide">
+      <button
+        type="button"
+        class="place"
+        [attr.aria-expanded]="placing() === row.id"
+        (click)="togglePlace(row)"
+      >
+        {{ placeOf(row) || 'Poner categoría y lugar' }}
+      </button>
+      @if (placing() === row.id) {
+        <ht-line-place
+          [category]="row.category"
+          [location]="row.location"
+          [categories]="categories()"
+          [locations]="locations()"
+          (changed)="change(row, $event)"
+        />
+      }
+    </div>
+  </ng-template>
 </ht-dialog>

@@ -530,6 +530,32 @@ class AlmacenApiTest {
     }
 
     @Test
+    void aScannedProductKeepsItsCategoryPlaceAndPrice() throws Exception {
+        String line = "{\"name\": \"Leche\", \"quantity\": 2, \"total\": 1.8, \"barcode\": \"8480000109019\"%s}";
+        String milk = space + "/barcodes/8480000109019";
+        record(true, null, line.formatted(", \"category\": \"Comida\", \"location\": \"Despensa\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].location").value("Despensa"));
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Comida"))
+                .andExpect(jsonPath("$.location").value("Despensa"))
+                .andExpect(jsonPath("$.price").value(0.9));
+
+        // Sin decir nada se queda como estaba; un lugar que ya existe no se duplica.
+        record(true, null, line.formatted("")).andExpect(status().isCreated());
+        as("ana", get(milk)).andExpect(jsonPath("$.location").value("Despensa"));
+        record(false, null, line.formatted(", \"category\": \"Bebidas\", \"location\": \"DESPENSA\""));
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Bebidas"))
+                .andExpect(jsonPath("$.location").value("Despensa"));
+        as("ana", get(space + "/places")).andExpect(jsonPath("$", hasSize(1)));
+
+        record(true, null, line.formatted(", \"category\": \"" + "x".repeat(81) + "\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['lines[0].category']").exists());
+    }
+
+    @Test
     void barcodesAreCheckedAndShopOnesStayHome() throws Exception {
         as("ana", get(space + "/barcodes/123")).andExpect(status().isBadRequest());
         record(true, null, "{\"name\": \"Pan\", \"quantity\": 1, \"barcode\": \"x\"}")

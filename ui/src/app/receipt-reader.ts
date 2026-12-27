@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { Worker } from 'tesseract.js';
+import type { PSM, Worker } from 'tesseract.js';
 import { matches, parseReceipt, ReadReceipt } from './receipt-parser';
 
 /**
@@ -17,25 +17,38 @@ let worker: Promise<Worker> | null = null;
 function reader(): Promise<Worker> {
   worker ??= import('tesseract.js').then(async (module) => {
     // tesseract.js es CommonJS: en el build de Angular sus funciones llegan dentro de `default`.
-    const { createWorker, OEM, PSM } =
+    const { createWorker, OEM } =
       (module as unknown as { default?: typeof module }).default ?? module;
     const base = new URL('ocr/', document.baseURI).href;
-    const created = await createWorker('spa', OEM.LSTM_ONLY, {
+    return createWorker('spa', OEM.LSTM_ONLY, {
       workerPath: `${base}worker.min.js`,
       corePath: `${base}core/`,
       langPath: `${base}lang`,
       workerBlobURL: false, // la CSP no admite workers desde blob:
       gzip: true,
     });
-    // Un solo bloque: si no, separa la columna de los importes de la de los nombres.
-    await created.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    return created;
   });
   worker.catch((error: unknown) => {
     console.error('No se pudo cargar el lector de tiques', error);
     worker = null;
   });
   return worker;
+}
+
+/** Cómo está puesto el texto: un tique es un solo bloque; un precio, una línea de cifras. */
+const LAYOUTS = {
+  block: { mode: '6', only: '' },
+  digits: { mode: '7', only: '0123456789' },
+};
+
+/** El lector, preparado para ese tipo de foto. Es el mismo para todas: tarda en cargar. */
+export async function textReader(layout: keyof typeof LAYOUTS): Promise<Worker> {
+  const ready = await reader();
+  await ready.setParameters({
+    tessedit_pageseg_mode: LAYOUTS[layout].mode as PSM,
+    tessedit_char_whitelist: LAYOUTS[layout].only,
+  });
+  return ready;
 }
 
 /** La foto girada `turns` cuartos de vuelta y reducida a ese ancho. */
@@ -68,7 +81,8 @@ export class ReceiptReader {
 async function readReceipt(file: Blob, total: number | null = null): Promise<ReadReceipt> {
   const photo = await createImageBitmap(file);
   try {
-    const ocr = await reader();
+    // Sin separar en columnas: si no, los importes no quedan junto a sus nombres.
+    const ocr = await textReader('block');
     const read = async (turns: number, width: number) => {
       const receipt = parseReceipt((await ocr.recognize(draw(photo, turns, width))).data.text);
       return { ...receipt, total: total ?? receipt.total };
