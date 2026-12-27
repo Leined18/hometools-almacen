@@ -69,7 +69,7 @@
           }
         </div>
         <div>
-          <dt>Si compras toda la lista</dt>
+          <dt>{{ d.upcoming > 0 ? 'Con lo que falta por pagar' : 'Si compras toda la lista' }}</dt>
           <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
           <dd class="note">
             @if (d.afterList < 0) {
@@ -78,6 +78,9 @@
               La
             }
             lista suma {{ d.listed | currency: 'EUR' }}
+            @if (d.upcoming > 0) {
+              y los gastos recurrentes, {{ d.upcoming | currency: 'EUR' }}
+            }
           </dd>
         </div>
       }
@@ -113,9 +116,10 @@
                 {{ share.available! < 0 ? 'Faltan' : 'Quedan' }}
                 {{ abs(share.available!) | currency: 'EUR' }}
               </span>
-              @if (share.listed > 0) {
+              @if (share.listed + share.upcoming > 0) {
                 <small [class.over]="share.afterList! < 0">
-                  {{ share.afterList | currency: 'EUR' }} con la lista
+                  {{ share.afterList | currency: 'EUR' }}
+                  {{ share.upcoming > 0 ? 'con lo que falta por pagar' : 'con la lista' }}
                 </small>
               }
             </span>
@@ -149,7 +153,8 @@
     </div>
     @if (expenses().length === 0) {
       <p class="hint">
-        Aquí van los que no vienen de la lista de compras, como una reparación o un recibo.
+        Aquí van los que no vienen de la lista de compras: una reparación o los que se repiten, como
+        el wifi o el teléfono.
       </p>
     } @else {
       <ul class="list">
@@ -205,6 +210,62 @@
         }
       </ul>
     }
+    @if (isCurrent() && recurring().length > 0) {
+      <div class="section-head recurring-head">
+        <h5 id="recurring-title">Se repiten</h5>
+        <span class="hint">{{ recurringCost() | currency: 'EUR' }} al mes de media</span>
+      </div>
+      <ul class="list" aria-labelledby="recurring-title">
+        @for (expense of recurring(); track expense.id) {
+          <li>
+            <span class="name">
+              <strong><ht-icon name="clock" /> {{ expense.concept }}</strong>
+              <small>
+                {{ frequency(expense.everyMonths) }} · próximo {{ expense.nextOn | date: 'd/M/y' }}
+                @if (expense.location) {
+                  · {{ expense.location }}
+                }
+              </small>
+            </span>
+            <span class="money">{{ expense.amount | currency: 'EUR' }}</span>
+            @if (deleting() === expense.id) {
+              <button
+                type="button"
+                class="button button-danger button-sm"
+                [disabled]="busy()"
+                (click)="removeRecurring(expense)"
+              >
+                Sí, dejar de repetir
+              </button>
+              <button
+                type="button"
+                class="button button-ghost button-sm"
+                (click)="deleting.set(null)"
+              >
+                No
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="button button-ghost button-sm"
+                [attr.aria-label]="'Cambiar el gasto recurrente ' + expense.concept"
+                (click)="openExpense(expense)"
+              >
+                Cambiar
+              </button>
+              <button
+                type="button"
+                class="button button-danger-ghost button-sm"
+                [attr.aria-label]="'Quitar el gasto recurrente ' + expense.concept"
+                (click)="deleting.set(expense.id)"
+              >
+                Quitar
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
     @if (expenseProblem(); as message) {
       <p class="alert alert-error" role="alert">{{ message }}</p>
     }
@@ -233,12 +294,13 @@
 
 <ht-receipt-dialog [spaceId]="space().id" (changed)="receiptChanged($event)" />
 
-<ht-dialog #expenseDialog heading="Apuntar un gasto">
+<ht-dialog #expenseDialog [heading]="changing() ? 'Cambiar gasto recurrente' : 'Apuntar un gasto'">
   <ht-expense-form
     [places]="places()"
     [busy]="busy()"
     [problem]="dialogProblem()"
     (submitted)="addExpense($event)"
+    (repeated)="saveRecurring($event)"
     (cancelled)="expenseDialog.close()"
   />
 </ht-dialog>

@@ -54,6 +54,9 @@ public final class BudgetDtos {
             @Schema(description = "Compras sin importe: no están en lo gastado")
             long unpricedBought,
 
+            @Schema(description = "Gastos recurrentes que aún se cobrarán este mes")
+            BigDecimal upcoming,
+
             @Schema(description = "Lo que costaría la lista de este mes")
             BigDecimal listed,
 
@@ -63,7 +66,7 @@ public final class BudgetDtos {
             @Schema(description = "Lo que queda; negativo si se ha gastado de más")
             BigDecimal available,
 
-            @Schema(description = "Lo que quedaría al comprar toda la lista")
+            @Schema(description = "Lo que quedaría al pagar los recurrentes que faltan y comprar toda la lista")
             BigDecimal afterList,
 
             @Schema(description = "Gasto medio de los tres meses completos anteriores; vacío si aún no hay")
@@ -82,6 +85,7 @@ public final class BudgetDtos {
                     total.budget(),
                     total.spent(),
                     s.unpricedBought(),
+                    total.upcoming(),
                     total.listed(),
                     s.unpricedListed(),
                     total.available(),
@@ -100,6 +104,7 @@ public final class BudgetDtos {
             int percentage,
             BigDecimal budget,
             BigDecimal spent,
+            BigDecimal upcoming,
             BigDecimal listed,
             BigDecimal available,
             BigDecimal afterList) {
@@ -112,6 +117,7 @@ public final class BudgetDtos {
                     share.percentage(),
                     b.budget(),
                     b.spent(),
+                    b.upcoming(),
                     b.listed(),
                     b.available(),
                     b.afterList());

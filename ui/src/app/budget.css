@@ -27,6 +27,13 @@ h4 {
   margin: 0;
   font-size: 1rem;
 }
+h5 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.recurring-head {
+  margin-top: 18px;
+}
 .step {
   width: 44px;
   height: 44px;

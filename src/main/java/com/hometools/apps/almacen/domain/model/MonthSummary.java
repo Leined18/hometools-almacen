@@ -15,7 +15,7 @@ import java.util.Set;
 /**
  * Las cuentas de un espacio en un mes.
  *
- * @param balance        presupuesto, gasto y lista de todo el espacio
+ * @param balance        presupuesto, gasto y previsión de todo el espacio
  * @param unpricedBought compras sin importe: el gasto real es mayor
  * @param unpricedListed cosas de la lista sin precio: la previsión se queda corta
  * @param average        gasto mensual medio de los últimos meses completos; {@code null} si aún no hay
@@ -31,17 +31,20 @@ public record MonthSummary(
         List<Share> shares,
         List<PlaceTotal> places) {
 
-    /** @param budget {@code null} si no hay presupuesto */
-    public record Balance(BigDecimal budget, BigDecimal spent, BigDecimal listed) {
+    /**
+     * @param budget   {@code null} si no hay presupuesto
+     * @param upcoming gastos recurrentes que aún se cobrarán este mes
+     */
+    public record Balance(BigDecimal budget, BigDecimal spent, BigDecimal upcoming, BigDecimal listed) {
 
         /** Lo que queda, negativo si se ha gastado de más; {@code null} sin presupuesto. */
         public BigDecimal available() {
             return budget == null ? null : budget.subtract(spent);
         }
 
-        /** Lo que quedaría al comprar toda la lista. */
+        /** Lo que quedaría al pagar los recurrentes que faltan y comprar toda la lista. */
         public BigDecimal afterList() {
-            return budget == null ? null : available().subtract(listed);
+            return budget == null ? null : available().subtract(upcoming).subtract(listed);
         }
     }
 
@@ -53,6 +56,7 @@ public record MonthSummary(
 
     /**
      * @param budget {@code null} si no hay, o si el mes no es el actual: no se guarda el que había entonces
+     * @param upcoming gastos recurrentes que aún se cobrarán este mes
      * @param list   lo pendiente de comprar este mes
      */
     public static MonthSummary of(
@@ -60,10 +64,13 @@ public record MonthSummary(
             Budget budget,
             List<Place> places,
             List<Spending> spending,
+            List<RecurringExpense> upcoming,
             List<ShoppingDetails> list,
             BigDecimal average) {
         Map<String, BigDecimal> spent = new HashMap<>();
         spending.forEach(s -> spent.merge(s.location(), s.total(), BigDecimal::add));
+        Map<String, BigDecimal> pending = new HashMap<>();
+        upcoming.forEach(expense -> pending.merge(expense.location(), expense.amount(), BigDecimal::add));
         Map<String, BigDecimal> listed = new HashMap<>();
         list.stream()
                 .filter(entry -> entry.estimate() != null)
@@ -71,11 +78,11 @@ public record MonthSummary(
         BigDecimal amount = budget == null ? null : budget.amount();
         return new MonthSummary(
                 month,
-                new Balance(amount, sum(spent.values()), sum(listed.values())),
+                new Balance(amount, sum(spent.values()), sum(pending.values()), sum(listed.values())),
                 spending.stream().mapToLong(Spending::unpriced).sum(),
                 list.stream().filter(entry -> entry.estimate() == null).count(),
                 average,
-                budget == null ? List.of() : shares(budget, places, spent, listed),
+                budget == null ? List.of() : shares(budget, places, spent, pending, listed),
                 spent.entrySet().stream()
                         .filter(total -> total.getValue().signum() > 0)
                         .map(total -> new PlaceTotal(total.getKey(), total.getValue()))
@@ -95,7 +102,11 @@ public record MonthSummary(
     }
 
     private static List<Share> shares(
-            Budget budget, List<Place> places, Map<String, BigDecimal> spent, Map<String, BigDecimal> listed) {
+            Budget budget,
+            List<Place> places,
+            Map<String, BigDecimal> spent,
+            Map<String, BigDecimal> pending,
+            Map<String, BigDecimal> listed) {
         if (budget.shares().isEmpty()) {
             return List.of();
         }
@@ -118,12 +129,16 @@ public record MonthSummary(
                     new Balance(
                             amount,
                             spent.getOrDefault(place.name(), BigDecimal.ZERO),
+                            pending.getOrDefault(place.name(), BigDecimal.ZERO),
                             listed.getOrDefault(place.name(), BigDecimal.ZERO))));
             own.add(place.name());
             left = left.subtract(amount);
             percentageLeft -= percentage;
         }
-        shares.add(new Share(null, percentageLeft, new Balance(left, except(own, spent), except(own, listed))));
+        shares.add(new Share(
+                null,
+                percentageLeft,
+                new Balance(left, except(own, spent), except(own, pending), except(own, listed))));
         return List.copyOf(shares);
     }
 

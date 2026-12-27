@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.domain.model.DomainValidationException;
 import com.hometools.apps.almacen.domain.model.Expense;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.Place;
+import com.hometools.apps.almacen.domain.model.RecurringExpense;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.domain.model.Spending;
@@ -13,6 +14,7 @@ import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ReceiptRepository;
+import com.hometools.apps.almacen.domain.port.RecurringExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.math.BigDecimal;
@@ -41,6 +43,7 @@ public class BudgetService {
 
     private final BudgetRepository budgets;
     private final ExpenseRepository expenses;
+    private final RecurringExpenseRepository recurring;
     private final PurchaseRepository purchases;
     private final ReceiptRepository receipts;
     private final ShoppingRepository shopping;
@@ -48,6 +51,7 @@ public class BudgetService {
     private final SpaceRepository spaces;
     private final SpaceAccess access;
     private final PlaceDirectory directory;
+    private final DueExpenses due;
     private final Clock clock;
     private final ZoneId zone;
 
@@ -55,6 +59,7 @@ public class BudgetService {
     public BudgetService(
             BudgetRepository budgets,
             ExpenseRepository expenses,
+            RecurringExpenseRepository recurring,
             PurchaseRepository purchases,
             ReceiptRepository receipts,
             ShoppingRepository shopping,
@@ -64,6 +69,7 @@ public class BudgetService {
             ZoneId zone) {
         this.budgets = budgets;
         this.expenses = expenses;
+        this.recurring = recurring;
         this.purchases = purchases;
         this.receipts = receipts;
         this.shopping = shopping;
@@ -71,18 +77,22 @@ public class BudgetService {
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.directory = new PlaceDirectory(places, spaces);
+        this.due = new DueExpenses(recurring, expenses, spaces, clock, zone);
         this.clock = clock;
         this.zone = zone;
     }
 
     /**
-     * Las cuentas del mes. El presupuesto y la lista solo cuentan en el actual; de los anteriores queda el gasto.
+     * Las cuentas del mes. El presupuesto, la lista y lo que falta por cobrarse solo cuentan en el actual; de los
+     * anteriores queda el gasto.
      *
      * @param requested {@code null} para el mes actual
      */
+    @Transactional
     public MonthSummary summary(UUID spaceId, YearMonth requested, String userId) {
         access.requireMember(spaceId, userId);
         YearMonth month = monthOrCurrent(requested);
+        due.record(spaceId);
         boolean current = month.equals(currentMonth());
         Budget budget = current ? budgets.findBySpace(spaceId).orElse(null) : null;
         List<ShoppingDetails> list = current
@@ -91,8 +101,19 @@ public class BudgetService {
                         .filter(details -> !details.later())
                         .toList()
                 : List.of();
+        List<RecurringExpense> upcoming = current
+                ? recurring.findBySpace(spaceId).stream()
+                        .filter(expense -> !expense.nextOn().isAfter(month.atEndOfMonth()))
+                        .toList()
+                : List.of();
         return MonthSummary.of(
-                month, budget, places.findBySpace(spaceId), spending(spaceId, month), list, average(spaceId, month));
+                month,
+                budget,
+                places.findBySpace(spaceId),
+                spending(spaceId, month),
+                upcoming,
+                list,
+                average(spaceId, month));
     }
 
     /** @param shares porcentaje de cada lugar; los que faltan gastan de lo común */
@@ -117,9 +138,11 @@ public class BudgetService {
     }
 
     /** @param requested {@code null} para el mes actual */
+    @Transactional
     public List<Expense> expenses(UUID spaceId, YearMonth requested, String userId) {
         access.requireMember(spaceId, userId);
         YearMonth month = monthOrCurrent(requested);
+        due.record(spaceId);
         return expenses.findBetween(spaceId, month.atDay(1), month.plusMonths(1).atDay(1));
     }
 
@@ -128,7 +151,7 @@ public class BudgetService {
     public Expense addExpense(
             UUID spaceId, String concept, BigDecimal amount, String location, LocalDate spentOn, String userId) {
         access.requireMember(spaceId, userId);
-        LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
+        LocalDate today = due.today();
         if (spentOn != null && spentOn.isAfter(today)) {
             throw new DomainValidationException("spentOn", "La fecha no puede ser futura");
         }

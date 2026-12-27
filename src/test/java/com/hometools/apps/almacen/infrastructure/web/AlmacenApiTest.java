@@ -90,6 +90,7 @@ class AlmacenApiTest {
         String entry = "/api/v1/shopping/" + addToList("{\"name\": \"Pan\"}");
         String place = space + "/places/" + placeId("Garaje, estantería 2");
         String expense = addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
+        String wifi = addRecurring(30, 1, LocalDate.now(HOME));
         purchase(addToList("{\"name\": \"Sal\"}"), "{\"quantity\": 1}");
         String bought = purchaseId("Sal");
         String receipt = addReceipt(PDF, "purchaseIds", bought);
@@ -108,6 +109,10 @@ class AlmacenApiTest {
             delete(space + "/budget"),
             json(post(space + "/expenses"), "{\"concept\": \"X\", \"amount\": 1}"),
             delete("/api/v1/expenses/" + expense),
+            get(space + "/recurring-expenses"),
+            json(post(space + "/recurring-expenses"), recurring(30, 1, LocalDate.now(HOME))),
+            json(put("/api/v1/recurring-expenses/" + wifi), recurring(30, 1, LocalDate.now(HOME))),
+            delete("/api/v1/recurring-expenses/" + wifi),
             json(put("/api/v1/purchases/" + bought + "/total"), "{\"total\": 1}"),
             multipart(space + "/receipts").file(PDF).param("purchaseIds", bought),
             get("/api/v1/receipts/" + receipt),
@@ -512,6 +517,91 @@ class AlmacenApiTest {
     }
 
     @Test
+    void recurringExpensesAreRecordedWhenTheirDayComes() throws Exception {
+        LocalDate today = LocalDate.now(HOME);
+        as("ana", json(put(space + "/budget"), "{\"amount\": 100}")).andExpect(status().isNoContent());
+        String wifi = addRecurring(30, 1, today);
+
+        for (int visit = 0; visit < 2; visit++) {
+            as("ana", get(space + "/expenses"))
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].concept").value("Wifi"))
+                    .andExpect(jsonPath("$[0].spentOn").value(today.toString()));
+        }
+        as("ana", get(space + "/budget"))
+                .andExpect(jsonPath("$.spent").value(30.0))
+                .andExpect(jsonPath("$.upcoming").value(0));
+
+        // El servidor estuvo apagado: al volver se apuntan los dos meses que faltan, cada uno en su fecha.
+        LocalDate missed = YearMonth.from(today).minusMonths(2).atDay(1);
+        jdbc.update("UPDATE recurring_expense SET next_on = ?, charge_day = 1", missed);
+        as("ana", get(space + "/expenses").param("month", YearMonth.from(missed).toString()))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].spentOn").value(missed.toString()));
+        as("ana", get(space + "/recurring-expenses"))
+                .andExpect(jsonPath("$[0].nextOn")
+                        .value(YearMonth.from(today).plusMonths(1).atDay(1).toString()));
+
+        as("ana", delete("/api/v1/recurring-expenses/" + wifi)).andExpect(status().isNoContent());
+        as("ana", get(space + "/recurring-expenses")).andExpect(jsonPath("$", hasSize(0)));
+        as("ana", get(space + "/expenses")).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void aNewPriceAppliesFromTheNextCharge() throws Exception {
+        LocalDate today = LocalDate.now(HOME);
+        String wifi = addRecurring(30, 1, today);
+        join("luis", invite()).andExpect(status().isOk());
+
+        as("luis", json(put("/api/v1/recurring-expenses/" + wifi), recurring(35, 12, today.plusDays(1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(35.0))
+                .andExpect(jsonPath("$.everyMonths").value(12));
+
+        as("ana", get(space + "/expenses"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].amount").value(30.0));
+        as("ana", json(put("/api/v1/recurring-expenses/" + wifi), recurring(35, 1, today)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.nextOn").isNotEmpty());
+    }
+
+    @Test
+    void recurringExpensesFollowTheirPlace() throws Exception {
+        String office = placeId(addPlace("Despacho"));
+        as("ana", json(post(space + "/recurring-expenses"), """
+                {"concept": "Wifi", "amount": 30, "location": "despacho", "everyMonths": 1, "nextOn": "%s"}""".formatted(
+                                LocalDate.now(HOME).plusDays(1))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.location").value("Despacho"));
+
+        as("ana", json(put(space + "/places/" + office), "{\"name\": \"Estudio\"}"))
+                .andExpect(status().isOk());
+        as("ana", get(space + "/recurring-expenses"))
+                .andExpect(jsonPath("$[0].location").value("Estudio"));
+        as("ana", delete(space + "/places/" + office)).andExpect(status().isNoContent());
+        as("ana", get(space + "/recurring-expenses"))
+                .andExpect(jsonPath("$[0].location").isEmpty());
+    }
+
+    @Test
+    void recurringExpensesNeedAFrequencyAndANearDate() throws Exception {
+        LocalDate today = LocalDate.now(HOME);
+        for (String bad : new String[] {
+            recurring(0, 1, today),
+            recurring(30, 5, today),
+            recurring(30, 1, YearMonth.from(today).atDay(1).minusDays(1)),
+            recurring(30, 1, today.plusYears(1).plusDays(1)),
+            "{\"concept\": \"Wifi\", \"amount\": 30}"
+        }) {
+            as("ana", json(post(space + "/recurring-expenses"), bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors").isNotEmpty());
+        }
+        as("ana", get(space + "/expenses")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     void onlyOwnersSetAValidBudget() throws Exception {
         join("luis", invite()).andExpect(status().isOk());
         as("luis", json(put(space + "/budget"), "{\"amount\": 100}")).andExpect(status().isForbidden());
@@ -818,6 +908,18 @@ class AlmacenApiTest {
     }
 
     /** @return el id del gasto */
+    private String addRecurring(int amount, int everyMonths, LocalDate nextOn) throws Exception {
+        return JsonPath.read(
+                body(as("ana", json(post(space + "/recurring-expenses"), recurring(amount, everyMonths, nextOn)))
+                        .andExpect(status().isCreated())),
+                "$.id");
+    }
+
+    private static String recurring(int amount, int everyMonths, LocalDate nextOn) {
+        return "{\"concept\": \"Wifi\", \"amount\": %d, \"everyMonths\": %d, \"nextOn\": \"%s\"}"
+                .formatted(amount, everyMonths, nextOn);
+    }
+
     private String addExpense(String request) throws Exception {
         return JsonPath.read(
                 body(as("ana", json(post(space + "/expenses"), request)).andExpect(status().isCreated())), "$.id");
