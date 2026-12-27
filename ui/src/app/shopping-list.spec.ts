@@ -50,6 +50,15 @@ describe('shopping list', () => {
     ]);
   });
 
+  it('makes one list per category, with what has none at the end', () => {
+    expect(groupEntries(THIS_MONTH, 'category').map((g) => [g.title, ...names(g.entries)])).toEqual(
+      [
+        ['Higiene', 'Jabón'],
+        ['Sin categoría', 'Leche', 'Bombilla', 'Pan'],
+      ],
+    );
+  });
+
   it('orders by priority, date and price, leaving the unknown for the end', () => {
     const order = (by: 'priority' | 'date' | 'price') =>
       names(groupEntries(THIS_MONTH, by)[0].entries);

@@ -36,6 +36,11 @@ class SpaceRepositoryAdapter implements SpaceRepository {
     }
 
     @Override
+    public Optional<Space> findById(UUID spaceId) {
+        return spaces.findById(spaceId).map(SpaceJpaEntity::toDomain);
+    }
+
+    @Override
     public void delete(UUID spaceId) {
         spaces.deleteShopping(spaceId);
         spaces.deleteItems(spaceId);

@@ -13,6 +13,8 @@ public interface SpaceRepository {
 
     void save(Space space);
 
+    Optional<Space> findById(UUID spaceId);
+
     /** Borra el espacio con todo lo que contiene. */
     void delete(UUID spaceId);
 

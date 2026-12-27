@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal } fro
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Facets } from './items.api';
 import { UiProblem } from './problem';
+import { QuickPicks } from './quick-picks';
 import { PurchaseInput, ShoppingEntry } from './shopping.api';
 import {
   costOf,
@@ -18,7 +19,7 @@ import {
 /** Confirmar una compra: cuánto, por cuánto y dónde se guarda. Lo normal es solo pulsar «Comprado». */
 @Component({
   selector: 'ht-purchase-form',
-  imports: [ReactiveFormsModule],
+  imports: [QuickPicks, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -52,17 +53,23 @@ import {
           />
           <small id="err-buy-total" class="field-error">{{ errorFor('total') }}</small>
         </label>
-        <label class="field">
-          <span>Dónde lo guardas</span>
-          <input
-            formControlName="location"
-            maxlength="120"
-            list="ht-buy-locations"
-            placeholder="Puedes colocarlo más tarde"
-            aria-describedby="err-buy-location"
+        <div>
+          <label class="field">
+            <span>Dónde lo guardas</span>
+            <input
+              formControlName="location"
+              maxlength="120"
+              placeholder="Puedes colocarlo más tarde"
+              aria-describedby="err-buy-location"
+            />
+            <small id="err-buy-location" class="field-error">{{ errorFor('location') }}</small>
+          </label>
+          <ht-quick-picks
+            label="Lugares"
+            [control]="form.controls.location"
+            [values]="facets().locations"
           />
-          <small id="err-buy-location" class="field-error">{{ errorFor('location') }}</small>
-        </label>
+        </div>
         <label class="field">
           <span>Caduca</span>
           <input
@@ -74,11 +81,6 @@ import {
           <small id="err-buy-expiry" class="field-error">{{ errorFor('expiries') }}</small>
         </label>
       </div>
-      <datalist id="ht-buy-locations">
-        @for (value of facets().locations; track value) {
-          <option [value]="value"></option>
-        }
-      </datalist>
       <footer class="dialog-actions">
         <button type="button" class="button button-ghost" (click)="cancelled.emit()">
           Cancelar

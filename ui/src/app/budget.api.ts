@@ -5,13 +5,19 @@ import { Observable } from 'rxjs';
 /** Presupuesto, gasto y lista; en negativo cuando no llega. */
 export interface Balance {
   budget: number | null;
+  /** Todo, también los fijos ya cobrados. */
   spent: number;
-  /** Gastos recurrentes que aún se cobrarán este mes. */
+  /** Gastos fijos del mes, cobrados o no. */
+  fixed: number;
+  /** Con lo que se cuenta para comida y productos: el presupuesto sin los fijos. */
+  spendable: number | null;
+  /** La parte de los fijos que aún se cobrará. */
   upcoming: number;
   /** Lo que costaría la lista de este mes. */
   listed: number;
+  /** Lo que queda de `spendable`. */
   available: number | null;
-  /** Lo que quedaría al pagar los recurrentes que faltan y comprar toda la lista. */
+  /** Lo que quedaría al comprar toda la lista. */
   afterList: number | null;
 }
 
@@ -47,12 +53,16 @@ export interface BudgetInput {
   shares: { placeId: string; percentage: number }[];
 }
 
+/** EXTRA: caprichos y salidas. FIXED: el cobro de uno que se repite, que apunta la API. */
+export type ExpenseKind = 'OTHER' | 'EXTRA' | 'FIXED';
+
 export interface ExpenseInput {
   concept: string;
   amount: number;
   location: string | null;
   /** AAAA-MM-DD. */
   spentOn: string;
+  kind: ExpenseKind;
 }
 
 export interface Expense extends ExpenseInput {

@@ -15,30 +15,42 @@
       />
       <small id="err-name" class="field-error">{{ errorFor('name') }}</small>
     </label>
-    <label class="field">
-      <span>Categoría</span>
-      <input
-        formControlName="category"
-        maxlength="80"
-        list="ht-categories"
-        placeholder="Ej.: Herramientas"
-        [attr.aria-invalid]="!!errorFor('category')"
-        aria-describedby="err-category"
+    <div>
+      <label class="field">
+        <span>Categoría</span>
+        <input
+          formControlName="category"
+          maxlength="80"
+          placeholder="Ej.: Herramientas"
+          [attr.aria-invalid]="!!errorFor('category')"
+          aria-describedby="err-category"
+        />
+        <small id="err-category" class="field-error">{{ errorFor('category') }}</small>
+      </label>
+      <ht-quick-picks
+        label="Categorías"
+        [control]="form.controls.category"
+        [values]="categories()"
       />
-      <small id="err-category" class="field-error">{{ errorFor('category') }}</small>
-    </label>
-    <label class="field">
-      <span>Dónde está</span>
-      <input
-        formControlName="location"
-        maxlength="120"
-        list="ht-locations"
-        placeholder="Ej.: Garaje, estantería 2"
-        [attr.aria-invalid]="!!errorFor('location')"
-        aria-describedby="err-location"
+    </div>
+    <div>
+      <label class="field">
+        <span>Dónde está</span>
+        <input
+          formControlName="location"
+          maxlength="120"
+          placeholder="Ej.: Garaje, estantería 2"
+          [attr.aria-invalid]="!!errorFor('location')"
+          aria-describedby="err-location"
+        />
+        <small id="err-location" class="field-error">{{ errorFor('location') }}</small>
+      </label>
+      <ht-quick-picks
+        label="Lugares"
+        [control]="form.controls.location"
+        [values]="facets().locations"
       />
-      <small id="err-location" class="field-error">{{ errorFor('location') }}</small>
-    </label>
+    </div>
     <div class="field">
       <span id="item-quantity">Cantidad <abbr title="obligatorio">*</abbr></span>
       <div class="amount">
@@ -147,16 +159,6 @@
       <small id="err-notes" class="field-error">{{ errorFor('notes') }}</small>
     </label>
   </div>
-  <datalist id="ht-categories">
-    @for (value of facets().categories; track value) {
-      <option [value]="value"></option>
-    }
-  </datalist>
-  <datalist id="ht-locations">
-    @for (value of facets().locations; track value) {
-      <option [value]="value"></option>
-    }
-  </datalist>
   <footer class="dialog-actions">
     <button type="button" class="button button-ghost" (click)="cancelled.emit()">Cancelar</button>
     <button type="submit" class="button button-primary" [disabled]="busy()">

@@ -10,6 +10,7 @@ import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.NewShoppingEntry;
 import com.hometools.apps.almacen.application.NotFoundException;
+import com.hometools.apps.almacen.application.PersonInvitationService;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
@@ -23,6 +24,7 @@ import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
+import com.hometools.apps.almacen.domain.model.PersonKey;
 import com.hometools.apps.almacen.domain.model.ReceiptFile;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
 import java.math.BigDecimal;
@@ -67,6 +69,9 @@ class PostgresIT {
 
     @Autowired
     private SpaceService spaces;
+
+    @Autowired
+    private PersonInvitationService invitations;
 
     @Autowired
     private CustomFieldService fields;
@@ -192,7 +197,7 @@ class PostgresIT {
         UUID kitchen = places.add(spaceId, "Cocina", ANA).id();
         budgets.save(spaceId, new BigDecimal("100"), Map.of(kitchen, 50), ANA);
         budgets.save(spaceId, new BigDecimal("200"), Map.of(kitchen, 60), ANA);
-        budgets.addExpense(spaceId, "Grifo", new BigDecimal("20.50"), "cocina", null, ANA);
+        budgets.addExpense(spaceId, "Grifo", new BigDecimal("20.50"), "cocina", null, null, ANA);
         UUID entry = shopping.add(
                         spaceId, new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false), ANA)
                 .id();
@@ -227,12 +232,47 @@ class PostgresIT {
     }
 
     @Test
+    void whatHasNoCategoryComesLast() {
+        items.create(spaceId, new ItemDetails("Azada", null, null, null, 1, null, null, null, Map.of()), ANA);
+        items.create(spaceId, details("Zumo", 1, Map.of()), ANA);
+        shopping.add(spaceId, new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false), ANA);
+
+        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, 0, 10), ANA)
+                        .items())
+                .extracting(item -> item.details().name())
+                .containsExactly("Zumo", "Azada");
+        assertThat(items.facets(spaceId, ANA).categories()).containsExactly("Despensa", "Higiene");
+        spaces.delete(spaceId, ANA);
+    }
+
+    @Test
+    void acceptingTwiceAtOnceJoinsOnce() throws Exception {
+        String luis = "auth0|luis";
+        UUID invitation =
+                invitations.invite(spaceId, PersonKey.of(luis), "Luis", ANA).id();
+
+        List<Boolean> accepted = inParallel(() -> {
+            try {
+                invitations.accept(invitation, "Luis", luis);
+                return true;
+            } catch (NotFoundException e) {
+                return false;
+            }
+        });
+
+        assertThat(accepted).containsOnlyOnce(true);
+        assertThat(spaces.members(spaceId, ANA)).hasSize(2);
+        spaces.delete(spaceId, ANA);
+    }
+
+    @Test
     void lookingAtOnceRecordsARecurringExpenseOnlyOnce() throws Exception {
         recurring.add(spaceId, "Wifi", new BigDecimal("30"), null, 1, LocalDate.now(ZoneId.of("Europe/Madrid")), ANA);
 
         inParallel(() -> budgets.summary(spaceId, null, ANA));
 
         assertThat(budgets.expenses(spaceId, null, ANA)).hasSize(1);
+        assertThat(budgets.summary(spaceId, null, ANA).balance().fixed()).isEqualByComparingTo("30");
         spaces.delete(spaceId, ANA);
     }
 

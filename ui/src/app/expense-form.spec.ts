@@ -27,7 +27,20 @@ describe('ExpenseForm', () => {
 
   it('is for today and shared unless told otherwise', async () => {
     await submit({ concept: ' Luz ', amount: '40,5' });
-    expect(sent).toEqual([{ concept: 'Luz', amount: 40.5, spentOn: today(), location: null }]);
+    expect(sent).toEqual([
+      { concept: 'Luz', amount: 40.5, spentOn: today(), location: null, kind: 'OTHER' },
+    ]);
+  });
+
+  it('opens ready for a treat or for a monthly bill', async () => {
+    fixture.componentInstance.reset(null, 'EXTRA');
+    await submit({ concept: 'Cena', amount: '25' });
+    expect(sent[0].kind).toBe('EXTRA');
+
+    fixture.componentInstance.reset(null, 'FIXED');
+    await submit({ concept: 'Alquiler', amount: '600' });
+    expect(sent).toHaveLength(1);
+    expect(repeated[0].everyMonths).toBe(1);
   });
 
   it('refuses empty amounts and future dates', async () => {

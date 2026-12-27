@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,9 +12,9 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap } from 'rxjs';
 import { BudgetForm } from './budget-form';
 import {
+  Balance,
   BudgetApi,
   BudgetInput,
-  BudgetShare,
   Expense,
   ExpenseInput,
   MerchantTotal,
@@ -23,7 +23,7 @@ import {
   RecurringExpenseInput,
 } from './budget.api';
 import { Dialog } from './dialog';
-import { ExpenseForm } from './expense-form';
+import { ExpenseForm, NewExpense } from './expense-form';
 import { Icon } from './icon';
 import { monthName, shiftMonth } from './months';
 import { ReceiptDialog } from './receipt-dialog';
@@ -36,7 +36,16 @@ import { Place, Space, SpacesApi } from './spaces.api';
 /** Cuánto se ha gastado este mes, cuánto queda y si llega para la lista. Avisa, nunca impide comprar. */
 @Component({
   selector: 'ht-budget',
-  imports: [BudgetForm, CurrencyPipe, DatePipe, Dialog, ExpenseForm, Icon, ReceiptDialog],
+  imports: [
+    BudgetForm,
+    CurrencyPipe,
+    DatePipe,
+    Dialog,
+    ExpenseForm,
+    Icon,
+    NgTemplateOutlet,
+    ReceiptDialog,
+  ],
   templateUrl: './budget.html',
   styleUrl: './budget.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +74,10 @@ export class Budget {
   protected readonly owner = computed(() => this.space().role === 'OWNER');
   protected readonly data = signal<MonthBudget | null>(null);
   protected readonly expenses = signal<Expense[]>([]);
+  protected readonly charged = computed(() => this.expenses().filter((e) => e.kind === 'FIXED'));
+  protected readonly extras = computed(() => this.expenses().filter((e) => e.kind === 'EXTRA'));
+  protected readonly others = computed(() => this.expenses().filter((e) => e.kind === 'OTHER'));
+  protected readonly extrasTotal = computed(() => sum(this.extras()));
   protected readonly recurring = signal<RecurringExpense[]>([]);
   protected readonly recurringCost = computed(() => monthlyCost(this.recurring()));
   /** El recurrente que se está cambiando; `null` al apuntar un gasto nuevo. */
@@ -79,12 +92,10 @@ export class Budget {
   protected readonly busy = signal(false);
   protected readonly announcement = signal('');
 
-  /** Qué parte del presupuesto se ha gastado, para el anillo. Nunca pasa del 100 %. */
+  /** Qué parte se ha gastado de lo que hay para comida y productos, para el anillo. */
   protected readonly spentPercent = computed(() => {
     const d = this.data();
-    if (!d?.budget) return null;
-    const percent = Math.round((d.spent / d.budget) * 100);
-    return { used: Math.min(percent, 100), full: d.spent > d.budget };
+    return d?.budget ? { used: Math.round(this.used(d)), full: d.available! < 0 } : null;
   });
 
   /** Lo que falta en las cuentas porque no se sabe el importe. */
@@ -145,10 +156,15 @@ export class Budget {
     this.month.set(month >= this.currentMonth ? null : month);
   }
 
-  /** Parte gastada, de 0 a 100. */
-  protected used(share: BudgetShare): number {
-    if (share.spent === 0) return 0;
-    return share.budget ? Math.min((share.spent / share.budget) * 100, 100) : 100;
+  /** Lo gastado sin contar los fijos. */
+  protected daily(balance: Balance): number {
+    return balance.spendable === null ? balance.spent : balance.spendable - balance.available!;
+  }
+
+  /** Parte gastada de lo que queda tras los fijos, de 0 a 100. */
+  protected used(balance: Balance): number {
+    if (balance.spendable! <= 0) return balance.available! < 0 ? 100 : 0;
+    return Math.min((this.daily(balance) / balance.spendable!) * 100, 100);
   }
 
   protected openBudget(): void {
@@ -165,10 +181,18 @@ export class Budget {
     this.run(this.api.remove(this.spaceId()), this.budgetDialog(), 'Presupuesto quitado');
   }
 
-  protected openExpense(recurring: RecurringExpense | null = null): void {
+  protected openExpense(kind: NewExpense): void {
+    this.openExpenseForm(null, kind);
+  }
+
+  protected changeRecurring(recurring: RecurringExpense): void {
+    this.openExpenseForm(recurring);
+  }
+
+  private openExpenseForm(recurring: RecurringExpense | null, kind?: NewExpense): void {
     this.dialogProblem.set(null);
     this.changing.set(recurring);
-    this.expenseForm().reset(recurring);
+    this.expenseForm().reset(recurring, kind);
     this.expenseDialog().open();
   }
 
@@ -249,6 +273,10 @@ export class Budget {
       },
     });
   }
+}
+
+function sum(expenses: Expense[]): number {
+  return expenses.reduce((total, expense) => total + Math.round(expense.amount * 100), 0) / 100;
 }
 
 function things(count: number, name: string): string {

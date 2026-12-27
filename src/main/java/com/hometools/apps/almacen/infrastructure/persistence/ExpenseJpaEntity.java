@@ -1,9 +1,12 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
 import com.hometools.apps.almacen.domain.model.Expense;
+import com.hometools.apps.almacen.domain.model.ExpenseKind;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -36,6 +39,10 @@ class ExpenseJpaEntity {
     @Column(name = "spent_on", nullable = false)
     LocalDate spentOn;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    ExpenseKind kind;
+
     @Column(name = "created_at", nullable = false)
     Instant createdAt;
 
@@ -51,11 +58,12 @@ class ExpenseJpaEntity {
         this.amount = expense.amount();
         this.location = expense.location();
         this.spentOn = expense.spentOn();
+        this.kind = expense.kind();
         this.createdAt = expense.createdAt();
         this.receiptId = expense.receiptId();
     }
 
     Expense toDomain() {
-        return new Expense(id, spaceId, concept, amount, location, spentOn, createdAt, receiptId);
+        return new Expense(id, spaceId, concept, amount, location, spentOn, kind, createdAt, receiptId);
     }
 }

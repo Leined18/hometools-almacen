@@ -26,8 +26,6 @@ public class SpaceService {
     /** Una invitación recién creada. El código solo se conoce ahora: no se puede volver a consultar. */
     public record NewInvitation(InvitationCode code, Instant expiresAt) {}
 
-    static final int MAX_SPACES = 20;
-
     private static final Logger AUDIT = LoggerFactory.getLogger("audit");
 
     private final SpaceRepository spaces;
@@ -46,7 +44,7 @@ public class SpaceService {
 
     @Transactional
     public Membership create(String name, SpaceKind kind, String memberName, String userId) {
-        ensureRoomForAnotherSpace(userId);
+        access.requireRoomForAnotherSpace(userId);
         Space space = new Space(UUID.randomUUID(), name, kind, clock.instant());
         Member owner = newMember(space.id(), userId, memberName, MemberRole.OWNER);
         spaces.save(space);
@@ -90,7 +88,7 @@ public class SpaceService {
 
     @Transactional
     public Membership join(InvitationCode code, String memberName, String userId) {
-        ensureRoomForAnotherSpace(userId);
+        access.requireRoomForAnotherSpace(userId);
         UUID spaceId = spaces.consumeInvitation(code.hash(), clock.instant())
                 .orElseThrow(() -> new NotFoundException("El código no es válido, ya se usó o ha caducado"));
         spaces.lock(spaceId);
@@ -145,12 +143,6 @@ public class SpaceService {
         if (leaving.isOwner() && !anotherOwner) {
             throw new ConflictException(
                     "last-owner", "Debe quedar un propietario: nombra a otra persona o borra el espacio");
-        }
-    }
-
-    private void ensureRoomForAnotherSpace(String userId) {
-        if (spaces.findMemberships(userId).size() >= MAX_SPACES) {
-            throw new ConflictException("too-many-spaces", "Puedes estar como máximo en " + MAX_SPACES + " espacios");
         }
     }
 }

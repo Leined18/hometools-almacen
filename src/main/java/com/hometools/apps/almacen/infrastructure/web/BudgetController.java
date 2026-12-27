@@ -96,7 +96,13 @@ class BudgetController {
     ExpenseResponse addExpense(
             @PathVariable UUID spaceId, @Valid @RequestBody ExpenseRequest request, @AuthenticationPrincipal Jwt jwt) {
         return ExpenseResponse.from(service.addExpense(
-                spaceId, request.concept(), request.amount(), request.location(), request.spentOn(), jwt.getSubject()));
+                spaceId,
+                request.concept(),
+                request.amount(),
+                request.location(),
+                request.spentOn(),
+                request.kind(),
+                jwt.getSubject()));
     }
 
     @DeleteMapping("/expenses/{id}")

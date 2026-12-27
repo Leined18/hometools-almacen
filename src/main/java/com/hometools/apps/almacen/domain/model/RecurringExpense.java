@@ -47,7 +47,7 @@ public record RecurringExpense(
 
     /** El gasto de este cobro. */
     public Expense charge(UUID expenseId, Instant now) {
-        return new Expense(expenseId, spaceId, concept, amount, location, nextOn, now, null);
+        return new Expense(expenseId, spaceId, concept, amount, location, nextOn, ExpenseKind.FIXED, now, null);
     }
 
     /** El mismo gasto a la espera del cobro siguiente. */

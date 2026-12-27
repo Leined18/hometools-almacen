@@ -4,6 +4,7 @@ import com.hometools.apps.almacen.application.SpaceService.NewInvitation;
 import com.hometools.apps.almacen.domain.model.Member;
 import com.hometools.apps.almacen.domain.model.MemberRole;
 import com.hometools.apps.almacen.domain.model.Membership;
+import com.hometools.apps.almacen.domain.model.PersonKey;
 import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -60,11 +61,18 @@ public final class SpaceDtos {
             UUID id,
             String name,
             MemberRole role,
-            @Schema(description = "Eres tú") boolean me) {
+            @Schema(description = "Eres tú") boolean me,
+
+            @Schema(description = "La misma clave que da Administración en /api/v1/people")
+            String person) {
 
         public static MemberResponse from(Member member, String userId) {
             return new MemberResponse(
-                    member.id(), member.name(), member.role(), member.userId().equals(userId));
+                    member.id(),
+                    member.name(),
+                    member.role(),
+                    member.userId().equals(userId),
+                    PersonKey.of(member.userId()).value());
         }
     }
 

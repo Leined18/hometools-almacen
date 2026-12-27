@@ -23,6 +23,10 @@ import org.springframework.stereotype.Component;
 class ItemRepositoryAdapter implements ItemRepository {
 
     private static final Sort BY_NAME = Sort.by("searchText", "number");
+    /** Cada categoría junta y, al final, lo que no tiene. */
+    private static final Sort BY_CATEGORY =
+            Sort.by(Sort.Order.asc("category").nullsLast()).and(BY_NAME);
+
     private static final Sort BY_EXPIRY = Sort.by("nextExpiry").and(BY_NAME);
 
     private final ItemJpaRepository jpa;
@@ -61,7 +65,7 @@ class ItemRepositoryAdapter implements ItemRepository {
     public Page<Item> search(UUID spaceId, ItemSearch search, LocalDate expiryLimit) {
         var result = jpa.findAll(
                 ItemSpecifications.matching(spaceId, search, expiryLimit),
-                PageRequest.of(search.page(), search.size(), search.expiring() ? BY_EXPIRY : BY_NAME));
+                PageRequest.of(search.page(), search.size(), search.expiring() ? BY_EXPIRY : BY_CATEGORY));
         return new Page<>(toDomain(result.getContent()), search.page(), search.size(), result.getTotalElements());
     }
 

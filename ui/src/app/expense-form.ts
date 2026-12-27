@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ExpenseInput, RecurringExpense, RecurringExpenseInput } from './budget.api';
+import { ExpenseInput, ExpenseKind, RecurringExpense, RecurringExpenseInput } from './budget.api';
 import { UiProblem } from './problem';
 import { chargeDates, FREQUENCIES } from './recurring';
 import { today } from './shopping-list';
@@ -22,6 +22,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 const ONCE = '0';
+
+/** Con qué idea se abre: fijo empieza repitiéndose cada mes. */
+export type NewExpense = ExpenseKind;
 
 /** Un gasto que no viene de la lista: suelto, como una reparación, o que se repite, como el wifi. */
 @Component({
@@ -40,7 +43,7 @@ const ONCE = '0';
             formControlName="concept"
             maxlength="120"
             autocomplete="off"
-            placeholder="Fontanero"
+            [placeholder]="repeats() ? 'Wifi' : extra() ? 'Cena fuera' : 'Fontanero'"
             [attr.aria-invalid]="!!errorFor('concept')"
             aria-describedby="err-expense-concept"
           />
@@ -89,12 +92,18 @@ const ONCE = '0';
             }
           </select>
         </label>
+        @if (!repeats()) {
+          <label class="check field-wide">
+            <input type="checkbox" formControlName="extra" />
+            <span>Es un capricho o un extra, como comer fuera</span>
+          </label>
+        }
       </div>
       <p id="expense-repeats" class="repeats">
         @if (editing()) {
           El cambio vale desde el próximo cobro. Lo ya apuntado se queda como está.
         } @else if (repeats()) {
-          Cada vez que llegue su fecha se apuntará solo en los gastos del mes.
+          Se apuntará solo cada vez que llegue su fecha, y se resta del presupuesto antes que nada.
         }
       </p>
       <footer class="dialog-actions">
@@ -138,18 +147,22 @@ export class ExpenseForm {
     everyMonths: [ONCE],
     spentOn: [today(), Validators.required],
     location: [''],
+    extra: [false],
   });
 
   private readonly everyMonths = toSignal(this.form.controls.everyMonths.valueChanges, {
     initialValue: ONCE,
   });
   protected readonly repeats = computed(() => this.everyMonths() !== ONCE);
+  protected readonly extra = toSignal(this.form.controls.extra.valueChanges, {
+    initialValue: false,
+  });
   protected readonly dateLabel = computed(() =>
     this.editing() ? 'Próximo cobro' : this.repeats() ? 'Primer cobro' : 'Fecha',
   );
 
   /** Lo deja listo para apuntar uno nuevo o, si se indica, para cambiar uno que se repite. */
-  reset(editing: RecurringExpense | null = null): void {
+  reset(editing: RecurringExpense | null = null, kind: NewExpense = 'OTHER'): void {
     this.editing.set(editing);
     this.form.reset(
       editing
@@ -160,7 +173,11 @@ export class ExpenseForm {
             spentOn: editing.nextOn,
             location: editing.location ?? '',
           }
-        : { spentOn: today() },
+        : {
+            spentOn: today(),
+            everyMonths: kind === 'FIXED' ? '1' : ONCE,
+            extra: kind === 'EXTRA',
+          },
     );
     this.attempted.set(false);
   }
@@ -192,7 +209,7 @@ export class ExpenseForm {
     if (this.repeats()) {
       this.repeated.emit({ ...common, everyMonths: Number(v.everyMonths), nextOn: v.spentOn });
     } else {
-      this.submitted.emit({ ...common, spentOn: v.spentOn });
+      this.submitted.emit({ ...common, spentOn: v.spentOn, kind: v.extra ? 'EXTRA' : 'OTHER' });
     }
   }
 

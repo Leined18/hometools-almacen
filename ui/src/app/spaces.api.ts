@@ -19,10 +19,29 @@ export interface Member {
   name: string;
   role: MemberRole;
   me: boolean;
+  /** La misma clave que da Administración. */
+  person: string;
 }
 
 export interface Invitation {
   code: string;
+  expiresAt: string;
+}
+
+/** A una persona concreta, que aún no ha contestado. */
+export interface SentInvitation {
+  id: string;
+  person: string;
+  name: string;
+  expiresAt: string;
+}
+
+/** Me invitan a un espacio. */
+export interface ReceivedInvitation {
+  id: string;
+  space: string;
+  kind: SpaceKind;
+  invitedBy: string;
   expiresAt: string;
 }
 
@@ -67,6 +86,33 @@ export class SpacesApi {
 
   invite(spaceId: string): Observable<Invitation> {
     return this.http.post<Invitation>(`${this.base}/${spaceId}/invitations`, null);
+  }
+
+  sentInvitations(spaceId: string): Observable<SentInvitation[]> {
+    return this.http.get<SentInvitation[]>(`${this.base}/${spaceId}/person-invitations`);
+  }
+
+  invitePerson(spaceId: string, person: string, name: string): Observable<SentInvitation> {
+    return this.http.post<SentInvitation>(`${this.base}/${spaceId}/person-invitations`, {
+      person,
+      name,
+    });
+  }
+
+  cancelInvitation(spaceId: string, id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${spaceId}/person-invitations/${id}`);
+  }
+
+  receivedInvitations(): Observable<ReceivedInvitation[]> {
+    return this.http.get<ReceivedInvitation[]>('api/v1/invitations');
+  }
+
+  acceptInvitation(id: string, memberName: string): Observable<Space> {
+    return this.http.post<Space>(`api/v1/invitations/${id}/accept`, { memberName });
+  }
+
+  declineInvitation(id: string): Observable<void> {
+    return this.http.delete<void>(`api/v1/invitations/${id}`);
   }
 
   members(spaceId: string): Observable<Member[]> {

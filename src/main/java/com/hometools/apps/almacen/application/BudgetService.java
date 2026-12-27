@@ -3,6 +3,7 @@ package com.hometools.apps.almacen.application;
 import com.hometools.apps.almacen.domain.model.Budget;
 import com.hometools.apps.almacen.domain.model.DomainValidationException;
 import com.hometools.apps.almacen.domain.model.Expense;
+import com.hometools.apps.almacen.domain.model.ExpenseKind;
 import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.Place;
@@ -166,14 +167,26 @@ public class BudgetService {
         return expenses.findBetween(spaceId, month.atDay(1), month.plusMonths(1).atDay(1));
     }
 
-    /** @param spentOn {@code null} para hoy */
+    /**
+     * @param spentOn {@code null} para hoy
+     * @param kind    {@code null} si no es un capricho. Los fijos no se apuntan a mano: salen de los que se repiten
+     */
     @Transactional
     public Expense addExpense(
-            UUID spaceId, String concept, BigDecimal amount, String location, LocalDate spentOn, String userId) {
+            UUID spaceId,
+            String concept,
+            BigDecimal amount,
+            String location,
+            LocalDate spentOn,
+            ExpenseKind kind,
+            String userId) {
         access.requireMember(spaceId, userId);
         LocalDate today = due.today();
         if (spentOn != null && spentOn.isAfter(today)) {
             throw new DomainValidationException("spentOn", "La fecha no puede ser futura");
+        }
+        if (kind == ExpenseKind.FIXED) {
+            throw new DomainValidationException("kind", "Un gasto fijo se apunta como gasto que se repite");
         }
         Expense expense = new Expense(
                 UUID.randomUUID(),
@@ -182,6 +195,7 @@ public class BudgetService {
                 amount,
                 directory.resolve(spaceId, location),
                 spentOn == null ? today : spentOn,
+                kind,
                 clock.instant(),
                 null);
         expenses.save(expense);

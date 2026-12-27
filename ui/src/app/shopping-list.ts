@@ -1,6 +1,6 @@
 import { Priority, ShoppingEntry } from './shopping.api';
 
-export type ShoppingOrder = 'place' | 'priority' | 'date' | 'price';
+export type ShoppingOrder = 'category' | 'place' | 'priority' | 'date' | 'price';
 
 export interface ShoppingFilter {
   later: boolean;
@@ -11,7 +11,7 @@ export interface ShoppingFilter {
 }
 
 export interface ShoppingGroup {
-  /** `null` cuando la lista no va por lugares. */
+  /** `null` cuando la lista va seguida. */
   title: string | null;
   entries: ShoppingEntry[];
 }
@@ -29,6 +29,7 @@ const byPrice = (a: ShoppingEntry, b: ShoppingEntry) =>
   a.estimate === b.estimate ? 0 : (a.estimate ?? Infinity) - (b.estimate ?? Infinity);
 
 const ORDERS: Record<ShoppingOrder, ((a: ShoppingEntry, b: ShoppingEntry) => number)[]> = {
+  category: [byPriority, byDate, byName],
   place: [byPriority, byDate, byName],
   priority: [byPriority, byDate, byName],
   date: [byDate, byPriority, byName],
@@ -52,17 +53,21 @@ export function groupEntries(entries: ShoppingEntry[], order: ShoppingOrder): Sh
     }
     return 0;
   });
-  if (order !== 'place') {
+  if (order !== 'place' && order !== 'category') {
     return sorted.length ? [{ title: null, entries: sorted }] : [];
   }
+  const [of, none] =
+    order === 'place'
+      ? [(entry: ShoppingEntry) => entry.location, 'Sin lugar']
+      : [(entry: ShoppingEntry) => entry.category, 'Sin categoría'];
   const groups = new Map<string, ShoppingEntry[]>();
   for (const entry of sorted) {
-    const place = entry.location ?? '';
-    groups.set(place, [...(groups.get(place) ?? []), entry]);
+    const title = of(entry) ?? '';
+    groups.set(title, [...(groups.get(title) ?? []), entry]);
   }
   return [...groups]
     .sort(([a], [b]) => (a && b ? a.localeCompare(b, 'es') : a ? -1 : 1))
-    .map(([place, items]) => ({ title: place || 'Sin lugar', entries: items }));
+    .map(([title, items]) => ({ title: title || none, entries: items }));
 }
 
 /** Lo que suma la lista y cuántas cosas faltan por contar porque no tienen precio. */

@@ -9,8 +9,10 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { asKnown } from './categories';
 import { Facets } from './items.api';
 import { UiProblem } from './problem';
+import { QuickPicks } from './quick-picks';
 import { Priority, ShoppingEntry, ShoppingInput } from './shopping.api';
 import {
   INPUT_UNIT_KEYS,
@@ -28,7 +30,7 @@ import {
 /** Todos los datos de algo por comprar. */
 @Component({
   selector: 'ht-shopping-form',
-  imports: [ReactiveFormsModule],
+  imports: [QuickPicks, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-form.html',
 })
@@ -36,6 +38,8 @@ export class ShoppingForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
   readonly facets = input.required<Facets>();
+  /** Las que se ofrecen para elegir con un toque. */
+  readonly categories = input<string[]>([]);
   readonly editing = input(false);
   readonly submitted = output<ShoppingInput>();
   readonly removed = output<void>();
@@ -99,7 +103,7 @@ export class ShoppingForm {
     const v = this.form.getRawValue();
     this.submitted.emit({
       name: v.name.trim(),
-      category: v.category.trim() || null,
+      category: asKnown(v.category, this.categories()),
       location: v.location.trim() || null,
       quantity,
       unit: INPUT_UNITS[v.unit].unit,

@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, debounceTime, map, of, Subject, switchMap } from 'rxjs';
+import { categoriesToPick, groupByCategory } from './categories';
 import { Dialog } from './dialog';
 import { expiryLabel, isExpiring } from './expiry';
 import { Icon } from './icon';
@@ -67,6 +68,9 @@ export class Inventory {
 
   protected readonly query = signal(EMPTY_QUERY);
   protected readonly facets = signal(NO_FACETS);
+  protected readonly categories = computed(() =>
+    categoriesToPick(this.facets().categories, this.space().kind),
+  );
   protected readonly page = signal<PageOf<Item> | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly selected = signal<Item | null>(null);
@@ -85,6 +89,12 @@ export class Inventory {
   protected readonly filtered = computed(() => {
     const { q, category, location, unplaced, low, expiring } = this.query();
     return !!(q || category || location || unplaced || low || expiring);
+  });
+
+  /** Cada categoría aparte. Por fecha de caducidad van todos seguidos: ahí manda la urgencia. */
+  protected readonly groups = computed(() => {
+    const items = this.page()?.items ?? [];
+    return this.query().expiring ? [{ category: null, items }] : groupByCategory(items);
   });
 
   constructor() {

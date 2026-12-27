@@ -35,7 +35,12 @@ export function toneOf(text: string, count: number): number {
   return sum % count;
 }
 
-function fold(text: string): string {
+/** Iguales sin contar mayúsculas, tildes ni espacios alrededor. */
+export function sameText(a: string, b: string): boolean {
+  return fold(a).trim() === fold(b).trim();
+}
+
+export function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 

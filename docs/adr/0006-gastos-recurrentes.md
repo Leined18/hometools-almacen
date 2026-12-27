@@ -14,8 +14,10 @@ el presupuesto dice que queda más dinero del que hay.
   precio, los meses pasados no cambian.
 - **Se apunta al mirar las cuentas, no con una tarea programada.** Si el servidor estuvo apagado, se apuntan todos los
   que falten, cada uno en su fecha. Se hace con el espacio bloqueado: dos personas a la vez no lo apuntan dos veces.
-- **Lo que falta por cobrarse este mes se aparta** en la previsión, junto a la lista de compras. No cuenta como gastado
-  hasta su fecha.
+- **Lo del mes se aparta desde el día 1**, cobrado o por cobrar: lo que queda para comida y productos ya lo descuenta
+  (cambiado el 2026-12-27; antes solo se restaba en la previsión). Ver ADR-0003.
+- **El gasto que apunta se marca como fijo** (`FIXED`). Nadie puede marcarlo a mano. En los anteriores a ese cambio se
+  dedujo por el nombre: los que se llaman igual que un gasto recurrente.
 - **Cada 1, 2, 3, 6 o 12 meses.** Se guarda el día elegido: un cobro del 31 pasa por el 28 de febrero y vuelve al 31.
 - **El primer cobro es hoy o más adelante**, nunca un día pasado (pedido por Daniel el 2026-12-27; antes se admitían los
   de este mes). El recibo que ya llegó se apunta como gasto suelto.

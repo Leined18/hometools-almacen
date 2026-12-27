@@ -119,6 +119,6 @@ export class SpaceStart {
 }
 
 /** Auth0 usa el correo como nombre si no hay otro: no se propone, para no enseñarlo sin querer. */
-function displayName(name: string | null | undefined): string {
+export function displayName(name: string | null | undefined): string {
   return name && !name.includes('@') ? name : '';
 }
