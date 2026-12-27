@@ -1,0 +1,141 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { productsIn } from './barcode';
+import { BarcodeReader } from './barcode-reader';
+
+/** Entre lectura y lectura: rápido para la persona y tranquilo para la batería. */
+const PAUSE_MS = 150;
+/** Un código que sigue delante no se cuenta otra vez hasta que lleva este tiempo fuera. */
+const GONE_MS = 1500;
+
+/** La cámara en directo: avisa de cada producto que pasa por delante. Se enciende al crearse y se apaga al quitarse. */
+@Component({
+  selector: 'ht-barcode-camera',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <video #video muted playsinline aria-label="Lo que ve la cámara"></video>
+    <span class="guide" aria-hidden="true"></span>
+    @if (!ready()) {
+      <p class="waiting" role="status">Encendiendo la cámara…</p>
+    }
+  `,
+  styles: `
+    :host {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      border-radius: 16px;
+      background: #000;
+    }
+    video {
+      display: block;
+      width: 100%;
+      height: min(50vh, 420px);
+      object-fit: cover;
+    }
+    .guide {
+      position: absolute;
+      inset: 28% 12%;
+      border: 3px solid #fff;
+      border-radius: 14px;
+      box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
+    }
+    .waiting {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      color: #fff;
+    }
+  `,
+})
+export class BarcodeCamera {
+  /** El código de un producto. */
+  readonly found = output<string>();
+  /** No se puede usar; el texto dice por qué. */
+  readonly failed = output<string>();
+
+  private readonly codes = inject(BarcodeReader);
+  private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
+  protected readonly ready = signal(false);
+  private stream: MediaStream | null = null;
+  private stopped = false;
+  /** Cuándo se vio por última vez cada código. */
+  private readonly seen = new Map<string, number>();
+  /** Los de la lectura anterior: hasta verlo dos veces seguidas puede estar mal leído. */
+  private previous: string[] = [];
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stop());
+    afterNextRender(() => void this.start());
+  }
+
+  private async start(): Promise<void> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      this.stream = stream;
+      // Se cerró mientras se pedía permiso.
+      if (this.stopped) return this.stop();
+      const video = this.video().nativeElement;
+      video.srcObject = stream;
+      await video.play();
+      this.ready.set(true);
+      while (!this.stopped) {
+        this.report(productsIn(await this.codes.readFrame(video)));
+        await new Promise((next) => setTimeout(next, PAUSE_MS));
+      }
+    } catch (error) {
+      if (this.stopped) return;
+      console.error('No se pudo usar la cámara', error);
+      this.stop();
+      this.failed.emit(reasonOf(error));
+    }
+  }
+
+  private report(products: string[]): void {
+    if (this.stopped) return;
+    const now = Date.now();
+    for (const product of products) {
+      const last = this.seen.get(product);
+      if (last !== undefined && now - last < GONE_MS) {
+        this.seen.set(product, now);
+      } else if (this.previous.includes(product)) {
+        this.seen.set(product, now);
+        navigator.vibrate?.(80);
+        this.found.emit(product);
+      }
+    }
+    this.previous = products;
+  }
+
+  private stop(): void {
+    this.stopped = true;
+    this.stream?.getTracks().forEach((track) => track.stop());
+    this.stream = null;
+  }
+}
+
+function reasonOf(error: unknown): string {
+  switch ((error as { name?: string } | null)?.name) {
+    case 'NotAllowedError':
+      return 'La cámara está bloqueada. Dale permiso en el candado de la barra de direcciones, o elige una foto.';
+    case 'NotFoundError':
+      return 'No se ha encontrado ninguna cámara. Puedes elegir una foto.';
+    case 'NotReadableError':
+      return 'Otra aplicación está usando la cámara. Ciérrala, o elige una foto.';
+    default:
+      return 'Aquí no se puede usar la cámara en directo. Puedes elegir una foto.';
+  }
+}

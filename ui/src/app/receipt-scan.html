@@ -6,8 +6,8 @@
         código. Se leen sus compras y las revisas antes de guardar.
       </p>
       <p>
-        <strong>Productos sueltos:</strong> haz una foto al código de barras de cada uno. Se apunta
-        solo y, si es nuevo, la próxima vez ya se reconoce.
+        <strong>Productos sueltos:</strong> pasa su código de barras por delante de la cámara. Se
+        apuntan solos y, si alguno es nuevo, la próxima vez ya se reconoce.
       </p>
       @if (problem(); as message) {
         <p class="alert alert-error" role="alert">{{ message }}</p>
@@ -16,7 +16,9 @@
         <button type="button" class="button button-ghost" (click)="writeByHand()">
           Escribirlo a mano
         </button>
-        <ng-container [ngTemplateOutlet]="products" />
+        <button type="button" class="button button-ghost" (click)="openCamera()">
+          <ht-icon name="barcode" /> Escanear productos
+        </button>
         <label class="button button-primary pick">
           <input
             type="file"
@@ -31,6 +33,36 @@
         La lectura es gratis y se hace en tu dispositivo, sin enviar la foto a nadie. El nombre de
         un producto nuevo se busca por su número en Open Food Facts, un catálogo público.
       </p>
+    }
+    @case ('camera') {
+      @if (cameraProblem(); as message) {
+        <p class="alert alert-warning" role="alert">{{ message }}</p>
+      } @else {
+        <ht-barcode-camera (found)="scanned($event)" (failed)="cameraProblem.set($event)" />
+        <p class="field-hint">
+          Pon el código dentro del recuadro. Para sumar otro igual, apártalo y vuelve a pasarlo.
+        </p>
+      }
+      <p class="notice" role="status">{{ notice() }}</p>
+      @if (problem(); as message) {
+        <p class="alert alert-error" role="alert">{{ message }}</p>
+      }
+      <footer class="dialog-actions">
+        <label class="button button-ghost pick">
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            class="ht-visually-hidden"
+            [disabled]="scanning()"
+            (change)="chooseProducts($event)"
+          />
+          {{ scanning() ? 'Leyendo…' : 'Elegir una foto' }}
+        </label>
+        <button type="button" class="button button-primary" (click)="leaveCamera()">
+          {{ rows().length > 0 ? 'Revisar lo escaneado' : 'Volver' }}
+        </button>
+      </footer>
     }
     @case ('reading') {
       <div class="placeholder" role="status">
@@ -185,7 +217,9 @@
           <button type="button" class="button button-ghost button-sm" (click)="addRow()">
             <ht-icon name="plus" /> Añadir línea
           </button>
-          <ng-container [ngTemplateOutlet]="products" />
+          <button type="button" class="button button-ghost button-sm" (click)="openCamera()">
+            <ht-icon name="barcode" /> Escanear productos
+          </button>
         </p>
         <p class="notice" role="status">{{ notice() }}</p>
 
@@ -239,18 +273,4 @@
       </footer>
     }
   }
-
-  <ng-template #products>
-    <label class="button button-ghost pick" [class.button-sm]="step() === 'review'">
-      <input
-        type="file"
-        accept="image/*"
-        multiple
-        class="ht-visually-hidden"
-        [disabled]="scanning()"
-        (change)="chooseProducts($event)"
-      />
-      <ht-icon name="barcode" /> {{ scanning() ? 'Leyendo…' : 'Código de un producto' }}
-    </label>
-  </ng-template>
 </ht-dialog>
