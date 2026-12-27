@@ -65,9 +65,30 @@ class BudgetTest {
                 null);
 
         assertThat(summary.balance().upcoming()).isEqualByComparingTo("45");
-        assertBalance(summary.balance(), "400", "20", "380", "330");
-        assertBalance(summary.shares().get(0).balance(), "200", "0", "200", "180");
-        assertBalance(summary.shares().get(1).balance(), "200", "20", "180", "150");
+        assertBalance(summary.balance(), "400", "20", "335", "330");
+        assertBalance(summary.shares().get(0).balance(), "200", "0", "185", "180");
+        assertBalance(summary.shares().get(1).balance(), "200", "20", "150", "150");
+    }
+
+    /** 400 € con 60 € de fijos, la mitad ya cobrados: hay 340 € para comida y productos, cobrados o no. */
+    @Test
+    void fixedExpensesComeOffTheBudgetFirst() {
+        MonthSummary summary = MonthSummary.of(
+                YearMonth.of(2026, 12),
+                budget("400", Map.of(KITCHEN.id(), 50)),
+                List.of(KITCHEN),
+                List.of(new Spending("Cocina", new BigDecimal("50"), new BigDecimal("30"), 0), spending(null, "80", 0)),
+                List.of(recurring(null, "30")),
+                List.of(),
+                null);
+
+        assertThat(summary.balance().fixed()).isEqualByComparingTo("60");
+        assertThat(summary.balance().spendable()).isEqualByComparingTo("340");
+        assertBalance(summary.balance(), "400", "130", "240", "240");
+        assertThat(summary.shares().get(0).balance().spendable()).isEqualByComparingTo("170");
+        assertBalance(summary.shares().get(0).balance(), "200", "50", "150", "150");
+        assertThat(summary.shares().get(1).balance().spendable()).isEqualByComparingTo("170");
+        assertBalance(summary.shares().get(1).balance(), "200", "80", "90", "90");
     }
 
     @Test

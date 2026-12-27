@@ -53,42 +53,55 @@
       </div>
     }
     <dl class="figures">
-      <div>
-        <dt>Gastado</dt>
-        <dd>{{ d.spent | currency: 'EUR' }}</dd>
-        @if (d.budget !== null) {
-          <dd class="note">de {{ d.budget | currency: 'EUR' }}</dd>
-        }
-      </div>
-      @if (d.available !== null && d.afterList !== null) {
+      @if (d.spendable !== null && d.available !== null && d.afterList !== null) {
         <div>
-          <dt>Disponible</dt>
+          <dt>Para comida y productos</dt>
+          <dd [class.over]="d.spendable < 0">{{ d.spendable | currency: 'EUR' }}</dd>
+          <dd class="note">
+            {{ d.budget | currency: 'EUR' }}
+            @if (d.fixed > 0) {
+              menos {{ d.fixed | currency: 'EUR' }} de gastos fijos
+            } @else {
+              al mes, sin gastos fijos
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Gastado</dt>
+          <dd>{{ daily(d) | currency: 'EUR' }}</dd>
+          @if (d.fixed > 0) {
+            <dd class="note">Sin contar los fijos</dd>
+          }
+        </div>
+        <div>
+          <dt>Te queda</dt>
           <dd [class.over]="d.available < 0">{{ d.available | currency: 'EUR' }}</dd>
           @if (d.available < 0) {
             <dd class="note">Te has pasado</dd>
           }
         </div>
         <div>
-          <dt>{{ d.upcoming > 0 ? 'Con lo que falta por pagar' : 'Si compras toda la lista' }}</dt>
+          <dt>Si compras toda la lista</dt>
           <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
           <dd class="note">
-            @if (d.afterList < 0) {
-              No llega: la
-            } @else {
-              La
-            }
-            lista suma {{ d.listed | currency: 'EUR' }}
-            @if (d.upcoming > 0) {
-              y los gastos recurrentes, {{ d.upcoming | currency: 'EUR' }}
-            }
+            {{ d.afterList < 0 ? 'No llega: la' : 'La' }} lista suma
+            {{ d.listed | currency: 'EUR' }}
           </dd>
+        </div>
+      } @else {
+        <div>
+          <dt>Gastado</dt>
+          <dd>{{ d.spent | currency: 'EUR' }}</dd>
+          @if (d.fixed > d.upcoming) {
+            <dd class="note">{{ d.fixed - d.upcoming | currency: 'EUR' }} son gastos fijos</dd>
+          }
         </div>
       }
       @if (d.average !== null) {
         <div>
           <dt>Media al mes</dt>
           <dd>{{ d.average | currency: 'EUR' }}</dd>
-          <dd class="note">Últimos meses completos</dd>
+          <dd class="note">Últimos meses, con los fijos</dd>
         </div>
       }
     </dl>
@@ -109,17 +122,21 @@
                 <ht-icon [name]="share.name ? pictogram(share.name) : 'people'" />
                 {{ share.name ?? 'Común' }}
               </strong>
-              <small>{{ share.percentage }} % · {{ share.budget | currency: 'EUR' }}</small>
+              <small>
+                {{ share.percentage }} % · {{ share.budget | currency: 'EUR' }}
+                @if (share.fixed > 0) {
+                  · {{ share.fixed | currency: 'EUR' }} fijos
+                }
+              </small>
             </span>
             <span class="amounts">
               <span [class.over]="share.available! < 0">
                 {{ share.available! < 0 ? 'Faltan' : 'Quedan' }}
                 {{ abs(share.available!) | currency: 'EUR' }}
               </span>
-              @if (share.listed + share.upcoming > 0) {
+              @if (share.listed > 0) {
                 <small [class.over]="share.afterList! < 0">
-                  {{ share.afterList | currency: 'EUR' }}
-                  {{ share.upcoming > 0 ? 'con lo que falta por pagar' : 'con la lista' }}
+                  {{ share.afterList | currency: 'EUR' }} con la lista
                 </small>
               }
             </span>
@@ -158,78 +175,22 @@
     </section>
   }
 
-  <section aria-labelledby="expenses-title">
+  <section aria-labelledby="fixed-title">
     <div class="section-head">
-      <h4 id="expenses-title">Otros gastos</h4>
-      <button type="button" class="button button-ghost" (click)="openExpense()">
-        Apuntar gasto
-      </button>
-    </div>
-    @if (expenses().length === 0) {
-      <p class="hint">
-        Aquí van los que no vienen de la lista de compras: una reparación o los que se repiten, como
-        el wifi o el teléfono.
-      </p>
-    } @else {
-      <ul class="list">
-        @for (expense of expenses(); track expense.id) {
-          <li>
-            <span class="name">
-              <strong>{{ expense.concept }}</strong>
-              <small>
-                {{ expense.spentOn | date: 'd/M/y' }}
-                @if (expense.location) {
-                  · {{ expense.location }}
-                }
-              </small>
-            </span>
-            <span class="money">{{ expense.amount | currency: 'EUR' }}</span>
-            @if (deleting() === expense.id) {
-              <button
-                type="button"
-                class="button button-danger button-sm"
-                [disabled]="busy()"
-                (click)="removeExpense(expense)"
-              >
-                Sí, borrar
-              </button>
-              <button
-                type="button"
-                class="button button-ghost button-sm"
-                (click)="deleting.set(null)"
-              >
-                No
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="button button-ghost button-sm"
-                [attr.aria-label]="
-                  (expense.receiptId ? 'Ver' : 'Añadir') + ' el tique de ' + expense.concept
-                "
-                (click)="openReceipt(expense)"
-              >
-                {{ expense.receiptId ? 'Ver tique' : 'Añadir tique' }}
-              </button>
-              <button
-                type="button"
-                class="button button-danger-ghost button-sm"
-                [attr.aria-label]="'Borrar el gasto ' + expense.concept"
-                (click)="deleting.set(expense.id)"
-              >
-                Borrar
-              </button>
-            }
-          </li>
+      <h4 id="fixed-title">
+        Gastos fijos
+        @if (d.fixed > 0) {
+          <span class="total">{{ d.fixed | currency: 'EUR' }}</span>
         }
-      </ul>
-    }
+      </h4>
+      @if (isCurrent()) {
+        <button type="button" class="button button-ghost" (click)="openExpense('FIXED')">
+          Añadir gasto fijo
+        </button>
+      }
+    </div>
     @if (isCurrent() && recurring().length > 0) {
-      <div class="section-head recurring-head">
-        <h5 id="recurring-title">Se repiten</h5>
-        <span class="hint">{{ recurringCost() | currency: 'EUR' }} al mes de media</span>
-      </div>
-      <ul class="list" aria-labelledby="recurring-title">
+      <ul class="list" aria-label="Se repiten">
         @for (expense of recurring(); track expense.id) {
           <li>
             <span class="name">
@@ -262,15 +223,15 @@
               <button
                 type="button"
                 class="button button-ghost button-sm"
-                [attr.aria-label]="'Cambiar el gasto recurrente ' + expense.concept"
-                (click)="openExpense(expense)"
+                [attr.aria-label]="'Cambiar el gasto fijo ' + expense.concept"
+                (click)="changeRecurring(expense)"
               >
                 Cambiar
               </button>
               <button
                 type="button"
                 class="button button-danger-ghost button-sm"
-                [attr.aria-label]="'Quitar el gasto recurrente ' + expense.concept"
+                [attr.aria-label]="'Quitar el gasto fijo ' + expense.concept"
                 (click)="deleting.set(expense.id)"
               >
                 Quitar
@@ -279,11 +240,119 @@
           </li>
         }
       </ul>
+      <p class="hint">{{ recurringCost() | currency: 'EUR' }} al mes de media.</p>
+    } @else if (charged().length === 0) {
+      <p class="hint">
+        @if (isCurrent()) {
+          El alquiler, el wifi, el teléfono… Se apuntan solos en su fecha y se restan del
+          presupuesto antes que nada.
+        } @else {
+          No hubo ninguno.
+        }
+      </p>
     }
-    @if (expenseProblem(); as message) {
-      <p class="alert alert-error" role="alert">{{ message }}</p>
+    @if (charged().length > 0) {
+      <h5 id="charged-title">Ya cobrados este mes</h5>
+      <ul class="list" aria-labelledby="charged-title">
+        @for (expense of charged(); track expense.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: expense }" />
+        }
+      </ul>
     }
   </section>
+
+  <section aria-labelledby="extras-title">
+    <div class="section-head">
+      <h4 id="extras-title">
+        Caprichos y extras
+        @if (extras().length > 0) {
+          <span class="total">{{ extrasTotal() | currency: 'EUR' }}</span>
+        }
+      </h4>
+      <button type="button" class="button button-ghost" (click)="openExpense('EXTRA')">
+        Apuntar capricho
+      </button>
+    </div>
+    @if (extras().length === 0) {
+      <p class="hint">Comer fuera, salir, un regalo… Aquí verás cuánto se va en ello cada mes.</p>
+    } @else {
+      <ul class="list" aria-labelledby="extras-title">
+        @for (expense of extras(); track expense.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: expense }" />
+        }
+      </ul>
+    }
+  </section>
+
+  <section aria-labelledby="expenses-title">
+    <div class="section-head">
+      <h4 id="expenses-title">Otros gastos</h4>
+      <button type="button" class="button button-ghost" (click)="openExpense('OTHER')">
+        Apuntar gasto
+      </button>
+    </div>
+    @if (others().length === 0) {
+      <p class="hint">Los demás que no vienen de la lista de compras, como una reparación.</p>
+    } @else {
+      <ul class="list" aria-labelledby="expenses-title">
+        @for (expense of others(); track expense.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: expense }" />
+        }
+      </ul>
+    }
+  </section>
+
+  @if (expenseProblem(); as message) {
+    <p class="alert alert-error" role="alert">{{ message }}</p>
+  }
+
+  <!-- El mismo renglón en los tres apartados. -->
+  <ng-template #row let-expense>
+    <li>
+      <span class="name">
+        <strong>{{ expense.concept }}</strong>
+        <small>
+          {{ expense.spentOn | date: 'd/M/y' }}
+          @if (expense.location) {
+            · {{ expense.location }}
+          }
+        </small>
+      </span>
+      <span class="money">{{ expense.amount | currency: 'EUR' }}</span>
+      @if (deleting() === expense.id) {
+        <button
+          type="button"
+          class="button button-danger button-sm"
+          [disabled]="busy()"
+          (click)="removeExpense(expense)"
+        >
+          Sí, borrar
+        </button>
+        <button type="button" class="button button-ghost button-sm" (click)="deleting.set(null)">
+          No
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="button button-ghost button-sm"
+          [attr.aria-label]="
+            (expense.receiptId ? 'Ver' : 'Añadir') + ' el tique de ' + expense.concept
+          "
+          (click)="openReceipt(expense)"
+        >
+          {{ expense.receiptId ? 'Ver tique' : 'Añadir tique' }}
+        </button>
+        <button
+          type="button"
+          class="button button-danger-ghost button-sm"
+          [attr.aria-label]="'Borrar el gasto ' + expense.concept"
+          (click)="deleting.set(expense.id)"
+        >
+          Borrar
+        </button>
+      }
+    </li>
+  </ng-template>
 } @else {
   <div class="placeholder" role="status">
     <span class="spinner" aria-hidden="true"></span>
@@ -308,7 +377,7 @@
 
 <ht-receipt-dialog [spaceId]="space().id" (changed)="receiptChanged($event)" />
 
-<ht-dialog #expenseDialog [heading]="changing() ? 'Cambiar gasto recurrente' : 'Apuntar un gasto'">
+<ht-dialog #expenseDialog [heading]="changing() ? 'Cambiar gasto fijo' : 'Apuntar un gasto'">
   <ht-expense-form
     [places]="places()"
     [busy]="busy()"

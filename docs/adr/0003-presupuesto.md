@@ -20,6 +20,10 @@ por lugares. Las compras y sus importes ya están en Almacén.
 - **El gasto se une al lugar por su nombre**, como el resto de la app. Al renombrar o juntar lugares, lo gastado los
   sigue; al borrar uno sin destino, pasa a lo común.
 - **El mes es el de la casa** (`HOMETOOLS_TIME_ZONE`), no el de UTC: una compra a las 00:30 del día 1 es del mes nuevo.
+- **Los gastos fijos se restan primero** (pedido por Daniel el 2026-12-27). «Para comida y productos» es el presupuesto
+  menos los recurrentes del mes, cobrados o no; «Gastado» y «Te queda» se miden contra esa cifra. El reparto por
+  lugares sigue saliendo del importe completo.
+- **Un gasto suelto puede ser un capricho o extra**, como comer fuera. Va en su propio apartado y cuenta como gastado.
 - **La media usa los tres meses completos anteriores**, sin contar los que hubo antes del primer gasto.
 
 ## Consecuencias

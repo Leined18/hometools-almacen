@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Observable } from 'rxjs';
+import { PersonInvite } from './person-invite';
 import { toUiProblem } from './problem';
 import { Invitation, Member, MemberRole, Space, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
@@ -16,7 +17,7 @@ import { SpacesStore } from './spaces.store';
 /** Quién está en el espacio. Los propietarios invitan, nombran propietarios y sacan a gente. */
 @Component({
   selector: 'ht-space-members',
-  imports: [DatePipe],
+  imports: [DatePipe, PersonInvite],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>Personas</h3>
@@ -63,6 +64,8 @@ import { SpacesStore } from './spaces.store';
     </ul>
 
     @if (owner()) {
+      <h3 class="invite-title">Invitar a alguien</h3>
+      <ht-person-invite [spaceId]="space().id" [members]="members()" />
       @if (invitation(); as i) {
         <div class="invitation" role="status">
           <p>
@@ -75,12 +78,18 @@ import { SpacesStore } from './spaces.store';
         </div>
       } @else {
         <button type="button" class="button button-ghost" (click)="invite()">
-          Invitar a alguien
+          Invitar con un código
         </button>
       }
       <p class="field-hint">
-        La persona invitada también necesita el rol Hogar en su cuenta de VitaTools.
+        En la lista salen quienes ya tienen acceso a HomeTools. Verán la invitación al abrir
+        Almacén. Con un código, la persona también necesita ese acceso: puede pedirlo al entrar.
       </p>
+    }
+  `,
+  styles: `
+    .invite-title {
+      margin: 20px 0 10px;
     }
   `,
 })

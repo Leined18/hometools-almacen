@@ -108,65 +108,72 @@
         <button type="button" class="link" (click)="clearFilters(search)">Quitar filtros</button>
       }
     </p>
-    <ul class="items">
-      @for (item of p.items; track item.id) {
-        <li class="item">
-          <button type="button" class="item-open" (click)="open(item)">
-            <span class="tile" [attr.data-tone]="tone(item.category ?? item.name)">
-              <ht-icon [name]="pictogram(item.name, item.category, item.location)" />
-            </span>
-            <span class="item-text">
-              <span class="item-name">{{ item.name }}</span>
-              <span class="item-place">
-                {{ item.location ?? 'Sin colocar' }}
-                @if (item.category) {
-                  · {{ item.category }}
-                }
-              </span>
-              <span class="item-chips">
-                @if (item.low) {
-                  <span class="chip chip-low">Queda poco</span>
-                }
-                @if (
-                  item.expiries.length > 0 && expiryLabel(item.expiries[0].expiresOn);
-                  as label
-                ) {
-                  <span class="chip chip-low">{{ label }}</span>
-                }
-              </span>
-            </span>
-          </button>
-          <div class="stepper" role="group" [attr.aria-label]="'Cantidad de ' + item.name">
-            <button
-              type="button"
-              [attr.aria-label]="
-                item.unit === 'UNIT'
-                  ? 'Quitar uno'
-                  : 'Quitar 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
-              "
-              [disabled]="item.quantity === 0"
-              (click)="step(item, -1)"
-            >
-              −
-            </button>
-            <output>{{
-              item.unit === 'UNIT' ? item.quantity : quantity(item.quantity, item.unit)
-            }}</output>
-            <button
-              type="button"
-              [attr.aria-label]="
-                item.unit === 'UNIT'
-                  ? 'Añadir uno'
-                  : 'Añadir 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
-              "
-              (click)="step(item, 1)"
-            >
-              +
-            </button>
-          </div>
-        </li>
+    @for (group of groups(); track group.category) {
+      @if (group.category || groups().length > 1) {
+        <h3 class="group-title">
+          <ht-icon [name]="pictogram(group.category)" /> {{ group.category ?? 'Sin categoría' }}
+        </h3>
       }
-    </ul>
+      <ul class="items">
+        @for (item of group.items; track item.id) {
+          <li class="item">
+            <button type="button" class="item-open" (click)="open(item)">
+              <span class="tile" [attr.data-tone]="tone(item.category ?? item.name)">
+                <ht-icon [name]="pictogram(item.name, item.category, item.location)" />
+              </span>
+              <span class="item-text">
+                <span class="item-name">{{ item.name }}</span>
+                <span class="item-place">
+                  {{ item.location ?? 'Sin colocar' }}
+                  @if (item.category && query().expiring) {
+                    · {{ item.category }}
+                  }
+                </span>
+                <span class="item-chips">
+                  @if (item.low) {
+                    <span class="chip chip-low">Queda poco</span>
+                  }
+                  @if (
+                    item.expiries.length > 0 && expiryLabel(item.expiries[0].expiresOn);
+                    as label
+                  ) {
+                    <span class="chip chip-low">{{ label }}</span>
+                  }
+                </span>
+              </span>
+            </button>
+            <div class="stepper" role="group" [attr.aria-label]="'Cantidad de ' + item.name">
+              <button
+                type="button"
+                [attr.aria-label]="
+                  item.unit === 'UNIT'
+                    ? 'Quitar uno'
+                    : 'Quitar 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
+                "
+                [disabled]="item.quantity === 0"
+                (click)="step(item, -1)"
+              >
+                −
+              </button>
+              <output>{{
+                item.unit === 'UNIT' ? item.quantity : quantity(item.quantity, item.unit)
+              }}</output>
+              <button
+                type="button"
+                [attr.aria-label]="
+                  item.unit === 'UNIT'
+                    ? 'Añadir uno'
+                    : 'Añadir 100 ' + (item.unit === 'GRAM' ? 'g' : 'ml')
+                "
+                (click)="step(item, 1)"
+              >
+                +
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
     @if (p.totalPages > 1) {
       <nav class="pager" aria-label="Paginación">
         <button
@@ -225,6 +232,7 @@
     [busy]="busy()"
     [problem]="dialogProblem()"
     [facets]="facets()"
+    [categories]="categories()"
     [fields]="fields()"
     (submitted)="save($event)"
     (cancelled)="formDialog.close()"

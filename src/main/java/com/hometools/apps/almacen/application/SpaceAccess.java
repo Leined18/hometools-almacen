@@ -7,6 +7,8 @@ import java.util.UUID;
 /** La única puerta a los datos de un espacio: todos los casos de uso pasan por aquí. */
 class SpaceAccess {
 
+    static final int MAX_SPACES = 20;
+
     private final SpaceRepository spaces;
 
     SpaceAccess(SpaceRepository spaces) {
@@ -24,5 +26,11 @@ class SpaceAccess {
             throw new OwnerRequiredException();
         }
         return membership;
+    }
+
+    void requireRoomForAnotherSpace(String userId) {
+        if (spaces.findMemberships(userId).size() >= MAX_SPACES) {
+            throw new ConflictException("too-many-spaces", "Puedes estar como máximo en " + MAX_SPACES + " espacios");
+        }
     }
 }

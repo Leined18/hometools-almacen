@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.domain.model.Barcode;
+import com.hometools.apps.almacen.domain.model.PersonKey;
 import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
@@ -144,6 +145,9 @@ class AlmacenApiTest {
             delete(space),
             delete(member),
             post(space + "/invitations"),
+            get(space + "/person-invitations"),
+            json(post(space + "/person-invitations"), "{\"person\": \"%s\", \"name\": \"X\"}".formatted(key("luis"))),
+            delete(space + "/person-invitations/" + UUID.randomUUID()),
             json(post(space + "/items"), DRILL),
             json(put(item), DRILL),
             json(post(item + "/quantity"), "{\"delta\": 1}"),
@@ -177,6 +181,56 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].me").value(true))
                 .andExpect(jsonPath("$[0].userId").doesNotExist());
+    }
+
+    @Test
+    void anInvitedPersonGetsInOnlyIfTheyAccept() throws Exception {
+        String invitation = invitePerson("luis");
+        invitePerson("luis", "Luis")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://hometools.org/problems/already-invited"));
+        as("luis", get(SPACES)).andExpect(jsonPath("$", hasSize(0)));
+        as("luis", get("/api/v1/invitations"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].space").value("Mi casa"))
+                .andExpect(jsonPath("$[0].invitedBy").value("Ana"));
+
+        // Para otra persona no existe.
+        String accept = "/api/v1/invitations/" + invitation + "/accept";
+        as("eva", get("/api/v1/invitations")).andExpect(jsonPath("$", hasSize(0)));
+        as("eva", json(post(accept), "{\"memberName\": \"Eva\"}")).andExpect(status().isNotFound());
+        as("eva", delete("/api/v1/invitations/" + invitation)).andExpect(status().isNotFound());
+
+        as("luis", json(post(accept), "{\"memberName\": \"Luis\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+        as("luis", json(post(accept), "{\"memberName\": \"Luis\"}")).andExpect(status().isNotFound());
+        as("ana", get(space + "/members")).andExpect(jsonPath("$[1].person").value(key("luis")));
+        as("ana", get(space + "/person-invitations")).andExpect(jsonPath("$", hasSize(0)));
+        as("luis", get(space + "/person-invitations")).andExpect(status().isForbidden());
+        invitePerson("luis", "Luis").andExpect(status().isConflict());
+    }
+
+    @Test
+    void anInvitationToAPersonCanBeDeclinedCancelledOrExpire() throws Exception {
+        as("luis", delete("/api/v1/invitations/" + invitePerson("luis"))).andExpect(status().isNoContent());
+        as("ana", get(space + "/person-invitations")).andExpect(jsonPath("$", hasSize(0)));
+
+        as("ana", delete(space + "/person-invitations/" + invitePerson("luis"))).andExpect(status().isNoContent());
+        as("luis", get("/api/v1/invitations")).andExpect(jsonPath("$", hasSize(0)));
+
+        String old = invitePerson("luis");
+        jdbc.update(
+                "UPDATE person_invitation SET expires_at = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)));
+        as("luis", get("/api/v1/invitations")).andExpect(jsonPath("$", hasSize(0)));
+        as("luis", json(post("/api/v1/invitations/" + old + "/accept"), "{\"memberName\": \"Luis\"}"))
+                .andExpect(status().isNotFound());
+        invitePerson("luis", "Luis").andExpect(status().isCreated());
+
+        as("ana", json(post(space + "/person-invitations"), "{\"person\": \"auth0|luis\", \"name\": \"Luis\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.person").exists());
     }
 
     @Test
@@ -274,7 +328,8 @@ class AlmacenApiTest {
         createItem("{\"name\": \"Jamón\", \"category\": \"Despensa\", \"quantity\": 0, \"minQuantity\": 1}");
         createItem("{\"name\": \"Ámbar 100%\", \"quantity\": 1}");
 
-        assertFound("", "Ámbar 100%", "Jamón", "Taladro");
+        // Por categoría y, al final, lo que no tiene.
+        assertFound("", "Jamón", "Taladro", "Ámbar 100%");
         assertFound("q=jamon", "Jamón");
         assertFound("q=ESTANTERIA taladro", "Taladro");
         assertFound("q=100%", "Ámbar 100%");
@@ -282,13 +337,15 @@ class AlmacenApiTest {
         assertFound("category=herramientas", "Taladro");
         assertFound("location=garaje, estantería 2", "Taladro");
         assertFound("low=true", "Jamón");
-        assertFound("unplaced=true", "Ámbar 100%", "Jamón");
-        assertFound("size=2&page=1", "Taladro");
+        assertFound("unplaced=true", "Jamón", "Ámbar 100%");
+        assertFound("size=2&page=1", "Ámbar 100%");
         as("ana", get(space + "/items").param("size", "500")).andExpect(status().isBadRequest());
 
+        // Las de la lista de compras también se ofrecen, sin repetir.
+        addToList("{\"name\": \"Champú\", \"category\": \"Higiene\"}");
+        addToList("{\"name\": \"Pan\", \"category\": \"Despensa\"}");
         as("ana", get(space + "/facets"))
-                .andExpect(jsonPath("$.categories[0]").value("Despensa"))
-                .andExpect(jsonPath("$.categories[1]").value("Herramientas"))
+                .andExpect(jsonPath("$.categories", contains("Despensa", "Herramientas", "Higiene")))
                 .andExpect(jsonPath("$.locations", hasSize(1)))
                 .andExpect(jsonPath("$.lowCount").value(1));
     }
@@ -319,7 +376,7 @@ class AlmacenApiTest {
         as("ana", get(space + "/shopping")).andExpect(jsonPath("$[0].location").value("Cocina"));
 
         as("ana", delete(space + "/places/" + kitchen)).andExpect(status().isNoContent());
-        assertFound("unplaced=true", "Sal", "Taladro");
+        assertFound("unplaced=true", "Taladro", "Sal");
         as("ana", get(space + "/places")).andExpect(jsonPath("$", hasSize(0)));
     }
 
@@ -707,6 +764,9 @@ class AlmacenApiTest {
         }
         as("ana", get(space + "/budget"))
                 .andExpect(jsonPath("$.spent").value(30.0))
+                .andExpect(jsonPath("$.fixed").value(30.0))
+                .andExpect(jsonPath("$.spendable").value(70.0))
+                .andExpect(jsonPath("$.available").value(70.0))
                 .andExpect(jsonPath("$.upcoming").value(0));
 
         // El servidor estuvo apagado: al volver se apuntan los dos meses que faltan, cada uno en su fecha.
@@ -722,6 +782,21 @@ class AlmacenApiTest {
         as("ana", delete("/api/v1/recurring-expenses/" + wifi)).andExpect(status().isNoContent());
         as("ana", get(space + "/recurring-expenses")).andExpect(jsonPath("$", hasSize(0)));
         as("ana", get(space + "/expenses")).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void treatsAreMarkedAndFixedOnesOnlyComeFromTheRecurring() throws Exception {
+        addRecurring(30, 1, LocalDate.now(HOME));
+        addExpense("{\"concept\": \"Cena\", \"amount\": 25, \"kind\": \"EXTRA\"}");
+        addExpense("{\"concept\": \"Fontanero\", \"amount\": 60}");
+
+        as("ana", get(space + "/expenses"))
+                .andExpect(jsonPath("$[?(@.concept == 'Wifi')].kind").value("FIXED"))
+                .andExpect(jsonPath("$[?(@.concept == 'Cena')].kind").value("EXTRA"))
+                .andExpect(jsonPath("$[?(@.concept == 'Fontanero')].kind").value("OTHER"));
+        as("ana", json(post(space + "/expenses"), "{\"concept\": \"X\", \"amount\": 1, \"kind\": \"FIXED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.kind").exists());
     }
 
     @Test
@@ -980,14 +1055,16 @@ class AlmacenApiTest {
     void deletingASpaceDeletesEverythingInIt() throws Exception {
         String item = createItem(DRILL);
         invite();
+        invitePerson("luis");
         purchase(addToList("{\"name\": \"Leche\"}"), "{\"quantity\": 1, \"location\": \"Nevera\"}");
         addToList("{\"name\": \"Pan\", \"location\": \"Despensa\"}");
 
         as("ana", delete(space)).andExpect(status().isNoContent());
 
         as("ana", get(item)).andExpect(status().isNotFound());
-        for (String table :
-                new String[] {"item", "place", "shopping_entry", "purchase", "space_member", "space_invitation"}) {
+        for (String table : new String[] {
+            "item", "place", "shopping_entry", "purchase", "space_member", "space_invitation", "person_invitation"
+        }) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class))
                     .isZero();
         }
@@ -1152,6 +1229,23 @@ class AlmacenApiTest {
 
     private String invite() throws Exception {
         return JsonPath.read(body(as("ana", post(space + "/invitations")).andExpect(status().isCreated())), "$.code");
+    }
+
+    /** @return el id de la invitación */
+    private String invitePerson(String person) throws Exception {
+        return JsonPath.read(body(invitePerson(person, person).andExpect(status().isCreated())), "$.id");
+    }
+
+    private ResultActions invitePerson(String person, String name) throws Exception {
+        return as(
+                "ana",
+                json(
+                        post(space + "/person-invitations"),
+                        "{\"person\": \"%s\", \"name\": \"%s\"}".formatted(key(person), name)));
+    }
+
+    private static String key(String person) {
+        return PersonKey.of("auth0|" + person).value();
     }
 
     private ResultActions join(String person, String code) throws Exception {

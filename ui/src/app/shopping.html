@@ -52,6 +52,7 @@
   <label class="filter">
     <span class="ht-visually-hidden">Ordenar</span>
     <select (change)="orderBy($any($event.target).value)">
+      <option value="category" [selected]="filter().order === 'category'">Por categoría</option>
       <option value="place" [selected]="filter().order === 'place'">Por lugar</option>
       <option value="priority" [selected]="filter().order === 'priority'">Por prioridad</option>
       <option value="date" [selected]="filter().order === 'date'">Por fecha límite</option>
@@ -102,7 +103,6 @@
           </span>
           <span [class.over]="b.afterList! < 0">
             · {{ b.afterList | currency: 'EUR' }} si lo compras todo
-            {{ b.upcoming > 0 ? 'y pagas los gastos recurrentes' : '' }}
           </span>
         </p>
       }
@@ -126,10 +126,10 @@
               <span class="entry-name">{{ entry.name }}</span>
               <span class="entry-meta">
                 {{ quantity(entry.quantity, entry.unit) }}
-                @if (entry.category) {
+                @if (filter().order !== 'category' && entry.category) {
                   · {{ entry.category }}
                 }
-                @if (!group.title && entry.location) {
+                @if (filter().order !== 'place' && entry.location) {
                   · {{ entry.location }}
                 }
               </span>
@@ -171,6 +171,7 @@
     [busy]="busy()"
     [problem]="dialogProblem()"
     [facets]="facets()"
+    [categories]="toPick()"
     [editing]="editing()"
     (submitted)="save($event)"
     (removed)="remove()"

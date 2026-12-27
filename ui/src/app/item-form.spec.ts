@@ -29,6 +29,19 @@ describe('ItemForm', () => {
     return fixture.nativeElement.textContent;
   }
 
+  it('takes a category already used with one tap', async () => {
+    fixture.componentRef.setInput('categories', ['Comida', 'Limpieza']);
+    fixture.componentInstance.form.patchValue({ name: 'Lejía' });
+    await fixture.whenStable();
+    fixture.nativeElement.querySelectorAll('.pick')[1].click();
+    await submit();
+    expect(sent[0].category).toBe('Limpieza');
+
+    fixture.componentInstance.form.patchValue({ category: 'comida ' });
+    await submit();
+    expect(sent[1].category).toBe('Comida');
+  });
+
   it('explains what is wrong and sends nothing', async () => {
     fixture.componentInstance.form.patchValue({ quantity: '-1', price: '1,999' });
 

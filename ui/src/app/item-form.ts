@@ -18,8 +18,10 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { asKnown } from './categories';
 import { Expiry, Facets, Item, ItemInput } from './items.api';
 import { UiProblem } from './problem';
+import { QuickPicks } from './quick-picks';
 import { CustomField } from './spaces.api';
 import {
   INPUT_UNIT_KEYS,
@@ -39,7 +41,7 @@ type ExpiryRow = FormGroup<{ expiresOn: FormControl<string>; amount: FormControl
 /** Formulario de alta y edición. Avisa antes de enviar con las mismas reglas que la API, que valida siempre. */
 @Component({
   selector: 'ht-item-form',
-  imports: [ReactiveFormsModule],
+  imports: [QuickPicks, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-form.html',
   styles: `
@@ -74,6 +76,8 @@ export class ItemForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
   readonly facets = input.required<Facets>();
+  /** Las que se ofrecen para elegir con un toque. */
+  readonly categories = input<string[]>([]);
   readonly fields = input.required<CustomField[]>();
   readonly submitted = output<ItemInput>();
   readonly cancelled = output<void>();
@@ -177,7 +181,7 @@ export class ItemForm {
     const v = this.form.getRawValue();
     this.submitted.emit({
       name: v.name.trim(),
-      category: v.category.trim() || null,
+      category: asKnown(v.category, this.categories()),
       location: v.location.trim() || null,
       notes: v.notes.trim() || null,
       quantity,

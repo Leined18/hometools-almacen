@@ -18,7 +18,10 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
     @Query("select i from ItemJpaEntity i where :fieldId in (select key(v) from i.customValues v)")
     List<ItemJpaEntity> findWithField(UUID fieldId);
 
-    @Query("select distinct i.category from ItemJpaEntity i where i.spaceId = :spaceId and i.category is not null")
+    /** Las del almacén y las de la lista de compras: lo que aún no se ha comprado también cuenta. */
+    @Query("select i.category from ItemJpaEntity i where i.spaceId = :spaceId and i.category is not null"
+            + " union select e.category from ShoppingEntryJpaEntity e"
+            + " where e.spaceId = :spaceId and e.category is not null")
     List<String> findCategories(UUID spaceId);
 
     List<ItemJpaEntity> findBySpaceIdAndLocation(UUID spaceId, String location);

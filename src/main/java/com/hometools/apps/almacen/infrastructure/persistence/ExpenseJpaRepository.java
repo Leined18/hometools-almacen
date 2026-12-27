@@ -14,7 +14,8 @@ interface ExpenseJpaRepository extends JpaRepository<ExpenseJpaEntity, UUID> {
             + " order by e.spentOn desc, e.createdAt desc")
     List<ExpenseJpaEntity> findBetween(UUID spaceId, LocalDate from, LocalDate to);
 
-    @Query("select new com.hometools.apps.almacen.domain.model.Spending(e.location, sum(e.amount), 0L)"
+    @Query("select new com.hometools.apps.almacen.domain.model.Spending(e.location, sum(e.amount),"
+            + " sum(case when e.kind = com.hometools.apps.almacen.domain.model.ExpenseKind.FIXED then e.amount end), 0L)"
             + " from ExpenseJpaEntity e where e.spaceId = :spaceId and e.spentOn >= :from and e.spentOn < :to"
             + " group by e.location")
     List<Spending> spentByPlace(UUID spaceId, LocalDate from, LocalDate to);

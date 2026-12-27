@@ -48,28 +48,40 @@
       />
       <small id="err-shop-price" class="field-error">{{ errorFor('price') }}</small>
     </label>
-    <label class="field">
-      <span>Lugar donde se guarda</span>
-      <input
-        formControlName="location"
-        maxlength="120"
-        list="ht-shop-locations"
-        placeholder="Ej.: Cocina"
-        aria-describedby="err-shop-location"
+    <div>
+      <label class="field">
+        <span>Lugar donde se guarda</span>
+        <input
+          formControlName="location"
+          maxlength="120"
+          placeholder="Ej.: Cocina"
+          aria-describedby="err-shop-location"
+        />
+        <small id="err-shop-location" class="field-error">{{ errorFor('location') }}</small>
+      </label>
+      <ht-quick-picks
+        label="Lugares"
+        [control]="form.controls.location"
+        [values]="facets().locations"
       />
-      <small id="err-shop-location" class="field-error">{{ errorFor('location') }}</small>
-    </label>
-    <label class="field">
-      <span>Categoría</span>
-      <input
-        formControlName="category"
-        maxlength="80"
-        list="ht-shop-categories"
-        placeholder="Ej.: Higiene"
-        aria-describedby="err-shop-category"
+    </div>
+    <div>
+      <label class="field">
+        <span>Categoría</span>
+        <input
+          formControlName="category"
+          maxlength="80"
+          placeholder="Ej.: Higiene"
+          aria-describedby="err-shop-category"
+        />
+        <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>
+      </label>
+      <ht-quick-picks
+        label="Categorías"
+        [control]="form.controls.category"
+        [values]="categories()"
       />
-      <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>
-    </label>
+    </div>
     <label class="field">
       <span>Prioridad</span>
       <select formControlName="priority">
@@ -89,16 +101,6 @@
       <span>Es para más adelante: no cuenta en la compra de este mes</span>
     </label>
   </div>
-  <datalist id="ht-shop-categories">
-    @for (value of facets().categories; track value) {
-      <option [value]="value"></option>
-    }
-  </datalist>
-  <datalist id="ht-shop-locations">
-    @for (value of facets().locations; track value) {
-      <option [value]="value"></option>
-    }
-  </datalist>
   <footer class="dialog-actions">
     @if (editing()) {
       <button

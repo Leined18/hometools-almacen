@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.web.dto;
 
 import com.hometools.apps.almacen.domain.model.Expense;
+import com.hometools.apps.almacen.domain.model.ExpenseKind;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MonthSummary;
 import com.hometools.apps.almacen.domain.model.MonthSummary.Balance;
@@ -49,12 +50,19 @@ public final class BudgetDtos {
             @Schema(description = "Vacío si no hay presupuesto o el mes ya pasó")
             BigDecimal budget,
 
+            @Schema(description = "Todo lo gastado, también los fijos ya cobrados")
             BigDecimal spent,
+
+            @Schema(description = "Gastos fijos del mes, cobrados o no")
+            BigDecimal fixed,
+
+            @Schema(description = "Con lo que se cuenta para comida y productos: el presupuesto sin los fijos")
+            BigDecimal spendable,
 
             @Schema(description = "Compras sin importe: no están en lo gastado")
             long unpricedBought,
 
-            @Schema(description = "Gastos recurrentes que aún se cobrarán este mes")
+            @Schema(description = "La parte de los fijos que aún se cobrará")
             BigDecimal upcoming,
 
             @Schema(description = "Lo que costaría la lista de este mes")
@@ -63,10 +71,10 @@ public final class BudgetDtos {
             @Schema(description = "Cosas de la lista sin precio: no están en la previsión")
             long unpricedListed,
 
-            @Schema(description = "Lo que queda; negativo si se ha gastado de más")
+            @Schema(description = "Lo que queda tras apartar los fijos; negativo si se ha gastado de más")
             BigDecimal available,
 
-            @Schema(description = "Lo que quedaría al pagar los recurrentes que faltan y comprar toda la lista")
+            @Schema(description = "Lo que quedaría al comprar toda la lista")
             BigDecimal afterList,
 
             @Schema(description = "Gasto medio de los tres meses completos anteriores; vacío si aún no hay")
@@ -84,6 +92,8 @@ public final class BudgetDtos {
                     s.month().toString(),
                     total.budget(),
                     total.spent(),
+                    total.fixed(),
+                    total.spendable(),
                     s.unpricedBought(),
                     total.upcoming(),
                     total.listed(),
@@ -104,6 +114,8 @@ public final class BudgetDtos {
             int percentage,
             BigDecimal budget,
             BigDecimal spent,
+            BigDecimal fixed,
+            BigDecimal spendable,
             BigDecimal upcoming,
             BigDecimal listed,
             BigDecimal available,
@@ -117,6 +129,8 @@ public final class BudgetDtos {
                     share.percentage(),
                     b.budget(),
                     b.spent(),
+                    b.fixed(),
+                    b.spendable(),
                     b.upcoming(),
                     b.listed(),
                     b.available(),
@@ -145,7 +159,10 @@ public final class BudgetDtos {
             @Schema(description = "Lugar al que se carga. Vacío: común") @Size(max = ItemDetails.LOCATION_MAX)
             String location,
 
-            @Schema(description = "Por defecto, hoy") LocalDate spentOn) {}
+            @Schema(description = "Por defecto, hoy") LocalDate spentOn,
+
+            @Schema(description = "OTHER (por defecto) o EXTRA, para caprichos y salidas")
+            ExpenseKind kind) {}
 
     public record ExpenseResponse(
             UUID id,
@@ -153,10 +170,12 @@ public final class BudgetDtos {
             BigDecimal amount,
             String location,
             LocalDate spentOn,
+            ExpenseKind kind,
             @Schema(description = "Vacío si no tiene tique") UUID receiptId) {
 
         public static ExpenseResponse from(Expense e) {
-            return new ExpenseResponse(e.id(), e.concept(), e.amount(), e.location(), e.spentOn(), e.receiptId());
+            return new ExpenseResponse(
+                    e.id(), e.concept(), e.amount(), e.location(), e.spentOn(), e.kind(), e.receiptId());
         }
     }
 }

@@ -11,6 +11,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap } from 'rxjs';
 import { BudgetApi, MonthBudget } from './budget.api';
+import { categoriesToPick } from './categories';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
 import { Facets, ItemsApi } from './items.api';
@@ -31,7 +32,7 @@ import { Space } from './spaces.api';
 import { formatQuantity } from './units';
 
 const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
-const ALL: ShoppingFilter = { later: false, location: null, category: '', order: 'place' };
+const ALL: ShoppingFilter = { later: false, location: null, category: '', order: 'category' };
 
 /** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */
 const NO_PLACE = ' ';
@@ -64,6 +65,9 @@ export class Shopping {
   protected readonly pictogram = pictogramFor;
   protected readonly entries = signal<ShoppingEntry[] | null>(null);
   protected readonly facets = signal(NO_FACETS);
+  protected readonly toPick = computed(() =>
+    categoriesToPick(this.facets().categories, this.space().kind),
+  );
   private readonly budget = signal<MonthBudget | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly addProblem = signal<string | null>(null);

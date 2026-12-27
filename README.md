@@ -3,15 +3,16 @@
 **Almacén**: qué tienes, dónde está y cuánto queda, compartido con tu casa o tu empresa. Es el primer módulo de
 HomeTools, la familia del hogar de VitaTools.
 
-- **Espacios** compartidos: una casa o una empresa. Se entra con un código de invitación de un solo uso. Un propietario
-  puede eliminarlos desde «Mis espacios» o desde los ajustes, escribiendo su nombre para confirmar.
+- **Espacios** compartidos: una casa o una empresa. Un propietario invita eligiendo a una persona de VitaTools, que
+  tiene que aceptar, o con un código de un solo uso. También puede eliminar el espacio desde «Mis espacios» o desde los
+  ajustes, escribiendo su nombre para confirmar.
 - **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
-  defina cada espacio.
-- **Lista de compras** por lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
+  defina cada espacio. Se ven agrupados por categoría, y las categorías y lugares ya usados se eligen de un toque.
+- **Lista de compras** por categoría, lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
-- **Presupuesto mensual** del espacio, repartido por lugares si se quiere: cuánto se ha gastado, cuánto queda y si llega
-  para la lista. Admite gastos sueltos, como una reparación, y recurrentes, como el wifi, que se
-  apuntan solos al llegar su fecha. Avisa, nunca impide comprar.
+- **Presupuesto mensual** del espacio, repartido por lugares si se quiere: primero se restan los gastos fijos,
+  como el wifi, y se ve cuánto queda para comida y productos y si llega para la lista. Los fijos se apuntan solos al
+  llegar su fecha. Los caprichos y extras van aparte de los demás gastos. Avisa, nunca impide comprar.
 - **Caducidad** por tandas: cada compra guarda su fecha y se gasta primero lo que antes caduca. Avisa con 7 días.
 - **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos.
 - **Escanear un tique**: lee la foto en el propio dispositivo y apunta todas sus compras de una vez, descontándolas del
@@ -52,14 +53,18 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `POST` | `/api/v1/spaces/join` | cualquiera | entrar con un código |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}` | propietarios | cambiar nombre y tipo; borrar con todo su contenido |
 | `POST` | `/api/v1/spaces/{id}/invitations` | propietarios | código de un solo uso, 7 días |
+| `GET`, `POST` | `/api/v1/spaces/{id}/person-invitations` | propietarios | invitaciones a personas concretas, 30 días ([ADR-0009](docs/adr/0009-invitar-a-una-persona.md)) |
+| `DELETE` | `/api/v1/spaces/{id}/person-invitations/{invitationId}` | propietarios | anularla |
+| `GET` | `/api/v1/invitations` | cualquiera | las que he recibido |
+| `POST`, `DELETE` | `/api/v1/invitations/{id}/accept`, `/api/v1/invitations/{id}` | quien la recibe | aceptar; rechazar |
 | `GET` | `/api/v1/spaces/{id}/members` | miembros | |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/members/{memberId}` | propietarios | cambiar el rol; sacar. Cualquiera puede salir él mismo |
 | `GET` | `/api/v1/spaces/{id}/fields` | miembros | campos propios |
 | `POST`, `DELETE` | `/api/v1/spaces/{id}/fields[/{fieldId}]` | propietarios | borrar uno borra sus valores |
 | `GET`, `POST` | `/api/v1/spaces/{id}/places` | miembros | lugares; también se crean solos al escribirlos en un objeto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/places/{placeId}` | propietarios | renombrar; borrar pasa sus cosas a `?moveTo=` o las deja sin colocar |
-| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas; con `expiring`, primero lo que antes caduca |
-| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso, lugares, y cuántos objetos quedan poco o caducan pronto |
+| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas, por categoría y nombre; con `expiring`, primero lo que antes caduca |
+| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso (objetos y lista de compras), lugares, y cuántos objetos quedan poco o caducan pronto |
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
@@ -72,9 +77,9 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `GET` | `/api/v1/spaces/{id}/barcodes/{código}` | miembros | qué producto es: como se guardó aquí o, si es nuevo, como lo llama el catálogo público |
 | `GET` | `/api/v1/spaces/{id}/merchants?month=AAAA-MM` | miembros | gasto por comercio, de más a menos; sin mes, desde siempre |
 | `PUT` | `/api/v1/purchases/{id}/total` | miembros | corrige lo pagado: `{"total": 6.60}` |
-| `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual); de los pasados, solo el gasto |
+| `GET` | `/api/v1/spaces/{id}/budget?month=AAAA-MM` | miembros | cuentas del mes (por defecto, el actual): `fixed` son los gastos fijos y `spendable`, lo que queda tras ellos; de los pasados, solo el gasto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
-| `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Fontanero", "amount": 60}` |
+| `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Cena fuera", "amount": 35, "kind": "EXTRA"}`; `kind` es `OTHER` si no se dice |
 | `DELETE` | `/api/v1/expenses/{id}` | miembros | borra también su tique, si no es de nada más |
 | `GET`, `POST` | `/api/v1/spaces/{id}/recurring-expenses` | miembros | gastos que se repiten: `{"concept": "Wifi", "amount": 30, "everyMonths": 1, "nextOn": "2027-01-05"}` |
 | `PUT`, `DELETE` | `/api/v1/recurring-expenses/{id}` | miembros | cambiarlo vale desde el próximo cobro; lo ya apuntado se queda |
@@ -177,7 +182,8 @@ Hexagonal: el dominio no depende de Spring.
 
 ```
 domain/          Space, Member, InvitationCode, CustomField, Place, Item, ShoppingEntry, Purchase, Budget... y los puertos de salida
-application/     SpaceService, CustomFieldService, PlaceService, ItemService, ShoppingService, BudgetService (casos de uso),
+application/     SpaceService, CustomFieldService, PlaceService, ItemService, ShoppingService, BudgetService,
+                 PersonInvitationService (casos de uso),
                  SpaceAccess (quién puede qué) y Restocker (qué se repone solo)
 infrastructure/
   persistence/   JPA y los adaptadores de los puertos
@@ -189,13 +195,15 @@ ui/              Angular 22 sin router: almacen (marco), inventory (objetos), sh
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
 [ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
 Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md); escanear tiques, en
-[ADR-0007](docs/adr/0007-escanear-tiques.md); códigos de barras, en [ADR-0008](docs/adr/0008-codigos-de-barras.md).
+[ADR-0007](docs/adr/0007-escanear-tiques.md); códigos de barras, en [ADR-0008](docs/adr/0008-codigos-de-barras.md); invitar a una persona, en
+[ADR-0009](docs/adr/0009-invitar-a-una-persona.md).
 
 ## Datos y privacidad
 
 - Se guarda lo mínimo de cada persona: su identificador de Auth0 (`sub`) y el nombre que elija para su grupo. Al salir
   del espacio se borran los dos. El correo no se pide ni se guarda, y el `sub` no se expone en la API.
-- De las invitaciones solo se guarda la huella SHA-256 del código.
+- De los códigos de invitación solo se guarda su huella SHA-256. De una invitación a una persona, su nombre y una clave
+  derivada de su identificador.
 - El histórico de compras y los gastos no guardan quién los hizo: no hace falta para llevar las cuentas de la casa.
 - El registro de auditoría (`audit`) anota la acción, el identificador del objeto y el `sub`, nunca el contenido.
 - Del código de un tique solo se guarda su huella SHA-256: puede llevar el NIF de quien vende.

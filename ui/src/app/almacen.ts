@@ -15,6 +15,7 @@ import { Icon, IconName } from './icon';
 import { Inventory } from './inventory';
 import { Item, ItemsApi } from './items.api';
 import { Purchases } from './purchases';
+import { ReceivedInvitations } from './received-invitations';
 import { Shopping } from './shopping';
 import { SpaceDelete } from './space-delete';
 import { SpaceGallery } from './space-gallery';
@@ -35,6 +36,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
     Icon,
     Inventory,
     Purchases,
+    ReceivedInvitations,
     Shopping,
     SpaceDelete,
     SpaceGallery,
@@ -65,6 +67,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
         </div>
       }
       @default {
+        <ht-received-invitations (accepted)="store.put($event)" />
         @if (store.current(); as space) {
           <section class="hero" aria-labelledby="space-name">
             <ht-space-scene class="hero-scene" [space]="space" />
