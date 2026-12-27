@@ -32,13 +32,13 @@ class StaticFilesTest {
     }
 
     @Test
-    void theIndexIsRevalidatedOnEveryVisit() throws Exception {
+    void theIndexIsSentOnEveryVisitEvenIfTheBrowserHasAnOldCopy() throws Exception {
         for (String path : new String[] {"/", "/index.html"}) {
-            HttpResponse<Void> response = fetch(path);
+            HttpResponse<Void> response = fetch(path, "If-Modified-Since", "Fri, 01 Jan 2100 00:00:00 GMT");
 
             assertThat(response.statusCode()).isEqualTo(200);
             assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-cache");
-            assertThat(response.headers().firstValue("Last-Modified")).isPresent();
+            assertThat(response.headers().firstValue("Last-Modified")).isEmpty();
         }
     }
 
@@ -48,12 +48,14 @@ class StaticFilesTest {
                 .contains("no-store");
     }
 
-    private HttpResponse<Void> fetch(String path) throws Exception {
+    private HttpResponse<Void> fetch(String path, String... headers) throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                    .header("Accept-Encoding", "gzip")
-                    .build();
-            return client.send(request, HttpResponse.BodyHandlers.discarding());
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .header("Accept-Encoding", "gzip");
+            if (headers.length > 0) {
+                request.headers(headers);
+            }
+            return client.send(request.build(), HttpResponse.BodyHandlers.discarding());
         }
     }
 }

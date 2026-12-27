@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Caché de la interfaz. Los archivos que genera Angular llevan un hash en el nombre: si cambia el contenido, cambia el
- * nombre, así que el navegador puede guardarlos para siempre. El resto (index.html, icono) se revalida en cada visita
+ * nombre, así que el navegador puede guardarlos para siempre. El resto (index.html, icono) se pide en cada visita
  * (spring.web.resources.cache, en application.yml). Sin esto, Spring Security los marca como «no-store» y la app
  * entera se descarga cada vez que se abre.
  */
