@@ -44,8 +44,11 @@ spring:
   web:
     resources:
       cache:
+        # Dentro del jar todos los archivos llevan la misma fecha (1980), también al cambiar de versión. Con ella, el
+        # servidor respondería 304 y el navegador se quedaría con la interfaz antigua.
+        use-last-modified: false
         cachecontrol:
-          # index.html y demás archivos sin hash: guardarlos, pero preguntar siempre si han cambiado (304).
+          # index.html y demás archivos sin hash: pedirlos en cada visita.
           # Los que llevan hash se guardan para siempre: ver StaticFilesConfig.
           no-cache: true
   security:
