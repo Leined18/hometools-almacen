@@ -102,6 +102,7 @@
           </span>
           <span [class.over]="b.afterList! < 0">
             · {{ b.afterList | currency: 'EUR' }} si lo compras todo
+            {{ b.upcoming > 0 ? 'y pagas los gastos recurrentes' : '' }}
           </span>
         </p>
       }

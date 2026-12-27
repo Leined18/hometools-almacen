@@ -1,18 +1,29 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ExpenseInput } from './budget.api';
+import { ExpenseInput, RecurringExpense, RecurringExpenseInput } from './budget.api';
 import { UiProblem } from './problem';
+import { chargeDates, FREQUENCIES } from './recurring';
 import { today } from './shopping-list';
 import { Place } from './spaces.api';
-import { parsePrice, PRICE_PATTERN } from './units';
+import { parsePrice, PRICE_PATTERN, toPrice } from './units';
 
 const MESSAGES: Record<string, string> = {
   concept: 'Este campo es obligatorio',
   amount: 'Un importe mayor que cero, como 12,50',
-  spentOn: 'Una fecha que no sea futura',
 };
 
-/** Un gasto que no viene de la lista, como una reparación o un recibo. */
+const ONCE = '0';
+
+/** Un gasto que no viene de la lista: suelto, como una reparación, o que se repite, como el wifi. */
 @Component({
   selector: 'ht-expense-form',
   imports: [ReactiveFormsModule],
@@ -47,11 +58,23 @@ const MESSAGES: Record<string, string> = {
           <small id="err-expense-amount" class="field-error">{{ errorFor('amount') }}</small>
         </label>
         <label class="field">
-          <span>Fecha</span>
+          <span>Se repite</span>
+          <select formControlName="everyMonths" aria-describedby="expense-repeats">
+            @if (!editing()) {
+              <option [value]="once">No, solo esta vez</option>
+            }
+            @for (frequency of frequencies; track frequency.months) {
+              <option [value]="frequency.months">{{ frequency.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ dateLabel() }}</span>
           <input
             type="date"
             formControlName="spentOn"
-            [attr.max]="maxDate()"
+            [attr.min]="dates().min"
+            [attr.max]="dates().max"
             [attr.aria-invalid]="!!errorFor('spentOn')"
             aria-describedby="err-expense-date"
           />
@@ -67,15 +90,32 @@ const MESSAGES: Record<string, string> = {
           </select>
         </label>
       </div>
+      <p id="expense-repeats" class="repeats">
+        @if (editing()) {
+          El cambio vale desde el próximo cobro. Lo ya apuntado se queda como está.
+        } @else if (repeats()) {
+          Cada vez que llegue su fecha se apuntará solo en los gastos del mes.
+        }
+      </p>
       <footer class="dialog-actions">
         <button type="button" class="button button-ghost" (click)="cancelled.emit()">
           Cancelar
         </button>
         <button type="submit" class="button button-primary" [disabled]="busy()">
-          {{ busy() ? 'Guardando…' : 'Apuntar' }}
+          {{ busy() ? 'Guardando…' : editing() ? 'Guardar' : 'Apuntar' }}
         </button>
       </footer>
     </form>
+  `,
+  styles: `
+    .repeats {
+      margin: 12px 0 0;
+      color: var(--ht-color-text-muted);
+      font-size: 0.9rem;
+    }
+    .repeats:empty {
+      display: none;
+    }
   `,
 })
 export class ExpenseForm {
@@ -83,30 +123,59 @@ export class ExpenseForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
   readonly submitted = output<ExpenseInput>();
+  readonly repeated = output<RecurringExpenseInput>();
   readonly cancelled = output<void>();
 
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly attempted = signal(false);
-  protected readonly maxDate = signal(today());
+  protected readonly editing = signal<RecurringExpense | null>(null);
+  protected readonly frequencies = FREQUENCIES;
+  protected readonly once = ONCE;
 
   readonly form = this.fb.group({
     concept: ['', [Validators.required, Validators.pattern(/\S/)]],
     amount: ['', [Validators.required, Validators.pattern(PRICE_PATTERN)]],
+    everyMonths: [ONCE],
     spentOn: [today(), Validators.required],
     location: [''],
   });
 
-  reset(): void {
-    this.maxDate.set(today());
-    this.form.reset({ spentOn: today() });
+  private readonly everyMonths = toSignal(this.form.controls.everyMonths.valueChanges, {
+    initialValue: ONCE,
+  });
+  protected readonly repeats = computed(() => this.everyMonths() !== ONCE);
+  protected readonly dateLabel = computed(() =>
+    this.editing() ? 'Próximo cobro' : this.repeats() ? 'Primer cobro' : 'Fecha',
+  );
+
+  /** Lo deja listo para apuntar uno nuevo o, si se indica, para cambiar uno que se repite. */
+  reset(editing: RecurringExpense | null = null): void {
+    this.editing.set(editing);
+    this.form.reset(
+      editing
+        ? {
+            concept: editing.concept,
+            amount: toPrice(editing.amount),
+            everyMonths: String(editing.everyMonths),
+            spentOn: editing.nextOn,
+            location: editing.location ?? '',
+          }
+        : { spentOn: today() },
+    );
     this.attempted.set(false);
+  }
+
+  /** Se calcula al usarlo: la ventana puede seguir abierta al cambiar de día. */
+  protected dates(): { min: string | null; max: string } {
+    return this.repeats() ? chargeDates(!!this.editing()) : { min: null, max: today() };
   }
 
   protected errorFor(field: 'concept' | 'amount' | 'spentOn'): string {
     if (this.attempted() && !this.isValid(field)) {
-      return MESSAGES[field];
+      return field === 'spentOn' ? this.dateMessage() : MESSAGES[field];
     }
-    return this.problem()?.fieldErrors[field] ?? '';
+    const errors = this.problem()?.fieldErrors;
+    return errors?.[field] ?? (field === 'spentOn' ? errors?.['nextOn'] : null) ?? '';
   }
 
   protected submit(): void {
@@ -115,17 +184,30 @@ export class ExpenseForm {
       return;
     }
     const v = this.form.getRawValue();
-    this.submitted.emit({
+    const common = {
       concept: v.concept.trim(),
       amount: parsePrice(v.amount)!,
-      spentOn: v.spentOn,
       location: v.location || null,
-    });
+    };
+    if (this.repeats()) {
+      this.repeated.emit({ ...common, everyMonths: Number(v.everyMonths), nextOn: v.spentOn });
+    } else {
+      this.submitted.emit({ ...common, spentOn: v.spentOn });
+    }
+  }
+
+  private dateMessage(): string {
+    if (this.editing()) return 'Una fecha a partir de mañana, dentro de un año como mucho';
+    return this.repeats()
+      ? 'Una fecha de este mes o posterior, dentro de un año como mucho'
+      : 'Una fecha que no sea futura';
   }
 
   private isValid(field: 'concept' | 'amount' | 'spentOn'): boolean {
     const { value, valid } = this.form.controls[field];
     if (field === 'amount') return valid && parsePrice(value)! > 0;
-    return valid && (field !== 'spentOn' || value <= this.maxDate());
+    if (field === 'concept') return valid;
+    const { min, max } = this.dates();
+    return valid && value >= (min ?? '') && value <= max;
   }
 }

@@ -6,6 +6,7 @@ import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.RecurringExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.util.List;
@@ -25,6 +26,7 @@ public class PlaceService {
     private final ShoppingRepository shopping;
     private final PurchaseRepository purchases;
     private final ExpenseRepository expenses;
+    private final RecurringExpenseRepository recurring;
     private final SpaceRepository spaces;
     private final SpaceAccess access;
     private final PlaceDirectory directory;
@@ -35,12 +37,14 @@ public class PlaceService {
             ShoppingRepository shopping,
             PurchaseRepository purchases,
             ExpenseRepository expenses,
+            RecurringExpenseRepository recurring,
             SpaceRepository spaces) {
         this.places = places;
         this.items = items;
         this.shopping = shopping;
         this.purchases = purchases;
         this.expenses = expenses;
+        this.recurring = recurring;
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.directory = new PlaceDirectory(places, spaces);
@@ -72,6 +76,7 @@ public class PlaceService {
         ensureFree(existing.stream().filter(p -> !p.id().equals(placeId)).toList(), name);
         places.save(renamed);
         moveSpending(spaceId, current.name(), renamed.name());
+        recurring.movePlace(spaceId, current.name(), renamed.name());
         // El lugar también se busca: hay que rehacer el texto de búsqueda de sus objetos.
         items.findInPlace(spaceId, renamed.name()).forEach(items::save);
         AUDIT.info("place.renamed id={} space={} by={}", placeId, spaceId, userId);
@@ -97,6 +102,7 @@ public class PlaceService {
             items.save(item.withDetails(item.details().withLocation(target), item.updatedAt()));
         }
         shopping.movePlace(spaceId, place.name(), target);
+        recurring.movePlace(spaceId, place.name(), target);
         if (target != null) {
             moveSpending(spaceId, place.name(), target);
         }

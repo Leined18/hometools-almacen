@@ -10,7 +10,8 @@ HomeTools, la familia del hogar de VitaTools.
 - **Lista de compras** por lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
 - **Presupuesto mensual** del espacio, repartido por lugares si se quiere: cuánto se ha gastado, cuánto queda y si llega
-  para la lista. Admite gastos sueltos, como una reparación. Avisa, nunca impide comprar.
+  para la lista. Admite gastos sueltos, como una reparación, y recurrentes, como el wifi, que se
+  apuntan solos al llegar su fecha. Avisa, nunca impide comprar.
 - **Caducidad** por tandas: cada compra guarda su fecha y se gasta primero lo que antes caduca. Avisa con 7 días.
 - **Tiques y facturas**: una foto o un PDF para una o varias compras y gastos. No se leen solos.
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
@@ -67,6 +68,8 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/budget` | propietarios | `{"amount": 400, "shares": [{"placeId": "…", "percentage": 60}]}` |
 | `GET`, `POST` | `/api/v1/spaces/{id}/expenses?month=AAAA-MM` | miembros | gastos sueltos: `{"concept": "Fontanero", "amount": 60}` |
 | `DELETE` | `/api/v1/expenses/{id}` | miembros | borra también su tique, si no es de nada más |
+| `GET`, `POST` | `/api/v1/spaces/{id}/recurring-expenses` | miembros | gastos que se repiten: `{"concept": "Wifi", "amount": 30, "everyMonths": 1, "nextOn": "2027-01-05"}` |
+| `PUT`, `DELETE` | `/api/v1/recurring-expenses/{id}` | miembros | cambiarlo vale desde el próximo cobro; lo ya apuntado se queda |
 | `POST` | `/api/v1/spaces/{id}/receipts` | miembros | `multipart/form-data`: `file` (JPEG, PNG, WebP o PDF, hasta 5 MB), `purchaseIds` y `expenseIds` |
 | `GET`, `DELETE` | `/api/v1/receipts/{id}` | miembros | el archivo; quitarlo no borra sus compras ni gastos |
 | `GET` | `/search?q=&limit=` | cualquiera | buscador universal (ADR-006 de VitaTools), en todos mis espacios |
@@ -176,6 +179,7 @@ ui/              Angular 22 sin router: almacen (marco), inventory (objetos), sh
 
 Decisiones: [ADR-0001](docs/adr/0001-espacios-compartidos.md) (espacios compartidos e invitaciones),
 [ADR-0002](docs/adr/0002-lista-de-compras.md) (lista de compras, lugares y unidades) y [ADR-0003](docs/adr/0003-presupuesto.md) (presupuesto).
+Los gastos recurrentes, en [ADR-0006](docs/adr/0006-gastos-recurrentes.md).
 
 ## Datos y privacidad
 

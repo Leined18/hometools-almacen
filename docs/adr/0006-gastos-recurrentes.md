@@ -1,0 +1,27 @@
+# ADR-0006: Gastos recurrentes
+
+- Estado: aceptado
+- Fecha: 2026-12-27
+
+## Contexto
+
+El wifi, el teléfono o un seguro se pagan cada cierto tiempo. Apuntarlos a mano cada mes es fácil de olvidar, y entonces
+el presupuesto dice que queda más dinero del que hay.
+
+## Decisión
+
+- **Al llegar su fecha se apunta un gasto normal.** Así admite tique, se puede borrar solo el de un mes y, si sube el
+  precio, los meses pasados no cambian.
+- **Se apunta al mirar las cuentas, no con una tarea programada.** Si el servidor estuvo apagado, se apuntan todos los
+  que falten, cada uno en su fecha. Se hace con el espacio bloqueado: dos personas a la vez no lo apuntan dos veces.
+- **Lo que falta por cobrarse este mes se aparta** en la previsión, junto a la lista de compras. No cuenta como gastado
+  hasta su fecha.
+- **Cada 1, 2, 3, 6 o 12 meses.** Se guarda el día elegido: un cobro del 31 pasa por el 28 de febrero y vuelve al 31.
+- **Al crearlo se admite un día ya pasado de este mes**, para contar el recibo que ya llegó, pero no meses anteriores.
+- **Los lleva cualquier miembro**, como los gastos sueltos. Quitarlo no borra lo ya apuntado.
+
+## Consecuencias
+
+- Consultar el presupuesto o los gastos puede escribir en la base de datos, solo cuando hay algún cobro pendiente.
+- El importe es fijo. En un recibo que varía, como la luz, es una estimación: ese mes se borra el gasto y se apunta el
+  real.

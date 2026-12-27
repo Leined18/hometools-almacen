@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ReceiptService;
+import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.port.BudgetRepository;
@@ -14,6 +15,7 @@ import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ReceiptRepository;
+import com.hometools.apps.almacen.domain.port.RecurringExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import io.swagger.v3.oas.models.Components;
@@ -66,8 +68,9 @@ class ApplicationConfig {
             ShoppingRepository shopping,
             PurchaseRepository purchases,
             ExpenseRepository expenses,
+            RecurringExpenseRepository recurring,
             SpaceRepository spaces) {
-        return new PlaceService(places, items, shopping, purchases, expenses, spaces);
+        return new PlaceService(places, items, shopping, purchases, expenses, recurring, spaces);
     }
 
     @Bean
@@ -85,6 +88,7 @@ class ApplicationConfig {
     BudgetService budgetService(
             BudgetRepository budgets,
             ExpenseRepository expenses,
+            RecurringExpenseRepository recurring,
             PurchaseRepository purchases,
             ReceiptRepository receipts,
             ShoppingRepository shopping,
@@ -92,7 +96,19 @@ class ApplicationConfig {
             SpaceRepository spaces,
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
-        return new BudgetService(budgets, expenses, purchases, receipts, shopping, places, spaces, clock, zone);
+        return new BudgetService(
+                budgets, expenses, recurring, purchases, receipts, shopping, places, spaces, clock, zone);
+    }
+
+    @Bean
+    RecurringExpenseService recurringExpenseService(
+            RecurringExpenseRepository recurring,
+            ExpenseRepository expenses,
+            PlaceRepository places,
+            SpaceRepository spaces,
+            Clock clock,
+            @Value("${hometools.time-zone}") ZoneId zone) {
+        return new RecurringExpenseService(recurring, expenses, places, spaces, clock, zone);
     }
 
     @Bean

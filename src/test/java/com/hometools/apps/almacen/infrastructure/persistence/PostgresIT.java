@@ -11,6 +11,7 @@ import com.hometools.apps.almacen.application.NewShoppingEntry;
 import com.hometools.apps.almacen.application.NotFoundException;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ReceiptService;
+import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.domain.model.FieldType;
@@ -23,6 +24,7 @@ import com.hometools.apps.almacen.domain.model.SpaceKind;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +78,9 @@ class PostgresIT {
 
     @Autowired
     private BudgetService budgets;
+
+    @Autowired
+    private RecurringExpenseService recurring;
 
     @Autowired
     private ReceiptService receipts;
@@ -195,6 +200,16 @@ class PostgresIT {
         assertThat(summary.shares().getFirst().balance().available()).isEqualByComparingTo("99.50");
         spaces.delete(spaceId, ANA);
         assertThatThrownBy(() -> budgets.summary(spaceId, null, ANA)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void lookingAtOnceRecordsARecurringExpenseOnlyOnce() throws Exception {
+        recurring.add(spaceId, "Wifi", new BigDecimal("30"), null, 1, LocalDate.now(ZoneId.of("Europe/Madrid")), ANA);
+
+        inParallel(() -> budgets.summary(spaceId, null, ANA));
+
+        assertThat(budgets.expenses(spaceId, null, ANA)).hasSize(1);
+        spaces.delete(spaceId, ANA);
     }
 
     @Test

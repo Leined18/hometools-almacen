@@ -1,17 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ExpenseInput } from './budget.api';
+import { ExpenseInput, RecurringExpenseInput } from './budget.api';
 import { ExpenseForm } from './expense-form';
+import { chargeDates } from './recurring';
 import { today } from './shopping-list';
 
 describe('ExpenseForm', () => {
   let fixture: ComponentFixture<ExpenseForm>;
   let sent: ExpenseInput[];
+  let repeated: RecurringExpenseInput[];
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(ExpenseForm);
     fixture.componentRef.setInput('places', []);
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));
+    repeated = [];
+    fixture.componentInstance.repeated.subscribe((input) => repeated.push(input));
     await fixture.whenStable();
   });
 
@@ -31,5 +35,27 @@ describe('ExpenseForm', () => {
     await submit({ concept: 'Luz', amount: '5', spentOn: '2999-01-01' });
     expect(sent).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('Una fecha que no sea futura');
+  });
+
+  it('can repeat, starting on a day still to come', async () => {
+    const { max } = chargeDates(false);
+    await submit({ concept: 'Wifi', amount: '30', everyMonths: '1', spentOn: max });
+    expect(sent).toEqual([]);
+    expect(repeated).toEqual([
+      { concept: 'Wifi', amount: 30, everyMonths: 1, nextOn: max, location: null },
+    ]);
+  });
+
+  it('changes a recurring one only from the next charge', async () => {
+    const { max } = chargeDates(true);
+    const wifi = { concept: 'Wifi', amount: 30.5, everyMonths: 2, nextOn: max, location: null };
+    fixture.componentInstance.reset({ id: 'w', ...wifi });
+    await submit({ spentOn: today() });
+    expect(repeated).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('a partir de mañana');
+
+    await submit({ spentOn: max });
+    expect(repeated).toEqual([wifi]);
+    expect(fixture.nativeElement.textContent).not.toContain('solo esta vez');
   });
 });

@@ -6,10 +6,12 @@ import { Observable } from 'rxjs';
 export interface Balance {
   budget: number | null;
   spent: number;
+  /** Gastos recurrentes que aún se cobrarán este mes. */
+  upcoming: number;
   /** Lo que costaría la lista de este mes. */
   listed: number;
   available: number | null;
-  /** Lo que quedaría al comprar toda la lista. */
+  /** Lo que quedaría al pagar los recurrentes que faltan y comprar toda la lista. */
   afterList: number | null;
 }
 
@@ -52,6 +54,20 @@ export interface Expense extends ExpenseInput {
   receiptId: string | null;
 }
 
+/** Un gasto que se repite, como el wifi. */
+export interface RecurringExpenseInput {
+  concept: string;
+  amount: number;
+  location: string | null;
+  everyMonths: number;
+  /** El próximo cobro, AAAA-MM-DD. */
+  nextOn: string;
+}
+
+export interface RecurringExpense extends RecurringExpenseInput {
+  id: string;
+}
+
 /** Cliente de la API del presupuesto. Sin mes, el actual. */
 @Injectable({ providedIn: 'root' })
 export class BudgetApi {
@@ -80,6 +96,22 @@ export class BudgetApi {
 
   removeExpense(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/expenses/${id}`);
+  }
+
+  recurring(spaceId: string): Observable<RecurringExpense[]> {
+    return this.http.get<RecurringExpense[]>(this.url(spaceId, 'recurring-expenses'));
+  }
+
+  addRecurring(spaceId: string, input: RecurringExpenseInput): Observable<RecurringExpense> {
+    return this.http.post<RecurringExpense>(this.url(spaceId, 'recurring-expenses'), input);
+  }
+
+  updateRecurring(id: string, input: RecurringExpenseInput): Observable<RecurringExpense> {
+    return this.http.put<RecurringExpense>(`${this.base}/recurring-expenses/${id}`, input);
+  }
+
+  removeRecurring(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/recurring-expenses/${id}`);
   }
 
   private url(spaceId: string, resource: string): string {

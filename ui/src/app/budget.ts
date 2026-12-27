@@ -18,6 +18,8 @@ import {
   Expense,
   ExpenseInput,
   MonthBudget,
+  RecurringExpense,
+  RecurringExpenseInput,
 } from './budget.api';
 import { Dialog } from './dialog';
 import { ExpenseForm } from './expense-form';
@@ -26,6 +28,7 @@ import { monthName, shiftMonth } from './months';
 import { ReceiptDialog } from './receipt-dialog';
 import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
+import { frequencyLabel, monthlyCost } from './recurring';
 import { Place, Space, SpacesApi } from './spaces.api';
 
 /** Cuánto se ha gastado este mes, cuánto queda y si llega para la lista. Avisa, nunca impide comprar. */
@@ -56,9 +59,14 @@ export class Budget {
   protected readonly monthName = monthName;
   protected readonly abs = Math.abs;
   protected readonly pictogram = pictogramFor;
+  protected readonly frequency = frequencyLabel;
   protected readonly owner = computed(() => this.space().role === 'OWNER');
   protected readonly data = signal<MonthBudget | null>(null);
   protected readonly expenses = signal<Expense[]>([]);
+  protected readonly recurring = signal<RecurringExpense[]>([]);
+  protected readonly recurringCost = computed(() => monthlyCost(this.recurring()));
+  /** El recurrente que se está cambiando; `null` al apuntar un gasto nuevo. */
+  protected readonly changing = signal<RecurringExpense | null>(null);
   protected readonly places = signal<Place[]>([]);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly dialogProblem = signal<UiProblem | null>(null);
@@ -99,6 +107,7 @@ export class Budget {
           forkJoin([
             this.api.month(id, month),
             this.api.expenses(id, month),
+            this.api.recurring(id),
             this.spacesApi.places(id).pipe(catchError(() => of([]))),
           ]).pipe(
             catchError((err) => {
@@ -109,13 +118,14 @@ export class Budget {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(([data, expenses, places]) => {
+      .subscribe(([data, expenses, recurring, places]) => {
         this.problem.set(null);
         if (this.isCurrent()) {
           this.currentMonth = data.month;
         }
         this.data.set(data);
         this.expenses.set(expenses);
+        this.recurring.set(recurring);
         this.places.set(places);
       });
   }
@@ -150,9 +160,10 @@ export class Budget {
     this.run(this.api.remove(this.spaceId()), this.budgetDialog(), 'Presupuesto quitado');
   }
 
-  protected openExpense(): void {
+  protected openExpense(recurring: RecurringExpense | null = null): void {
     this.dialogProblem.set(null);
-    this.expenseForm().reset();
+    this.changing.set(recurring);
+    this.expenseForm().reset(recurring);
     this.expenseDialog().open();
   }
 
@@ -161,6 +172,17 @@ export class Budget {
       this.api.addExpense(this.spaceId(), input),
       this.expenseDialog(),
       `${input.concept}: gasto apuntado`,
+    );
+  }
+
+  protected saveRecurring(input: RecurringExpenseInput): void {
+    const changing = this.changing();
+    this.run(
+      changing
+        ? this.api.updateRecurring(changing.id, input)
+        : this.api.addRecurring(this.spaceId(), input),
+      this.expenseDialog(),
+      `${input.concept}: gasto recurrente guardado`,
     );
   }
 
@@ -178,13 +200,24 @@ export class Budget {
   }
 
   protected removeExpense(expense: Expense): void {
+    this.confirmRemoval(this.api.removeExpense(expense.id), `${expense.concept}: gasto borrado`);
+  }
+
+  protected removeRecurring(expense: RecurringExpense): void {
+    this.confirmRemoval(
+      this.api.removeRecurring(expense.id),
+      `${expense.concept}: ya no se repetirá`,
+    );
+  }
+
+  private confirmRemoval(request$: Observable<void>, message: string): void {
     this.busy.set(true);
     this.expenseProblem.set(null);
-    this.api.removeExpense(expense.id).subscribe({
+    request$.subscribe({
       next: () => {
         this.busy.set(false);
         this.deleting.set(null);
-        this.announcement.set(`${expense.concept}: gasto borrado`);
+        this.announcement.set(message);
         this.reload();
       },
       error: (err) => {

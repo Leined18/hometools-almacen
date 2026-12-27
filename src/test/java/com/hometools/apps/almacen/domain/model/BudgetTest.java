@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hometools.apps.almacen.domain.model.MonthSummary.Balance;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +54,23 @@ class BudgetTest {
     }
 
     @Test
+    void whatIsStillToBeChargedIsSetAside() {
+        MonthSummary summary = MonthSummary.of(
+                YearMonth.of(2026, 12),
+                budget("400", Map.of(KITCHEN.id(), 50)),
+                List.of(KITCHEN),
+                List.of(spending(null, "20", 0)),
+                List.of(recurring("Cocina", "15"), recurring(null, "30")),
+                List.of(entry("Cocina", "5")),
+                null);
+
+        assertThat(summary.balance().upcoming()).isEqualByComparingTo("45");
+        assertBalance(summary.balance(), "400", "20", "380", "330");
+        assertBalance(summary.shares().get(0).balance(), "200", "0", "200", "180");
+        assertBalance(summary.shares().get(1).balance(), "200", "20", "180", "150");
+    }
+
+    @Test
     void sharesAlwaysAddUpToTheBudget() {
         MonthSummary summary = summary(budget("100.01", Map.of(KITCHEN.id(), 50, BATH.id(), 50)), List.of(), List.of());
 
@@ -83,7 +102,7 @@ class BudgetTest {
     }
 
     private static MonthSummary summary(Budget budget, List<Spending> spending, List<ShoppingDetails> list) {
-        return MonthSummary.of(YearMonth.of(2026, 12), budget, List.of(BATH, KITCHEN), spending, list, null);
+        return MonthSummary.of(YearMonth.of(2026, 12), budget, List.of(BATH, KITCHEN), spending, List.of(), list, null);
     }
 
     private static Budget budget(String amount, Map<UUID, Integer> shares) {
@@ -92,6 +111,12 @@ class BudgetTest {
 
     private static Spending spending(String location, String total, long unpriced) {
         return new Spending(location, new BigDecimal(total), unpriced);
+    }
+
+    private static RecurringExpense recurring(String location, String amount) {
+        LocalDate next = LocalDate.of(2026, 12, 30);
+        return new RecurringExpense(
+                UUID.randomUUID(), SPACE, "Wifi", new BigDecimal(amount), location, 1, 30, next, Instant.EPOCH);
     }
 
     private static ShoppingDetails entry(String location, String price) {
