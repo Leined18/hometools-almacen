@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { ItemsApi } from './items.api';
@@ -77,10 +77,20 @@ describe('ReceiptScan', () => {
     await fixture.whenStable();
   }
 
+  const button = (text: string) =>
+    [...root().querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+
+  /** Aquí no hay cámara: se ofrece la foto. */
+  async function openCamera(): Promise<void> {
+    button('Escanear productos').click();
+    await fixture.whenStable();
+  }
+
   async function scanProducts(...photos: string[][]): Promise<void> {
     for (const photo of photos) {
       codes.read.mockResolvedValueOnce(photo.map((text) => ({ format: 'EAN13', text })));
     }
+    await openCamera();
     picksProducts = true;
     await pick(...photos.map(() => file));
   }
@@ -216,6 +226,8 @@ describe('ReceiptScan', () => {
       ),
     );
     await scanProducts(['8480000109019', '8410000000001'], ['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
     expect(root().querySelectorAll('.lines li').length).toBe(2);
     expect(shopping.identify).toHaveBeenCalledTimes(2);
 
@@ -230,6 +242,19 @@ describe('ReceiptScan', () => {
       { name: 'Leche', quantity: 2, barcode: '8480000109019' },
       { name: 'Nata', quantity: 1, barcode: '8410000000001' },
     ]);
+  });
+
+  it('counts a product seen again by the camera while its name is still loading', async () => {
+    await openCamera();
+    const name = new Subject<{ name: string; unit: string }>();
+    shopping.identify.mockReturnValue(name);
+    fixture.componentInstance['scanned']('8480000109019');
+    fixture.componentInstance['scanned']('8480000109019');
+    await Promise.resolve();
+    name.next({ name: 'Leche', unit: 'UNIT' });
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(root().textContent).toContain('Leche: 2'));
+    expect(shopping.identify).toHaveBeenCalledTimes(1);
   });
 
   it('says when a photo has no barcode', async () => {

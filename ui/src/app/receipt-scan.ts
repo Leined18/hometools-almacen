@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { catchError, firstValueFrom, map, of, switchMap } from 'rxjs';
 import { fingerprint, productsIn, ReceiptCode, receiptCodeIn } from './barcode';
+import { BarcodeCamera } from './barcode-camera';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { Dialog } from './dialog';
@@ -57,7 +58,7 @@ const SUGGESTIONS = 100;
  */
 @Component({
   selector: 'ht-receipt-scan',
-  imports: [CurrencyPipe, DatePipe, Dialog, Icon, NgTemplateOutlet],
+  imports: [BarcodeCamera, CurrencyPipe, DatePipe, Dialog, Icon],
   templateUrl: './receipt-scan.html',
   styleUrl: './receipt-scan.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,11 +79,15 @@ export class ReceiptScan {
   private nextId = 0;
   /** Cambia al empezar de nuevo: la lectura de una foto anterior ya no interesa. */
   private attempt = 0;
+  /** Lo que ve la cámara se apunta de uno en uno: si se repite antes de saber su nombre, tiene que sumar. */
+  private adding = Promise.resolve();
 
   protected readonly units = INPUT_UNITS;
   protected readonly unitKeys = INPUT_UNIT_KEYS;
   protected today = today();
-  protected readonly step = signal<'pick' | 'reading' | 'review' | 'done'>('pick');
+  /** Por qué no se puede usar la cámara. */
+  protected readonly cameraProblem = signal<string | null>(null);
+  protected readonly step = signal<'pick' | 'camera' | 'reading' | 'review' | 'done'>('pick');
   protected readonly file = signal<File | null>(null);
   protected readonly photo = signal<string | null>(null);
   protected readonly rows = signal<Row[]>([]);
@@ -195,6 +200,27 @@ export class ReceiptScan {
     }
   }
 
+  protected openCamera(): void {
+    this.problem.set(null);
+    this.notice.set('');
+    this.cameraProblem.set(null);
+    this.step.set('camera');
+  }
+
+  /** Vuelve a la revisión, o al principio si no se escaneó nada. */
+  protected leaveCamera(): void {
+    this.problem.set(null);
+    this.step.set(this.rows().length > 0 ? 'review' : 'pick');
+  }
+
+  protected scanned(barcode: string): void {
+    this.problem.set(null);
+    const attempt = this.attempt;
+    this.adding = this.adding.then(async () => {
+      if (attempt === this.attempt) await this.addProduct(barcode, attempt);
+    });
+  }
+
   /** Una o varias fotos de productos: cada código es una línea, y repetirlo suma otro. */
   protected async chooseProducts(event: Event): Promise<void> {
     const picker = event.target as HTMLInputElement;
@@ -252,7 +278,8 @@ export class ReceiptScan {
         ? `Añadido: ${product.name}`
         : `Nadie conoce aún el código ${barcode}: escribe su nombre y la próxima vez saldrá solo.`,
     );
-    this.step.set('review');
+    // Con la cámara abierta se sigue escaneando.
+    if (this.step() === 'pick') this.step.set('review');
   }
 
   /** Sin él se puede seguir: el lector de texto no lo necesita. */

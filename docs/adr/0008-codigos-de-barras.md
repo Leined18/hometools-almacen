@@ -20,8 +20,11 @@ el QR de Hacienda (VERI\*FACTU o TicketBAI) trae además la fecha y el total.
 - **El nombre de un producto nuevo sale de Open Food Facts**: público, gratuito y sin clave. Lo pregunta el servidor, solo con
   el código, con 3 segundos de límite; si falla, se escribe a mano. Los códigos internos de una tienda no se consultan.
 - **ZXing (WebAssembly) dentro del navegador**, servido en `/ocr/`. El lector propio de los navegadores no está en todos.
-- **Con fotos, no con vídeo en directo**: el gateway bloquea la cámara en vivo (`Permissions-Policy`), y una foto funciona
-  igual en la web y en las apps instaladas. Se pueden elegir varias a la vez.
+- **Los productos, con la cámara en directo** (ampliado el mismo día, a petición de Daniel): se pasan uno tras otro. Un código
+  cuenta cuando se lee dos veces seguidas, y no se repite hasta que lleva 1,5 segundos fuera de la imagen. El vídeo no sale
+  del dispositivo ni se guarda. El gateway tiene que permitir la cámara al propio origen (`camera=(self)`).
+- **La foto sigue como alternativa**, si no hay cámara o no se da permiso. En las apps instaladas (otro origen y sin el permiso
+  del sistema) la cámara en directo no se abre todavía. El tique siempre se lee con una foto.
 
 ## Consecuencias
 
