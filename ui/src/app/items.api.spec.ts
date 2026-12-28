@@ -24,6 +24,7 @@ describe('ItemsApi', () => {
         category: '',
         location: 'Garaje',
         unplaced: false,
+        uncategorized: false,
         low: false,
         expiring: false,
         page: 2,

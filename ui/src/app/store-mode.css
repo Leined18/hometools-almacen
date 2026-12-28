@@ -1,0 +1,137 @@
+dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ht-color-text);
+  background: var(--ht-color-bg);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog > * {
+  flex: none;
+  width: min(100%, 640px);
+  margin-inline: auto;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) 12px 10px 22px;
+}
+h2 {
+  font-size: 2.1rem;
+}
+header p {
+  margin: 2px 0 0;
+  color: var(--ht-color-warning);
+}
+.icon-button {
+  width: 56px;
+  height: 56px;
+  font-size: 1.4rem;
+}
+.bar {
+  height: 6px;
+  background: var(--ht-color-surface-muted);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: var(--ht-color-primary);
+  transition: width 0.3s;
+}
+ul {
+  list-style: none;
+  padding: 8px 12px;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--ht-color-border);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--ht-color-primary);
+  border-radius: 50%;
+  color: var(--ht-color-text-on-primary);
+  font-weight: 800;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.55rem;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.name small {
+  display: block;
+  color: var(--ht-color-text-muted);
+  font-size: 1.05rem;
+  font-weight: 400;
+}
+.amount {
+  flex: none;
+  color: var(--ht-color-text-muted);
+  font-size: 1.25rem;
+}
+h3 {
+  padding: 16px 22px 0;
+  color: var(--ht-color-text-muted);
+}
+.done {
+  min-height: 60px;
+}
+.done .mark {
+  background: var(--ht-color-primary);
+}
+.done .name {
+  color: var(--ht-color-text-muted);
+  font-size: 1.25rem;
+  text-decoration: line-through;
+}
+/* Junto al pulgar. */
+footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto !important;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--ht-color-bg) 26%);
+}
+footer .button {
+  width: 100%;
+  min-height: 64px;
+  border-radius: 20px;
+  font-size: 1.25rem;
+}
+footer .button:disabled {
+  opacity: 1;
+  color: var(--ht-color-text-muted);
+  background: var(--ht-color-surface-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar span {
+    transition: none;
+  }
+}

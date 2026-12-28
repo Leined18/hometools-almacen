@@ -32,7 +32,7 @@ import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
 import { ItemPhoto } from './item-photo';
-import { ItemsApi, PhotoRef } from './items.api';
+import { EVERYTHING, ItemsApi, PhotoRef, Where } from './items.api';
 import { LinePlace } from './line-place';
 import { pictureIn, pictureOf } from './picture';
 import { PriceReader } from './price-reader';
@@ -43,6 +43,7 @@ import { ReceiptsApi } from './receipts.api';
 import { today } from './shopping-list';
 import { SpaceKind } from './spaces.api';
 import { BoughtLine, Purchase, ShoppingApi } from './shopping.api';
+import { readStoredJson, writeStored } from './stored';
 import {
   costOf,
   INPUT_UNIT_KEYS,
@@ -80,6 +81,14 @@ interface Row {
   declined: boolean;
 }
 
+/**
+ * Qué se hace con lo apuntado: gastarlo del presupuesto y sumarlo a lo que hay, solo sumarlo porque ya se tenía, o
+ * dejarlo como referencia.
+ */
+type Mode = 'spend' | 'have' | 'note';
+
+const LAST_PLACE = 'almacen.escaneo.';
+
 const MONTH = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Los que caben en una petición; de sobra como sugerencias al corregir un nombre. */
@@ -108,6 +117,8 @@ const SUGGESTIONS = 100;
 export class ReceiptScan {
   readonly spaceId = input.required<string>();
   readonly kind = input.required<SpaceKind>();
+  /** Dónde está quien escanea: ahí se propone guardarlo. */
+  readonly where = input<Where>({ category: null, location: null });
   /** Hay compras nuevas: hay que volver a leer lo que se ve. */
   readonly saved = output<void>();
   readonly closed = output<void>();
@@ -132,13 +143,15 @@ export class ReceiptScan {
   protected today = today();
   /** Por qué no se puede usar la cámara. */
   protected readonly cameraProblem = signal<string | null>(null);
-  protected readonly step = signal<'pick' | 'camera' | 'reading' | 'review' | 'done'>('pick');
+  protected readonly step = signal<'pick' | 'where' | 'camera' | 'reading' | 'review' | 'done'>(
+    'pick',
+  );
   protected readonly file = signal<File | null>(null);
   protected readonly photo = signal<string | null>(null);
   protected readonly rows = signal<Row[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly day = signal(this.today);
-  protected readonly counted = signal(true);
+  protected readonly mode = signal<Mode>('spend');
   protected readonly keep = signal(true);
   protected readonly merchant = signal('');
   protected readonly merchants = signal<string[]>([]);
@@ -147,6 +160,9 @@ export class ReceiptScan {
   protected readonly context = computed(() => contextOf(this.kind()));
   protected readonly categories = computed(() => categoriesToPick(this.used(), this.kind()));
   protected readonly locations = signal<string[]>([]);
+  /** Dónde y de qué clase es lo que se escanea a partir de ahora. Lo anterior se queda como se apuntó. */
+  protected readonly session = signal({ category: '', location: '' });
+  protected readonly sessionLabel = computed(() => placeOf(this.session()));
   /** Lo último que se ha escaneado: a eso se le pone el precio desde la cámara. */
   private readonly currentId = signal<number | null>(null);
   protected readonly current = computed(() => this.rows().find((r) => r.id === this.currentId()));
@@ -165,6 +181,28 @@ export class ReceiptScan {
   protected readonly result = signal('');
 
   protected readonly month = computed(() => MONTH.format(new Date(this.day())));
+  protected readonly modes = computed<{ id: Mode; name: string; hint: string }[]>(() => [
+    {
+      id: 'spend',
+      name: 'Descontar del presupuesto',
+      hint: `Cuenta en ${this.month()} y se suma a lo que tienes.`,
+    },
+    {
+      id: 'have',
+      name: 'Ya lo tenía',
+      hint: 'Se suma a lo que tienes sin tocar el presupuesto.',
+    },
+    {
+      id: 'note',
+      name: 'Solo como referencia',
+      hint: 'No toca el presupuesto ni las cantidades. Lo nuevo se crea con 0.',
+    },
+  ]);
+  protected readonly count = computed(() => {
+    const n = this.rows().length;
+    const noun = this.mode() === 'have' ? 'producto' : 'compra';
+    return `${n} ${noun}${n === 1 ? '' : 's'}`;
+  });
   protected readonly sum = computed(() =>
     sumOf(
       this.rows().map(({ total }) => (PRICE_PATTERN.test(total.trim()) ? parsePrice(total) : null)),
@@ -190,22 +228,26 @@ export class ReceiptScan {
       error: () => undefined,
     });
     this.items
-      .search(this.spaceId(), {
-        q: '',
-        category: '',
-        location: '',
-        unplaced: false,
-        low: false,
-        expiring: false,
-        page: 0,
-        size: SUGGESTIONS,
-      })
+      .search(this.spaceId(), { ...EVERYTHING, size: SUGGESTIONS })
       .pipe(
         map((page) => page.items.map((item) => item.name)),
         catchError(() => of([])),
       )
       .subscribe((names) => this.names.set(names));
+    this.remember();
     this.dialog().open();
+  }
+
+  /** Desde una caja se va directo a escanear en ella; si no, se propone lo de la última vez. */
+  private remember(): void {
+    const { category, location } = this.where();
+    const here = { category: category ?? '', location: location ?? '' };
+    if (placeOf(here)) {
+      this.session.set(here);
+      this.step.set('where');
+    } else {
+      this.session.set(readStoredJson(LAST_PLACE + this.spaceId(), here));
+    }
   }
 
   protected choose(event: Event): void {
@@ -254,7 +296,7 @@ export class ReceiptScan {
       );
       // Una fecha futura es un número mal leído.
       this.day.set(date && date <= this.today ? date : this.today);
-      this.counted.set(this.day().slice(0, 7) === this.today.slice(0, 7));
+      this.mode.set(this.day().slice(0, 7) === this.today.slice(0, 7) ? 'spend' : 'note');
       this.step.set('review');
     } catch (error) {
       console.error('No se pudo leer el tique', error);
@@ -262,7 +304,17 @@ export class ReceiptScan {
     }
   }
 
+  /** Antes de la cámara: «voy a escanear en [lugar], de [categoría]». */
+  protected askWhere(): void {
+    this.problem.set(null);
+    this.step.set('where');
+  }
+
   protected openCamera(): void {
+    const session = this.session();
+    writeStored(LAST_PLACE + this.spaceId(), JSON.stringify(session));
+    // Lo que se tiene delante y se escanea de uno en uno, lo normal es que ya se tuviera.
+    if (this.rows().length === 0) this.mode.set('have');
     this.problem.set(null);
     this.notice.set('');
     this.cameraProblem.set(null);
@@ -334,8 +386,9 @@ export class ReceiptScan {
     const row = this.addRow({
       name: product?.name ?? '',
       unit: inputUnitFor(1000, product?.unit ?? 'UNIT'),
-      category: product?.category ?? '',
-      location: product?.location ?? '',
+      // Lo que se dijo al empezar manda sobre lo que ya se sabía.
+      category: this.session().category.trim() || (product?.category ?? ''),
+      location: this.session().location.trim() || (product?.location ?? ''),
       barcode,
       picture: product?.catalogPhoto ? `data:image/jpeg;base64,${product.catalogPhoto}` : null,
       fromCatalog: true,
@@ -482,9 +535,7 @@ export class ReceiptScan {
     this.placing.update((id) => (id === row.id ? null : row.id));
   }
 
-  protected placeOf(row: Row): string {
-    return [row.category, row.location].filter((text) => text.trim()).join(' · ');
-  }
+  protected readonly placeOf = placeOf;
 
   protected remove(row: Row): void {
     // Los errores van por posición: al quitar una línea dejarían de señalar la suya.
@@ -509,14 +560,15 @@ export class ReceiptScan {
     if (!lines || this.busy()) return;
     this.busy.set(true);
     this.problem.set(null);
-    const counted = this.counted();
+    const mode = this.mode();
     const file = this.keep() ? this.file() : null;
     const rows = this.rows();
     this.shopping
       .record(this.spaceId(), {
         merchant: this.merchant().trim() || null,
         purchasedOn: this.day(),
-        counted,
+        counted: mode === 'spend',
+        stocked: mode !== 'note',
         lines,
         code: this.code(),
       })
@@ -531,11 +583,12 @@ export class ReceiptScan {
       .subscribe({
         next: (photoProblems) => {
           this.busy.set(false);
-          const count = `${lines.length} ${lines.length === 1 ? 'compra' : 'compras'}`;
           this.result.set(
-            counted
-              ? `Guardado: ${count}, dentro del presupuesto de ${this.month()}.`
-              : `Guardado: ${count} como referencia. El presupuesto y las cantidades no cambian.`,
+            {
+              spend: `Guardado: ${this.count()}, dentro del presupuesto de ${this.month()}.`,
+              have: `Guardado: ${this.count()} en tu almacén. El presupuesto no cambia.`,
+              note: `Guardado: ${this.count()} como referencia. El presupuesto y las cantidades no cambian.`,
+            }[mode],
           );
           this.problem.set(photoProblems.join(' ') || null);
           this.step.set('done');
@@ -601,7 +654,7 @@ export class ReceiptScan {
     this.total.set(null);
     this.merchant.set('');
     this.day.set(this.today);
-    this.counted.set(true);
+    this.mode.set('spend');
     this.keep.set(true);
     this.code.set(null);
     this.repeated.set(null);
@@ -652,6 +705,9 @@ export class ReceiptScan {
     return valid ? lines : null;
   }
 }
+
+const placeOf = ({ category, location }: { category: string; location: string }): string =>
+  [category, location].filter((text) => text.trim()).join(' · ');
 
 /** Al cambiar la cantidad, el importe la sigue; al pasar de unidades a kilos, el precio ya no vale. */
 function repriced(before: Row, row: Row): Row {

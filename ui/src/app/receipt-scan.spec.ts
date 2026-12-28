@@ -35,6 +35,7 @@ describe('ReceiptScan', () => {
     URL.createObjectURL = vi.fn(() => 'blob:tique');
     URL.revokeObjectURL = vi.fn();
     vi.resetAllMocks();
+    localStorage.clear();
     shopping.record.mockReturnValue(of([{ id: 'p1' }, { id: 'p2' }]));
     shopping.scanned.mockReturnValue(of([]));
     codes.read.mockResolvedValue([]);
@@ -101,6 +102,8 @@ describe('ReceiptScan', () => {
   async function openCamera(): Promise<void> {
     button('Escanear productos')?.click();
     await fixture.whenStable();
+    button('Empezar a escanear')?.click();
+    await fixture.whenStable();
   }
 
   async function scanProducts(...photos: string[][]): Promise<void> {
@@ -133,6 +136,7 @@ describe('ReceiptScan', () => {
       merchant: 'Lidl',
       purchasedOn: today(),
       counted: true,
+      stocked: true,
       lines: [
         {
           name: 'Leche',
@@ -164,7 +168,7 @@ describe('ReceiptScan', () => {
 
   it('proposes an old receipt as a reference and warns when it does not add up', async () => {
     await scan({ lines, total: 10, date: '2025-03-02' });
-    expect(modes()[1].checked).toBe(true);
+    expect(modes()[2].checked).toBe(true);
     expect(root().textContent).toContain('revisa si falta o sobra algo');
 
     await submit();
@@ -310,7 +314,7 @@ describe('ReceiptScan', () => {
   it('proposes the last price, which follows the quantity until another is typed', async () => {
     shopping.identify.mockReturnValue(of(MILK));
     await scanProducts(['8480000109019'], ['8480000109019']);
-    const paid = () => root().querySelector<HTMLInputElement>('.current input')!;
+    const paid = () => root().querySelector<HTMLInputElement>('.current-price')!;
     expect(paid().value).toBe('1,80');
     expect(root().textContent).toContain('lo que costó la última vez');
 
@@ -334,7 +338,7 @@ describe('ReceiptScan', () => {
     prices.read.mockResolvedValue(1.25);
     await fixture.componentInstance['readPrice']();
     await fixture.whenStable();
-    expect(root().querySelector<HTMLInputElement>('.current input')!.value).toBe('2,50');
+    expect(root().querySelector<HTMLInputElement>('.current-price')!.value).toBe('2,50');
     expect(root().textContent).not.toContain('No se ve ningún precio');
   });
 
@@ -354,6 +358,49 @@ describe('ReceiptScan', () => {
     expect(shopping.record.mock.calls[0][1].lines).toMatchObject([
       { name: 'Leche', category: 'Comida', location: 'Despensa', total: 0.9 },
     ]);
+  });
+
+  it('puts what is scanned in the place chosen at the start, and changing it leaves the rest', async () => {
+    shopping.identify.mockImplementation((_: string, code: string) =>
+      of({ ...MILK, name: code === '8480000109019' ? 'Leche' : null }),
+    );
+    const place = () => root().querySelector<HTMLInputElement>('[formControlName=location]')!;
+    button('Escanear productos').click();
+    await fixture.whenStable();
+    button('Limpieza').click();
+    type(place(), 'Despensa');
+    await scanProducts(['8480000109019']);
+    expect(root().querySelector('.session')!.textContent).toContain('Limpieza · Despensa');
+
+    button('Cambiar').click();
+    await fixture.whenStable();
+    type(place(), 'Baño');
+    await scanProducts(['8410000000001']);
+    // Lo que nadie conoce se nombra sin salir de la cámara.
+    type(root().querySelector('.current-name')!, 'Lejía');
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    expect(modes()[1].checked).toBe(true);
+    await submit();
+    expect(shopping.record.mock.calls[0][1]).toMatchObject({
+      counted: false,
+      stocked: true,
+      lines: [
+        { name: 'Leche', category: 'Limpieza', location: 'Despensa' },
+        { name: 'Lejía', category: 'Limpieza', location: 'Baño' },
+      ],
+    });
+  });
+
+  it('goes straight to scanning when it is opened from a box', async () => {
+    fixture = TestBed.createComponent(ReceiptScan);
+    fixture.componentRef.setInput('spaceId', 's1');
+    fixture.componentRef.setInput('kind', 'HOME');
+    fixture.componentRef.setInput('where', { category: null, location: 'Despensa' });
+    await fixture.whenStable();
+    expect(root().querySelector<HTMLInputElement>('[formControlName=location]')!.value).toBe(
+      'Despensa',
+    );
   });
 
   it('keeps the photo of the catalog, and one failing does not repeat the purchases', async () => {

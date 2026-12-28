@@ -15,7 +15,7 @@ legend {
 }
 .modes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .mode {
@@ -185,4 +185,23 @@ small.wide {
   .paid {
     justify-content: flex-end;
   }
+}
+.lead {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  background: var(--ht-color-primary-soft);
+  overflow-wrap: anywhere;
+}
+.session strong {
+  color: var(--ht-color-primary-strong);
 }

@@ -12,6 +12,7 @@ import { placesToPick } from './categories';
 import { Facets } from './items.api';
 import { UiProblem } from './problem';
 import { QuickPicks } from './quick-picks';
+import { usualPurchase } from './shopping-list';
 import { PurchaseInput, ShoppingEntry } from './shopping.api';
 import { SpaceKind } from './spaces.api';
 import {
@@ -121,13 +122,14 @@ export class PurchaseForm {
   });
 
   load(entry: ShoppingEntry): void {
-    const unit = inputUnitFor(entry.quantity, entry.unit);
+    const { quantity, total, location } = usualPurchase(entry);
+    const unit = inputUnitFor(quantity, entry.unit);
     this.entry.set(entry);
     this.unit.set(unit);
     this.form.reset({
-      amount: toAmount(entry.quantity, unit),
-      total: toPrice(entry.estimate),
-      location: entry.location ?? '',
+      amount: toAmount(quantity, unit),
+      total: toPrice(total),
+      location: location ?? '',
     });
     this.attempted.set(false);
   }

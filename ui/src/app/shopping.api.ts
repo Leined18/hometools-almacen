@@ -69,8 +69,10 @@ export interface RecordInput {
   merchant: string | null;
   /** AAAA-MM-DD. */
   purchasedOn: string;
-  /** Si es falso, solo queda como referencia: no cambia cantidades ni presupuesto. */
+  /** Cuenta en el presupuesto de su mes. */
   counted: boolean;
+  /** Se suma a lo que hay. Sin contar en el presupuesto, es lo que ya se tenía. */
+  stocked: boolean;
   lines: BoughtLine[];
   /** Huella del código del tique, si se leyó. */
   code: string | null;

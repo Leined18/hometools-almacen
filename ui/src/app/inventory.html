@@ -12,13 +12,16 @@
     <input
       #search
       type="search"
-      placeholder="Buscar por nombre, lugar, notas…"
+      [placeholder]="
+        box() ? 'Buscar en ' + (box()!.name ?? 'Sin colocar') : 'Buscar por nombre, lugar, notas…'
+      "
       autocomplete="off"
       (input)="onType(search.value)"
     />
   </label>
 
-  @if (facets().categories.length > 0) {
+  <!-- Con cajas, las categorías son las secciones de cada una. -->
+  @if (!hasBoxes() && facets().categories.length > 0) {
     <label class="filter">
       <span class="ht-visually-hidden">Categoría</span>
       <select (change)="filter({ category: $any($event.target).value })">
@@ -37,7 +40,7 @@
   </button>
 </section>
 
-<section class="places" aria-label="Filtrar por lugar y avisos">
+<section class="places" aria-label="Avisos">
   @if (facets().lowCount > 0 || query().low) {
     <button
       type="button"
@@ -58,33 +61,53 @@
       <ht-icon name="clock" /> Caduca pronto ({{ facets().expiringCount }})
     </button>
   }
-  @if (facets().locations.length > 0) {
-    @for (value of facets().locations; track value) {
-      <button
-        type="button"
-        class="button place"
-        [attr.aria-pressed]="query().location === value"
-        (click)="filterPlace(query().location === value ? '' : value)"
-      >
-        <ht-icon [name]="pictogram(value)" /> {{ value }}
-      </button>
-    }
-    <button
-      type="button"
-      class="button place"
-      [attr.aria-pressed]="query().unplaced"
-      (click)="filterPlace(query().unplaced ? '' : noPlace)"
-    >
-      Sin colocar
+  @if (checks()?.length) {
+    <button type="button" class="button check-week" (click)="weekly.open()">
+      <ht-icon name="clock" /> Repaso de la semana ({{ checks()!.length }})
     </button>
   }
 </section>
+
+@if (box(); as b) {
+  <header class="box-header">
+    <button type="button" class="button button-ghost" (click)="leaveBox(search)">
+      ← Todos los lugares
+    </button>
+    <h3>{{ b.name ?? 'Sin colocar' }}</h3>
+  </header>
+  @if (b.sections.length > 1) {
+    <div class="sections" role="group" [attr.aria-label]="'Categorías en ' + b.name">
+      @for (section of b.sections; track section.name) {
+        <button
+          type="button"
+          [attr.aria-pressed]="isPicked(section)"
+          [attr.data-category]="section.name"
+          (click)="pickSection(section)"
+        >
+          <span class="section-art">
+            <ht-item-art
+              [item]="{ name: section.name ?? '', category: section.name, location: null }"
+            />
+          </span>
+          <span
+            >{{ section.name ?? 'Sin categoría' }} <small>{{ section.items }}</small></span
+          >
+        </button>
+      }
+    </div>
+  }
+}
 
 @if (problem(); as p) {
   <div class="placeholder" role="alert">
     <p>{{ p.message }}</p>
     <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
   </div>
+} @else if (showsBoxes()) {
+  <ht-place-boxes [boxes]="boxes()" (opened)="enter($event, search)" />
+  <p class="together">
+    <button type="button" class="link" (click)="together.set(true)">Verlo todo junto</button>
+  </p>
 } @else if (page(); as p) {
   @if (p.items.length === 0) {
     <div class="placeholder">
@@ -93,6 +116,11 @@
         <p>No hay nada que coincida.</p>
         <button type="button" class="button button-ghost" (click)="clearFilters(search)">
           Quitar filtros
+        </button>
+      } @else if (box()) {
+        <p>Esta caja está vacía. Arrastra algo hasta aquí o escanéalo.</p>
+        <button type="button" class="button button-primary" (click)="scanning.set(true)">
+          Escanear aquí
         </button>
       } @else {
         <p>{{ context().firstItem }}</p>
@@ -103,10 +131,13 @@
     </div>
   } @else {
     <p class="result-count">
-      {{ p.totalItems }} {{ p.totalItems === 1 ? 'objeto' : 'objetos' }}
+      {{ countLabel(p.totalItems) }}
+      @if (together() && !box()) {
+        <button type="button" class="link" (click)="leaveBox(search)">Volver a las cajas</button>
+      }
       @if (filtered()) {
         <button type="button" class="link" (click)="clearFilters(search)">Quitar filtros</button>
-      } @else if (context().showsStockValue && facets().stockValue > 0) {
+      } @else if (!box() && context().showsStockValue && facets().stockValue > 0) {
         · <strong>{{ facets().stockValue | currency: 'EUR' }}</strong> en existencias
         @if (facets().unpricedCount; as count) {
           <span>({{ count }} sin precio)</span>
@@ -124,7 +155,14 @@
           <ul class="items">
             @for (item of group.items; track item.id) {
               <li class="item">
-                <button type="button" class="item-open" (click)="open(item)">
+                <button
+                  type="button"
+                  class="item-open"
+                  htItemDrag
+                  (dragMoved)="drag(item, $event)"
+                  (dragEnded)="drop(item, $event)"
+                  (click)="open(item)"
+                >
                   <span class="item-picture">
                     <ht-item-photo [photo]="item.photo">
                       <ht-item-art [item]="item" />
@@ -219,6 +257,7 @@
     <ht-receipt-scan
       [spaceId]="space().id"
       [kind]="space().kind"
+      [where]="here()"
       (saved)="reload()"
       (closed)="scanning.set(false)"
     />
@@ -226,6 +265,17 @@
     <p class="alert alert-error" role="alert">No se pudo abrir el lector. Recarga la página.</p>
   }
 }
+
+@if (dragged(); as item) {
+  <ht-move-dock [item]="item" [places]="facets().locations" [categories]="categories()" />
+}
+@if (moved(); as last) {
+  <p class="toast toast-shown">
+    {{ last.item.name }}: ahora en {{ whereLabel(last.item) }}
+    <button type="button" class="toast-action" (click)="undoMove(last)">Deshacer</button>
+  </p>
+}
+<ht-weekly-check #weekly [questions]="checks() ?? []" (closed)="checked($event)" />
 
 <ht-dialog #detailDialog [heading]="selected()?.name ?? ''">
   @if (selected(); as item) {

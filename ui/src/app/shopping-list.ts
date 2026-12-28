@@ -1,5 +1,5 @@
 import { sameText } from './pictogram';
-import { Priority, ShoppingEntry, ShoppingList } from './shopping.api';
+import { Priority, PurchaseInput, ShoppingEntry, ShoppingList } from './shopping.api';
 
 export type ShoppingOrder = 'category' | 'place' | 'priority' | 'date' | 'price';
 
@@ -71,6 +71,11 @@ export function groupEntries(entries: ShoppingEntry[], order: ShoppingOrder): Sh
   return [...groups]
     .sort(([a], [b]) => (a && b ? a.localeCompare(b, 'es') : a ? -1 : 1))
     .map(([title, items]) => ({ title: title || none, entries: items }));
+}
+
+/** Lo normal al comprar algo: lo que ponía la lista, a lo que se esperaba que costara y donde se guarda siempre. */
+export function usualPurchase({ quantity, estimate, location }: ShoppingEntry): PurchaseInput {
+  return { quantity, total: estimate, location, expiresOn: null };
 }
 
 /** Lo que suma la lista y cuántas cosas faltan por contar porque no tienen precio. */
