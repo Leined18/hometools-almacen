@@ -90,10 +90,16 @@
   max-width: 640px;
   margin: 48px auto;
   padding: 32px;
+  overflow: hidden;
   text-align: center;
   background: var(--ht-color-surface);
-  border-radius: 16px;
+  border-radius: 32px;
   box-shadow: var(--ht-shadow-md);
+}
+.welcome-cover {
+  position: relative;
+  height: clamp(200px, 40vw, 300px);
+  margin: -32px -32px 28px;
 }
 .welcome h2 {
   font-size: 1.5rem;

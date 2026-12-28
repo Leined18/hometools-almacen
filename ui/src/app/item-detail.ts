@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Observable } from 'rxjs';
 import { expiryLabel } from './expiry';
+import { ItemArt } from './item-art';
 import { ItemPhoto } from './item-photo';
 import { Item, ItemsApi } from './items.api';
 import { pictureIn } from './picture';
@@ -20,17 +21,17 @@ import { formatQuantity, PRICE_LABELS } from './units';
 /** Ficha de un objeto. Solo enseña los datos que tiene. */
 @Component({
   selector: 'ht-item-detail',
-  imports: [CurrencyPipe, DatePipe, ItemPhoto],
+  imports: [CurrencyPipe, DatePipe, ItemArt, ItemPhoto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (item().photo; as photo) {
-      <figure>
-        <ht-item-photo [photo]="photo" [alt]="'Foto de ' + item().name" />
-        @if (photo.fromCatalog) {
-          <figcaption class="field-hint">Foto: Open Food Facts, CC BY-SA</figcaption>
-        }
-      </figure>
-    }
+    <figure>
+      <ht-item-photo [photo]="item().photo" [alt]="'Foto de ' + item().name">
+        <ht-item-art [item]="item()" />
+      </ht-item-photo>
+      @if (item().photo?.fromCatalog) {
+        <figcaption class="field-hint">Foto: Open Food Facts, CC BY-SA</figcaption>
+      }
+    </figure>
     <p class="photo-actions">
       <label class="button button-ghost button-sm pick">
         <input
@@ -133,8 +134,8 @@ import { formatQuantity, PRICE_LABELS } from './units';
       margin: 0 0 8px;
     }
     ht-item-photo {
-      height: min(34vh, 260px);
-      border-radius: 16px;
+      height: min(46vh, 400px);
+      border-radius: 22px;
     }
     figcaption {
       margin: 4px 0 0;
