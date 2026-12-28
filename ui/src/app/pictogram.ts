@@ -5,7 +5,10 @@ const WORDS: [IconName, RegExp][] = [
   ['cup', /bebid|leche|cafe|zumo|vino|cervez|refresc|infusion|\bte\b/],
   ['bath', /bano|aseo|higien|champu|jabon|cosmet|dient/],
   ['drop', /limpi|deterg|lejia|lavand|colada/],
-  ['food', /comid|aliment|despens|nevera|congelad|cocin|lacte|fruta|verdura|carne|pescad|\bpan\b|aceite|arroz|\bpasta\b|tomate|huevo|queso|yogur/],
+  [
+    'food',
+    /comid|aliment|despens|nevera|congelad|cocin|lacte|fruta|verdura|carne|pescad|\bpan\b|aceite|arroz|\bpasta\b|tomate|huevo|queso|yogur/,
+  ],
   ['tool', /herramient|ferreter|taller|garaje|bricolaj|taladr|tornill/],
   ['bolt', /electr|bombill|ilumin|tecnolog|\bpilas?\b|cable|informat|\bluz\b/],
   ['shirt', /ropa|textil|armario|vestid|zapat|calzad|camis|pantalon|abrigo|complement|deporte/],
