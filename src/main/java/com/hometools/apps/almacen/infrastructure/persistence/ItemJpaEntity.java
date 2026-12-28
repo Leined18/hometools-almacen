@@ -96,6 +96,10 @@ class ItemJpaEntity {
     @Column(name = "updated_at", nullable = false)
     Instant updatedAt;
 
+    /** Cuándo se repasó; solo lo cambia {@link ItemJpaRepository#markChecked}. */
+    @Column(name = "checked_at", insertable = false, updatable = false)
+    Instant checkedAt;
+
     @Version
     long version;
 

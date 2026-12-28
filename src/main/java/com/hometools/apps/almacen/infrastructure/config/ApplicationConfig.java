@@ -12,6 +12,7 @@ import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
+import com.hometools.apps.almacen.application.WeeklyCheckService;
 import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.BudgetRepository;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
@@ -73,6 +74,16 @@ class ApplicationConfig {
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
         return new ItemService(items, fields, spaces, places, shopping, purchases, clock, zone);
+    }
+
+    @Bean
+    WeeklyCheckService weeklyCheckService(
+            ItemRepository items,
+            SpaceRepository spaces,
+            ItemService inventory,
+            Clock clock,
+            @Value("${hometools.time-zone}") ZoneId zone) {
+        return new WeeklyCheckService(items, spaces, inventory, clock, zone);
     }
 
     @Bean

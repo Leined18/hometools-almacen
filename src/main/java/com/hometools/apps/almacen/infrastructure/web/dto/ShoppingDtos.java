@@ -132,11 +132,12 @@ public final class ShoppingDtos {
             @Schema(description = "Cuándo se compró; por defecto, hoy", example = "2026-12-20")
             LocalDate purchasedOn,
 
-            @Schema(
-                    description = "true: cuenta en el presupuesto de ese mes y se suma al almacén."
-                            + " false: solo queda como referencia, sin cambiar cantidades ni presupuesto")
+            @Schema(description = "true: cuenta en el presupuesto de ese mes. false: solo queda como referencia")
             @NotNull
             Boolean counted,
+
+            @Schema(description = "Se suma a lo que hay. Por defecto, solo si cuenta en el presupuesto")
+            Boolean stocked,
 
             @NotNull @Size(min = 1, max = BoughtLine.MAX_PER_RECEIPT)
             List<@NotNull @Valid BoughtLineRequest> lines,
@@ -145,7 +146,8 @@ public final class ShoppingDtos {
             String code) {
 
         public BoughtReceipt toReceipt() {
-            return new BoughtReceipt(merchant, toLines(), purchasedOn, counted, code);
+            return new BoughtReceipt(
+                    merchant, toLines(), purchasedOn, counted, stocked == null ? counted : stocked, code);
         }
 
         private List<BoughtLine> toLines() {

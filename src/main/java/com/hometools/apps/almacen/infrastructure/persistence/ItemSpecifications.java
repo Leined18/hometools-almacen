@@ -32,6 +32,9 @@ final class ItemSpecifications {
         if (search.unplaced()) {
             spec = spec.and((root, query, cb) -> cb.isNull(root.get("location")));
         }
+        if (search.uncategorized()) {
+            spec = spec.and((root, query, cb) -> cb.isNull(root.get("category")));
+        }
         if (search.expiring()) {
             spec = spec.and(expiresBy(expiryLimit));
         }
