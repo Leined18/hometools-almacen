@@ -7,11 +7,14 @@ const WORDS: [IconName, RegExp][] = [
   ['drop', /limpi|deterg|lejia|lavand|colada|aceite/],
   ['food', /comid|aliment|despens|nevera|congelad|cocin|lacte|fruta|verdura|carne|pescad|\bpan\b/],
   ['tool', /herramient|ferreter|taller|garaje|bricolaj|taladr|tornill/],
-  ['bolt', /electr|bombill|\bpilas?\b|cable|informat|\bluz\b/],
-  ['shirt', /ropa|textil|armario|vestid|zapat/],
+  ['bolt', /electr|bombill|ilumin|tecnolog|\bpilas?\b|cable|informat|\bluz\b/],
+  ['shirt', /ropa|textil|armario|vestid|zapat|calzad|camis|pantalon|abrigo|complement|deporte/],
+  ['pot', /sarten|\bolla|cuchill|vajill|cubiert|utensili/],
+  ['gift', /regal/],
   ['bed', /dormitori|habitacion|\bcama|sabana|manta/],
   ['receipt', /oficin|papeler|document|despacho/],
-  ['home', /hogar|salon|casa|mueble/],
+  ['sofa', /salon|mueble|sofa/],
+  ['home', /hogar|casa/],
 ];
 
 /** Mira los textos en orden: el primero que diga algo decide. */

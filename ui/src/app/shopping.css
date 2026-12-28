@@ -1,6 +1,115 @@
 :host {
   display: block;
 }
+.lists {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.lists button {
+  --tone: #ffb98a;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 24px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tone) 20%, var(--ht-color-surface)),
+    var(--ht-color-surface) 70%
+  );
+  cursor: pointer;
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1),
+    border-color 0.25s;
+}
+.lists button:hover {
+  transform: translateY(-3px);
+}
+.lists [data-list='CLOTHES'] {
+  --tone: #ff9bc4;
+}
+.lists [data-list='KITCHENWARE'] {
+  --tone: #ffd27a;
+}
+.lists [data-list='FURNITURE'] {
+  --tone: #a5ebb4;
+}
+.lists [data-list='OTHER'] {
+  --tone: #bba6ff;
+}
+.lists [aria-pressed='true'] {
+  border-color: var(--tone);
+  box-shadow: inset 0 0 0 1px var(--tone);
+}
+.list-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 10px;
+  color: #2b1430;
+  background: var(--tone);
+  border-radius: 15px;
+  font-size: 1.25rem;
+}
+.list-name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.list-count {
+  color: var(--ht-color-text-muted);
+  font-size: 0.86rem;
+}
+.list-count span {
+  display: block;
+}
+.classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.classes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 999px;
+  background: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.classes button:hover {
+  border-color: var(--ht-color-primary);
+}
+.classes [aria-pressed='true'] {
+  color: var(--ht-color-text-on-primary);
+  border-color: transparent;
+  background: var(--ht-color-primary);
+  font-weight: 600;
+}
+.class-count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  color: var(--ht-color-text-on-primary);
+  background: var(--ht-color-primary);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.classes [aria-pressed='true'] .class-count {
+  color: var(--ht-color-text);
+  background: var(--ht-color-surface);
+}
 .quick {
   display: flex;
   flex-wrap: wrap;
@@ -136,6 +245,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 900px) {
+  /* Una fila que se desliza: las cinco se ven asomar. */
+  .lists,
+  .classes {
+    display: flex;
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 4px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lists button {
+    flex: 0 0 148px;
+  }
+  .classes button {
+    flex: none;
+  }
+}
 @media (max-width: 560px) {
   .quick .button,
   .toolbar .tabs {

@@ -6,6 +6,8 @@ import { MeasureUnit } from './units';
 
 export type Priority = 'HIGH' | 'NORMAL' | 'LOW';
 
+export type ShoppingList = 'GROCERIES' | 'CLOTHES' | 'KITCHENWARE' | 'FURNITURE' | 'OTHER';
+
 export interface ShoppingInput {
   name: string;
   category: string | null;
@@ -19,6 +21,9 @@ export interface ShoppingInput {
   neededBy: string | null;
   /** Para más adelante: no cuenta en la compra del mes. */
   later: boolean;
+  list: ShoppingList;
+  /** Talla, medidas o modelo. */
+  detail: string | null;
 }
 
 export interface ShoppingEntry extends ShoppingInput {

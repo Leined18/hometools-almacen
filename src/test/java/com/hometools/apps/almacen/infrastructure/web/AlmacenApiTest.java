@@ -710,6 +710,31 @@ class AlmacenApiTest {
     }
 
     @Test
+    void thereIsOneListForEachKindOfPurchase() throws Exception {
+        addToList("{\"name\": \"Pan\"}");
+        String shirt = addToList("{\"name\": \"Camisa blanca\", \"list\": \"CLOTHES\", \"detail\": \" Talla M \"}");
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$[0].list").value("GROCERIES"))
+                .andExpect(jsonPath("$[1].list").value("CLOTHES"))
+                .andExpect(jsonPath("$[1].detail").value("Talla M"));
+        as("ana", json(post(space + "/shopping"), "{\"name\": \"Silla\", \"list\": \"CARS\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Al comprarla entra en el almacén con su clase y su talla, aunque no se clasificara.
+        as("ana", get(purchase(shirt, "{\"quantity\": 1}")))
+                .andExpect(jsonPath("$.category").value("Ropa"))
+                .andExpect(jsonPath("$.notes").value("Talla M"));
+
+        String sofa = addToList("{\"name\": \"Sofá\", \"list\": \"OTHER\", \"later\": true}");
+        String moved = "{\"name\": \"Sofá\", \"quantity\": 1, \"unit\": \"UNIT\", \"list\": \"FURNITURE\","
+                + " \"category\": \"Salón\", \"detail\": \"Menos de 2 m\", \"later\": true}";
+        as("ana", json(put("/api/v1/shopping/" + sofa), moved).header("If-Match", "\"0\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.list").value("FURNITURE"))
+                .andExpect(jsonPath("$.category").value("Salón"));
+    }
+
+    @Test
     void whatRunsLowGoesToTheListByItselfOnlyOnce() throws Exception {
         String item = createItem("{\"name\": \"Pilas\", \"quantity\": 5, \"minQuantity\": 3}");
         as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));

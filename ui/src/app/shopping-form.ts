@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -11,9 +12,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { asKnown } from './categories';
 import { Facets } from './items.api';
+import { sameText } from './pictogram';
 import { UiProblem } from './problem';
+import { Icon } from './icon';
+import { listInfo, LISTS } from './lists';
 import { QuickPicks } from './quick-picks';
-import { Priority, ShoppingEntry, ShoppingInput } from './shopping.api';
+import { Priority, ShoppingEntry, ShoppingInput, ShoppingList } from './shopping.api';
 import {
   INPUT_UNIT_KEYS,
   INPUT_UNITS,
@@ -30,9 +34,10 @@ import {
 /** Todos los datos de algo por comprar. */
 @Component({
   selector: 'ht-shopping-form',
-  imports: [QuickPicks, ReactiveFormsModule],
+  imports: [Icon, QuickPicks, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-form.html',
+  styleUrl: './shopping-form.css',
 })
 export class ShoppingForm {
   readonly busy = input(false);
@@ -41,6 +46,10 @@ export class ShoppingForm {
   /** Las que se ofrecen para elegir con un toque. */
   readonly categories = input<string[]>([]);
   readonly editing = input(false);
+  /** La lista elegida: cambia las clases y qué se pregunta. */
+  readonly list = model.required<ShoppingList>();
+  protected readonly lists = LISTS;
+  protected readonly info = computed(() => listInfo(this.list()));
   readonly submitted = output<ShoppingInput>();
   readonly removed = output<void>();
   readonly cancelled = output<void>();
@@ -60,6 +69,7 @@ export class ShoppingForm {
     priority: ['NORMAL' as Priority],
     neededBy: [''],
     later: [false],
+    detail: [''],
   });
 
   private readonly unit = toSignal(this.form.controls.unit.valueChanges, {
@@ -81,6 +91,7 @@ export class ShoppingForm {
       priority: entry.priority ?? 'NORMAL',
       neededBy: entry.neededBy ?? '',
       later: entry.later ?? false,
+      detail: entry.detail ?? '',
     });
     this.attempted.set(false);
   }
@@ -92,6 +103,15 @@ export class ShoppingForm {
       if (field === 'quantity' && !this.quantity()) return 'Una cantidad mayor que cero';
     }
     return this.problem()?.fieldErrors[field] ?? '';
+  }
+
+  /** Una clase de la lista anterior no sirve en la nueva. */
+  protected choose(list: ShoppingList): void {
+    const { category } = this.form.controls;
+    if (list !== this.list() && this.info().categories.some((c) => sameText(c, category.value))) {
+      category.setValue('');
+    }
+    this.list.set(list);
   }
 
   protected submit(): void {
@@ -111,6 +131,8 @@ export class ShoppingForm {
       priority: v.priority,
       neededBy: v.neededBy || null,
       later: v.later,
+      list: this.list(),
+      detail: v.detail.trim() || null,
     });
   }
 

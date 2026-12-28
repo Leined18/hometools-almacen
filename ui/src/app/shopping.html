@@ -1,12 +1,32 @@
 <p class="ht-visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
+<div class="lists" role="group" aria-label="Listas de compras">
+  @for (list of lists(); track list.id) {
+    <button
+      type="button"
+      [attr.aria-pressed]="filter().list === list.id"
+      [attr.data-list]="list.id"
+      (click)="openList(list.id)"
+    >
+      <span class="list-icon"><ht-icon [name]="list.icon" /></span>
+      <span class="list-name">{{ list.name }}</span>
+      <span class="list-count">
+        {{ list.now ? list.now + ' por comprar' : 'Nada pendiente' }}
+        @if (list.later) {
+          <span>{{ list.later }} para el futuro</span>
+        }
+      </span>
+    </button>
+  }
+</div>
+
 <form class="quick" (submit)="quickAdd($event, name)">
   <input
     #name
     maxlength="120"
     autocomplete="off"
-    placeholder="¿Qué hay que comprar?"
-    aria-label="Añadir a la lista"
+    [placeholder]="'Ej.: ' + info().example"
+    [attr.aria-label]="'Añadir a ' + info().name"
     [attr.aria-invalid]="!!addProblem()"
     aria-describedby="err-quick"
   />
@@ -23,7 +43,7 @@
       Este mes
     </button>
     <button type="button" class="tab" [attr.aria-pressed]="filter().later" (click)="show(true)">
-      Más adelante
+      Compras futuras
     </button>
   </div>
   @if (locations().length > 0) {
@@ -38,17 +58,6 @@
       </select>
     </label>
   }
-  @if (categories().length > 0) {
-    <label class="filter">
-      <span class="ht-visually-hidden">Categoría</span>
-      <select (change)="change({ category: $any($event.target).value })">
-        <option value="" [selected]="!filter().category">Todas las categorías</option>
-        @for (value of categories(); track value) {
-          <option [value]="value" [selected]="value === filter().category">{{ value }}</option>
-        }
-      </select>
-    </label>
-  }
   <label class="filter">
     <span class="ht-visually-hidden">Ordenar</span>
     <select (change)="orderBy($any($event.target).value)">
@@ -60,6 +69,22 @@
     </select>
   </label>
 </section>
+@if (classes().length) {
+  <div class="classes" role="group" [attr.aria-label]="'Clases de ' + info().name">
+    @for (item of classes(); track item.name) {
+      <button
+        type="button"
+        [attr.aria-pressed]="filter().category === item.name"
+        (click)="pickClass(item.name)"
+      >
+        {{ item.name }}
+        @if (item.count) {
+          <span class="class-count">{{ item.count }}</span>
+        }
+      </button>
+    }
+  </div>
+}
 
 @if (problem(); as p) {
   <div class="placeholder" role="alert">
@@ -69,14 +94,18 @@
 } @else if (entries()) {
   @if (shown().length === 0) {
     <div class="placeholder">
-      <span class="tile tile-lg"><ht-icon name="basket" /></span>
-      @if (filtered()) {
+      <span class="tile tile-lg"><ht-icon [name]="info().icon" /></span>
+      @if (filter().category && filter().location === null) {
+        <p>Nada en «{{ filter().category }}». Lo que apuntes ahora se quedará aquí.</p>
+      } @else if (filtered()) {
         <p>No hay nada pendiente con estos filtros.</p>
         <button type="button" class="button button-ghost" (click)="show(filter().later)">
           Quitar filtros
         </button>
       } @else if (filter().later) {
-        <p>Apunta aquí lo que quieres comprar algún día, como un mueble.</p>
+        <p>Apunta aquí lo que quieres comprar algún día. No cuenta en el gasto de este mes.</p>
+      } @else if (filter().list !== 'GROCERIES') {
+        <p>No hay nada en {{ info().name }}. Apunta lo primero arriba.</p>
       } @else {
         <p>No falta nada. Lo que empiece a escasear en tu almacén aparecerá aquí solo.</p>
       }
@@ -102,7 +131,7 @@
             este mes
           </span>
           <span [class.over]="b.afterList! < 0">
-            · {{ b.afterList | currency: 'EUR' }} si lo compras todo
+            · {{ b.afterList | currency: 'EUR' }} si compras todo lo de este mes
           </span>
         </p>
       }
@@ -126,6 +155,9 @@
               <span class="entry-name">{{ entry.name }}</span>
               <span class="entry-meta">
                 {{ quantity(entry.quantity, entry.unit) }}
+                @if (entry.detail) {
+                  · {{ entry.detail }}
+                }
                 @if (filter().order !== 'category' && entry.category) {
                   · {{ entry.category }}
                 }
@@ -172,6 +204,7 @@
     [problem]="dialogProblem()"
     [facets]="facets()"
     [categories]="toPick()"
+    [(list)]="formList"
     [editing]="editing()"
     (submitted)="save($event)"
     (removed)="remove()"
