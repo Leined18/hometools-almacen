@@ -19,6 +19,7 @@ describe('ReceiptScan', () => {
   const prices = { read: vi.fn() };
   const receipts = { add: vi.fn() };
   const putPhoto = vi.fn();
+  const removePhoto = vi.fn();
   const file = new File(['x'], 'tique.jpg', { type: 'image/jpeg' });
   let fixture: ComponentFixture<ReceiptScan>;
   let saved: number;
@@ -39,6 +40,7 @@ describe('ReceiptScan', () => {
     codes.read.mockResolvedValue([]);
     receipts.add.mockReturnValue(of({ id: 'r1' }));
     putPhoto.mockReturnValue(of({}));
+    removePhoto.mockReturnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         { provide: ReceiptReader, useValue: reader },
@@ -51,6 +53,7 @@ describe('ReceiptScan', () => {
           provide: ItemsApi,
           useValue: {
             putPhoto,
+            removePhoto,
             photo: () => of(new Blob(['x'])),
             search: () => of({ items: [{ name: 'Leche' }] }),
             facets: () => of({ categories: ['Bebidas'], locations: ['Despensa'] }),
@@ -388,6 +391,20 @@ describe('ReceiptScan', () => {
     expect(root().querySelector('.shot img')).not.toBeNull();
     await submit();
     expect(putPhoto).not.toHaveBeenCalled();
+  });
+
+  it('says that a photo is not wanted, so the app does not look for it later', async () => {
+    shopping.identify.mockReturnValue(of({ ...MILK, catalogPhoto: 'AQID' }));
+    shopping.record.mockReturnValue(of([{ id: 'p1', itemId: 'i1' }]));
+    await scanProducts(['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    root().querySelector<HTMLButtonElement>('button.place')!.click();
+    await fixture.whenStable();
+    button('No guardar esta foto').click();
+    await submit();
+    expect(putPhoto).not.toHaveBeenCalled();
+    expect(removePhoto).toHaveBeenCalledWith('i1');
   });
 
   it('says when a photo has no barcode', async () => {

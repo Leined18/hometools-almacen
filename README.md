@@ -23,8 +23,8 @@ HomeTools, la familia del hogar de VitaTools.
   reconocen. Lee también el precio de la etiqueta, recuerda el último y deja elegir categoría y lugar. El código del
   tique da la fecha y el total exactos si es el QR de Hacienda, y avisa si ese tique ya estaba apuntado.
 - **Fotos**: al escanear un producto se guarda la de su envase, del catálogo público, o una hecha con la cámara. Se ven en
-  grande en la lista y en la ficha; sin foto, sale una figura en 3D según lo que sea (`ui/src/app/item-art.css`; las imágenes,
-  en `ui/src/art/`).
+  grande en la lista y en la ficha; la que no llegue al escanear la busca la app después. Sin foto, sale una figura en 3D según
+  lo que sea (`ui/src/app/item-art.css`; las imágenes, en `ui/src/art/`).
 - Avisa de lo que **queda poco** y sale en el buscador de la portada de VitaTools.
 
 Funciona de dos formas con la misma imagen:

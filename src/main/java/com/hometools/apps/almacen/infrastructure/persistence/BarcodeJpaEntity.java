@@ -22,6 +22,10 @@ class BarcodeJpaEntity {
     @Column(name = "item_id", nullable = false)
     UUID itemId;
 
+    /** Veces que se ha buscado su foto en el catálogo. */
+    @Column(name = "photo_tries", nullable = false)
+    short photoTries;
+
     protected BarcodeJpaEntity() {}
 
     BarcodeJpaEntity(UUID spaceId, String code) {

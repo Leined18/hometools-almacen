@@ -9,6 +9,8 @@ describe('pictogramFor', () => {
   it('uses the first text that says something', () => {
     expect(pictogramFor('Herramientas', 'Cocina')).toBe('tool');
     expect(pictogramFor('Varios', 'Cocina')).toBe('food');
+    expect(pictogramFor('Aceite de oliva')).toBe('food');
+    expect(pictogramFor('Pasta de dientes')).toBe('bath');
   });
 
   it('does not find words inside other words', () => {

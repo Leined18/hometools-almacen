@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hometools.apps.almacen.application.CatalogPhotos;
 import com.hometools.apps.almacen.application.PhotoService;
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.domain.model.Barcode;
@@ -79,6 +81,9 @@ class AlmacenApiTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CatalogPhotos catalogPhotos;
 
     @MockitoBean
     private ProductCatalog catalog;
@@ -548,7 +553,7 @@ class AlmacenApiTest {
     void aProductIsRecognisedByItsBarcodeOnceBought() throws Exception {
         String milk = space + "/barcodes/8480000109019";
         when(catalog.find(new Barcode("8480000109019")))
-                .thenReturn(new CatalogProduct("Leche entera Hacendado", new byte[] {1, 2, 3}));
+                .thenReturn(new CatalogProduct("Leche entera Hacendado", new byte[] {1, 2, 3}, true));
         as("ana", get(milk))
                 .andExpect(jsonPath("$.name").value("Leche entera Hacendado"))
                 .andExpect(jsonPath("$.catalogPhoto").value("AQID"))
@@ -629,6 +634,36 @@ class AlmacenApiTest {
         as("ana", delete(item)).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM item_photo", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    void whatWasScannedGetsItsCatalogPhotoLater() throws Exception {
+        record(true, null, "{\"name\": \"Leche\", \"quantity\": 1, \"barcode\": \"8480000109019\"}");
+        String milk = "/api/v1/items/" + jdbc.queryForObject("SELECT id FROM item WHERE name = 'Leche'", String.class);
+
+        // El catálogo no contesta: no se da por perdida.
+        when(catalog.find(any())).thenReturn(CatalogProduct.UNAVAILABLE);
+        catalogPhotos.fill();
+        as("ana", get(milk)).andExpect(jsonPath("$.photo").isEmpty());
+
+        when(catalog.find(any())).thenReturn(new CatalogProduct("Leche", JPEG.getBytes(), true));
+        catalogPhotos.fill();
+        as("ana", get(milk)).andExpect(jsonPath("$.photo.fromCatalog").value(true));
+
+        // Quien la quita no la vuelve a ver.
+        as("ana", delete(milk + "/photo")).andExpect(jsonPath("$.photo").isEmpty());
+        catalogPhotos.fill();
+        as("ana", get(milk)).andExpect(jsonPath("$.photo").isEmpty());
+    }
+
+    @Test
+    void theSearchForAPhotoEnds() throws Exception {
+        record(true, null, "{\"name\": \"Leche\", \"quantity\": 1, \"barcode\": \"8480000109019\"}");
+        when(catalog.find(any())).thenReturn(CatalogProduct.UNAVAILABLE);
+        for (int i = 0; i < 9; i++) {
+            catalogPhotos.fill();
+        }
+        verify(catalog, times(5)).find(any());
     }
 
     @Test
