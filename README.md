@@ -9,12 +9,17 @@ HomeTools, la familia del hogar de VitaTools.
 - **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
   defina cada espacio. Se ven agrupados por categoría, y las categorías y lugares ya usados se eligen de un toque.
   Las que sobran se eliminan en los ajustes del espacio, sin borrar sus objetos.
+- **Cajas**: cada lugar es una caja; al abrirla se ven sus categorías y sus objetos. Un objeto se arrastra a otro lugar o
+  categoría, y se puede deshacer ([ADR-0014](docs/adr/0014-cajas-arrastrar-repaso-y-modo-tienda.md)).
+- **Dos minutos a la semana**: cinco preguntas de un toque sobre lo que nadie ha tocado, también desde la campana.
 - **Casa o empresa**: cada una con su portada, sus palabras, sus categorías y sus listas; una empresa ve además lo que
   valen sus existencias ([ADR-0012](docs/adr/0012-casa-y-empresa.md)).
 - **Listas de compras**: en una casa, comida y utensilios, limpieza y hogar, ropa, muebles y otros; en una empresa, mercancía,
   oficina, limpieza y seguridad, equipos y otros. Cada una con sus clases y sus compras
   futuras ([ADR-0011](docs/adr/0011-varias-listas-de-compras.md) y [ADR-0013](docs/adr/0013-comida-con-cocina-y-limpieza-aparte.md)). Ordenadas por categoría, lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
+- **Modo tienda**: la lista en grande, para una mano. Sigue funcionando si se pierde la cobertura y aprende el orden en que
+  se recorre la tienda.
 - **Presupuesto mensual** del espacio, repartido por lugares si se quiere: primero se restan los gastos fijos,
   como el wifi, y se ve cuánto queda para comida y productos y si llega para la lista. Los fijos se apuntan solos al
   llegar su fecha. Los caprichos y extras van aparte de los demás gastos. Avisa, nunca impide comprar.
@@ -72,17 +77,20 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `POST`, `DELETE` | `/api/v1/spaces/{id}/fields[/{fieldId}]` | propietarios | borrar uno borra sus valores |
 | `GET`, `POST` | `/api/v1/spaces/{id}/places` | miembros | lugares; también se crean solos al escribirlos en un objeto |
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/places/{placeId}` | propietarios | renombrar; borrar pasa sus cosas a `?moveTo=` o las deja sin colocar |
-| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas, por categoría y nombre; con `expiring`, primero lo que antes caduca |
-| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso (objetos y lista de compras), lugares, cuántos objetos quedan poco o caducan pronto, y lo que vale lo que hay |
+| `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&uncategorized=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas, por categoría y nombre; con `expiring`, primero lo que antes caduca |
+| `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso (objetos y lista de compras), lugares, cuántos objetos hay por lugar y categoría (`shelves`), cuántos quedan poco o caducan pronto, y lo que vale lo que hay |
 | `DELETE` | `/api/v1/spaces/{id}/categories?name=` | propietarios | la quita de los objetos y de las listas, que quedan sin categoría; lo ya comprado la conserva |
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
+| `GET` | `/api/v1/checks` | cualquiera | espacios míos con el repaso de esta semana sin terminar |
+| `GET` | `/api/v1/spaces/{id}/checks` | miembros | las preguntas que quedan esta semana, cinco como mucho |
+| `POST` | `/api/v1/items/{id}/check` | miembros | `{"quantity": 2}`: cuántos quedan; sin cantidad, «esta semana no» |
 | `GET`, `POST` | `/api/v1/spaces/{id}/shopping` | miembros | lo pendiente; para añadir basta `name`: lo demás se toma del objeto que se llame igual. `list`: `GROCERIES` (por defecto), `CLEANING`, `CLOTHES`, `FURNITURE` u `OTHER` en una casa; `detail`: talla, medidas o modelo |
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
 | `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera", "expiresOn": "2027-01-15"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
-| `POST` | `/api/v1/spaces/{id}/purchases` | miembros | un tique entero, todo o nada: `{"merchant": "Mercadona", "purchasedOn": "2026-12-20", "counted": true, "lines": [{"name": "Leche", "quantity": 6, "unit": "UNIT", "total": 6.60, "service": false, "barcode": "8480000109019"}]}`; con `counted: false`, solo referencia. `code`: huella SHA-256 del código del tique |
+| `POST` | `/api/v1/spaces/{id}/purchases` | miembros | un tique entero, todo o nada: `{"merchant": "Mercadona", "purchasedOn": "2026-12-20", "counted": true, "lines": [{"name": "Leche", "quantity": 6, "unit": "UNIT", "total": 6.60, "service": false, "barcode": "8480000109019"}]}`; con `counted: false`, solo referencia; con `stocked: true` además, suma a lo que hay sin tocar el presupuesto. `code`: huella SHA-256 del código del tique |
 | `GET` | `/api/v1/spaces/{id}/purchases/scanned?code=` | miembros | lo ya apuntado del tique con esa huella; vacío si es nuevo |
 | `GET` | `/api/v1/spaces/{id}/barcodes/{código}` | miembros | qué producto es: como se guardó aquí o, si es nuevo, como lo llama el catálogo público |
 | `GET` | `/api/v1/spaces/{id}/merchants?month=AAAA-MM` | miembros | gasto por comercio, de más a menos; sin mes, desde siempre |

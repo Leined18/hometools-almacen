@@ -54,18 +54,36 @@ export interface PageOf<T> {
   totalPages: number;
 }
 
+/** Dónde se guarda algo y de qué clase es. */
+export type Where = Pick<ItemInput, 'category' | 'location'>;
+
 export interface ItemQuery {
   q: string;
   category: string;
   location: string;
   /** Solo lo que no tiene lugar. */
   unplaced: boolean;
+  /** Solo lo que no tiene categoría. */
+  uncategorized: boolean;
   low: boolean;
   /** Lo que caduca pronto o ya caducó, primero lo más urgente. */
   expiring: boolean;
   page: number;
   size: number;
 }
+
+/** Todo, desde el principio. */
+export const EVERYTHING: ItemQuery = {
+  q: '',
+  category: '',
+  location: '',
+  unplaced: false,
+  uncategorized: false,
+  low: false,
+  expiring: false,
+  page: 0,
+  size: 24,
+};
 
 /** Categorías en uso y lugares del espacio, para los filtros y las sugerencias. */
 export interface Facets {
@@ -76,6 +94,8 @@ export interface Facets {
   /** Lo que vale lo que hay, sin lo que no tiene precio. */
   stockValue: number;
   unpricedCount: number;
+  /** Cuántos objetos hay de cada categoría en cada lugar. `null`: sin colocar o sin categoría. */
+  shelves: { location: string | null; category: string | null; items: number }[];
 }
 
 export const NO_FACETS: Facets = {
@@ -85,6 +105,7 @@ export const NO_FACETS: Facets = {
   expiringCount: 0,
   stockValue: 0,
   unpricedCount: 0,
+  shelves: [],
 };
 
 /** Cliente de la API del inventario. Rutas relativas: funciona sola y detrás del gateway. */
@@ -101,14 +122,10 @@ export class ItemsApi {
         params = params.set(key, value);
       }
     }
-    if (query.unplaced) {
-      params = params.set('unplaced', true);
-    }
-    if (query.low) {
-      params = params.set('low', true);
-    }
-    if (query.expiring) {
-      params = params.set('expiring', true);
+    for (const key of ['unplaced', 'uncategorized', 'low', 'expiring'] as const) {
+      if (query[key]) {
+        params = params.set(key, true);
+      }
     }
     return this.http.get<PageOf<Item>>(`${this.base}/spaces/${spaceId}/items`, { params });
   }
@@ -145,6 +162,23 @@ export class ItemsApi {
     return this.http.put<Item>(`${this.base}/items/${item.id}`, input, {
       headers: { 'If-Match': `"${item.version}"` },
     });
+  }
+
+  /** Lo cambia de lugar o de categoría y deja lo demás como estaba. */
+  move(item: Item, where: Where): Observable<Item> {
+    const { name, notes, quantity, unit, minQuantity, price, customValues, expiries } = item;
+    const kept = { name, notes, quantity, unit, minQuantity, price, customValues, expiries };
+    return this.update(item, { ...kept, ...where });
+  }
+
+  /** Lo que falta por repasar esta semana. */
+  checks(spaceId: string): Observable<Item[]> {
+    return this.http.get<Item[]>(`${this.base}/spaces/${spaceId}/checks`);
+  }
+
+  /** @param quantity cuánto queda; `null` si no se sabe */
+  answerCheck(itemId: string, quantity: number | null): Observable<Item> {
+    return this.http.post<Item>(`${this.base}/items/${itemId}/check`, { quantity });
   }
 
   adjustQuantity(item: Item, delta: number): Observable<Item> {

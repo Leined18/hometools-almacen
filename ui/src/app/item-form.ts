@@ -20,7 +20,7 @@ import {
 } from '@angular/forms';
 import { asKnown, placesToPick } from './categories';
 import { contextOf } from './context';
-import { Expiry, Facets, Item, ItemInput } from './items.api';
+import { Expiry, Facets, Item, ItemInput, Where } from './items.api';
 import { UiProblem } from './problem';
 import { QuickPicks } from './quick-picks';
 import { CustomField, SpaceKind } from './spaces.api';
@@ -111,8 +111,12 @@ export class ItemForm {
   });
   protected readonly priceLabel = computed(() => PRICE_LABELS[INPUT_UNITS[this.unit()].unit]);
 
-  /** Rellena el formulario de forma síncrona, antes de abrir el diálogo. */
-  load(item: Item | null): void {
+  /**
+   * Rellena el formulario de forma síncrona, antes de abrir el diálogo.
+   *
+   * @param where dónde se propone guardar lo nuevo
+   */
+  load(item: Item | null, where: Where | null = item): void {
     const custom = new FormRecord<FormControl<string>>({});
     for (const field of this.fields()) {
       custom.addControl(field.id, this.fb.control(item?.customValues[field.id] ?? ''));
@@ -123,8 +127,8 @@ export class ItemForm {
     const unit = inputUnitFor(quantity, item?.unit ?? 'UNIT');
     this.form.patchValue({
       name: item?.name ?? '',
-      category: item?.category ?? '',
-      location: item?.location ?? '',
+      category: where?.category ?? '',
+      location: where?.location ?? '',
       quantity: toAmount(quantity, unit),
       unit,
       minQuantity: item?.minQuantity == null ? '' : toAmount(item.minQuantity, unit),

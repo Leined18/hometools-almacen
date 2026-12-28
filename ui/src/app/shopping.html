@@ -68,7 +68,23 @@
       <option value="price" [selected]="filter().order === 'price'">Por precio</option>
     </select>
   </label>
+  @if (!filter().later && shown().length > 0) {
+    <button type="button" class="button button-primary store" (click)="store.open()">
+      <ht-icon name="basket" /> Modo tienda
+    </button>
+  }
 </section>
+@if (waiting().length) {
+  <p class="alert alert-warning" role="status">
+    {{ waiting().length }} {{ waiting().length === 1 ? 'compra' : 'compras' }} por guardar. Se
+    guardarán solas al volver la cobertura.
+    <button type="button" class="link" (click)="sendBought()">Probar ahora</button>
+  </p>
+}
+@if (storeNotice(); as message) {
+  <p class="alert alert-warning" role="alert">{{ message }}</p>
+}
+<ht-store-mode #store [spaceId]="space().id" [entries]="shown()" (finished)="sendBought()" />
 @if (classes().length) {
   <div class="classes" role="group" [attr.aria-label]="'Clases de ' + info().name">
     @for (item of classes(); track item.name) {

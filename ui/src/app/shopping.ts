@@ -36,6 +36,8 @@ import {
   ShoppingList,
 } from './shopping.api';
 import { Space } from './spaces.api';
+import { StoreMode } from './store-mode';
+import { StoreTrips } from './store-trips';
 import { formatQuantity } from './units';
 
 const ALL: Omit<ShoppingFilter, 'list'> = {
@@ -51,7 +53,8 @@ const NO_PLACE = ' ';
 /** La lista de compras de un espacio: apuntar, filtrar y comprar. */
 @Component({
   selector: 'ht-shopping',
-  imports: [CurrencyPipe, DatePipe, Dialog, Icon, PurchaseForm, ShoppingForm],
+  imports: [CurrencyPipe, DatePipe, Dialog, Icon, PurchaseForm, ShoppingForm, StoreMode],
+  host: { '(window:online)': 'sendBought()' },
   templateUrl: './shopping.html',
   styleUrl: './shopping.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,7 +78,16 @@ export class Shopping {
   protected readonly today = today();
   protected readonly quantity = formatQuantity;
   protected readonly pictogram = pictogramFor;
-  protected readonly entries = signal<ShoppingEntry[] | null>(null);
+  private readonly trips = inject(StoreTrips);
+  /** Comprado en la tienda y sin enviar todavía. */
+  protected readonly waiting = this.trips.waiting;
+  protected readonly storeNotice = signal('');
+  private readonly received = signal<ShoppingEntry[] | null>(null);
+  /** Lo que falta por comprar, contando lo que aún no sabe el servidor. */
+  protected readonly entries = computed(
+    () =>
+      this.received()?.filter(({ id }) => !this.waiting().some((sold) => sold.id === id)) ?? null,
+  );
   protected readonly facets = signal(NO_FACETS);
   /** En qué lista está lo que se edita: puede cambiar antes de guardar. */
   protected readonly formList = linkedSignal<ShoppingList>(() => this.usual());
@@ -131,6 +143,13 @@ export class Shopping {
   );
 
   constructor() {
+    toObservable(this.spaceId)
+      .pipe(takeUntilDestroyed())
+      .subscribe((id) => {
+        this.trips.load(id);
+        void this.sendBought();
+      });
+
     combineLatest([toObservable(this.spaceId), toObservable(this.refresh)])
       .pipe(
         switchMap(([id]) =>
@@ -149,7 +168,7 @@ export class Shopping {
       )
       .subscribe(([entries, facets, budget]) => {
         this.problem.set(null);
-        this.entries.set(entries);
+        this.received.set(entries);
         this.facets.set(facets);
         this.budget.set(budget);
       });
@@ -250,6 +269,20 @@ export class Shopping {
   }
 
   // --- Comprar ---
+  /** Lo que se compró sin cobertura llega al almacén en cuanto se puede. */
+  protected async sendBought(): Promise<void> {
+    const before = this.waiting().length;
+    if (before === 0) return;
+    const rejected = await this.trips.send(this.spaceId());
+    this.storeNotice.set(
+      rejected.length
+        ? `No se pudo guardar ${rejected.map(({ name }) => name).join(', ')}: sigue en la lista.`
+        : '',
+    );
+    // Sin cobertura no ha salido nada: la lista que se ve sigue valiendo.
+    if (this.waiting().length < before) this.reload();
+  }
+
   protected startPurchase(entry: ShoppingEntry): void {
     this.selected.set(entry);
     this.dialogProblem.set(null);

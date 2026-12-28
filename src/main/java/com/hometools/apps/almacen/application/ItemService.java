@@ -120,17 +120,37 @@ public class ItemService {
     /** Suma o resta unidades. Si dos personas lo hacen a la vez, cuentan los dos cambios. */
     @Transactional
     public Item adjustQuantity(UUID id, int delta, String userId) {
-        Item item = items.findByIdForUpdate(id)
-                .filter(found -> isMember(found, userId))
-                .orElseThrow(ItemService::notFound);
+        Item item = locked(id, userId);
         long quantity = (long) item.details().quantity() + delta;
         if (quantity < 0) {
             throw new DomainValidationException("delta", "No hay tantas unidades");
         }
-        int capped = (int) Math.min(quantity, Integer.MAX_VALUE);
-        Item saved = items.save(item.withDetails(item.details().withQuantity(capped), clock.instant()));
-        restocker.stockChanged(item.details().isLow(), saved);
-        AUDIT.info("item.quantity id={} space={} delta={} by={}", id, item.spaceId(), delta, userId);
+        return withQuantity(item, (int) Math.min(quantity, Integer.MAX_VALUE), userId);
+    }
+
+    /** Lo que se acaba de contar. Si ya era eso, no cambia nada. */
+    @Transactional
+    public Item setQuantity(UUID id, int quantity, String userId) {
+        Item item = locked(id, userId);
+        return quantity == item.details().quantity() ? item : withQuantity(item, quantity, userId);
+    }
+
+    private Item locked(UUID id, String userId) {
+        return items.findByIdForUpdate(id)
+                .filter(found -> isMember(found, userId))
+                .orElseThrow(ItemService::notFound);
+    }
+
+    private Item withQuantity(Item item, int quantity, String userId) {
+        ItemDetails before = item.details();
+        Item saved = items.save(item.withDetails(before.withQuantity(quantity), clock.instant()));
+        restocker.stockChanged(before.isLow(), saved);
+        AUDIT.info(
+                "item.quantity id={} space={} delta={} by={}",
+                item.id(),
+                item.spaceId(),
+                quantity - before.quantity(),
+                userId);
         return saved;
     }
 

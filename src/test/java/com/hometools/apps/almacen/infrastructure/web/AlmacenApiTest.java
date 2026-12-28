@@ -124,6 +124,8 @@ class AlmacenApiTest {
         for (AbstractMockHttpServletRequestBuilder<?> request : new AbstractMockHttpServletRequestBuilder<?>[] {
             get(space + "/items"),
             get(space + "/facets"),
+            get(space + "/checks"),
+            json(post(item + "/check"), "{\"quantity\": 1}"),
             get(space + "/members"),
             get(space + "/fields"),
             get(space + "/places"),
@@ -354,6 +356,7 @@ class AlmacenApiTest {
         assertFound("location=garaje, estantería 2", "Taladro");
         assertFound("low=true", "Jamón");
         assertFound("unplaced=true", "Jamón", "Ámbar 100%");
+        assertFound("uncategorized=true", "Ámbar 100%");
         assertFound("size=2&page=1", "Ámbar 100%");
         as("ana", get(space + "/items").param("size", "500")).andExpect(status().isBadRequest());
 
@@ -363,6 +366,11 @@ class AlmacenApiTest {
         as("ana", get(space + "/facets"))
                 .andExpect(jsonPath("$.categories", contains("Despensa", "Herramientas", "Higiene")))
                 .andExpect(jsonPath("$.locations", hasSize(1)))
+                .andExpect(jsonPath("$.shelves", hasSize(3)))
+                .andExpect(jsonPath("$.shelves[?(@.category == 'Herramientas')].location")
+                        .value("Garaje, estantería 2"))
+                .andExpect(jsonPath("$.shelves[?(@.category == 'Herramientas')].items")
+                        .value(1))
                 .andExpect(jsonPath("$.lowCount").value(1));
     }
 
@@ -516,6 +524,62 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.spent").value(0))
                 .andExpect(jsonPath("$.unpricedBought").value(0));
         as("ana", get(space + "/purchases")).andExpect(jsonPath("$.totalItems").value(3));
+    }
+
+    @Test
+    void whatWasAlreadyAtHomeIsStockedWithoutTouchingTheBudget() throws Exception {
+        addToList("{\"name\": \"Arroz\"}");
+        as("ana", json(post(space + "/purchases"), """
+                                {"counted": false, "stocked": true, "lines": [
+                                  {"name": "Arroz", "quantity": 3, "total": 3, "category": "Comida", "location": "Cocina"}]}""")).andExpect(status().isCreated());
+
+        as("ana", get(space + "/items").param("location", "cocina"))
+                .andExpect(jsonPath("$.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.items[0].category").value("Comida"));
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.spent").value(0));
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void eachWeekAsksAboutWhatNobodyHasTouched() throws Exception {
+        for (int i = 1; i <= 7; i++) {
+            createItem("{\"name\": \"Cosa %d\", \"quantity\": 3, \"minQuantity\": 1}".formatted(i));
+        }
+        as("ana", get("/api/v1/checks")).andExpect(jsonPath("$", hasSize(0)));
+        // La 7 es la que lleva más tiempo sin tocarse.
+        jdbc.update("UPDATE item SET updated_at = DATEADD('DAY', -20 - item_number, updated_at)");
+
+        as("ana", get("/api/v1/checks"))
+                .andExpect(jsonPath("$[0].space").value("Mi casa"))
+                .andExpect(jsonPath("$[0].pending").value(5));
+        as("bea", get("/api/v1/checks")).andExpect(jsonPath("$", hasSize(0)));
+        ResultActions questions = as("ana", get(space + "/checks"))
+                .andExpect(jsonPath("$[0].name").value("Cosa 7"));
+        List<String> ids = JsonPath.read(body(questions), "$[*].id");
+
+        // Sigue igual: ni cambia el objeto ni su versión.
+        answer(ids.get(0), "3").andExpect(jsonPath("$.version").value(0));
+        // Quedaba menos: también entra en la lista de compras.
+        answer(ids.get(1), "1").andExpect(jsonPath("$.quantity").value(1));
+        assertLists("GROCERIES");
+        // No se sabe: no se insiste esta semana.
+        answer(ids.get(2), "null").andExpect(jsonPath("$.quantity").value(3));
+        answer(ids.get(3), "-1").andExpect(status().isBadRequest());
+
+        as("ana", get(space + "/checks")).andExpect(jsonPath("$", hasSize(2)));
+        answer(ids.get(3), "3");
+        answer(ids.get(4), "3");
+        as("ana", get("/api/v1/checks")).andExpect(jsonPath("$", hasSize(0)));
+
+        // A la semana siguiente vuelve, y empieza por lo que quedó sin preguntar.
+        jdbc.update("UPDATE item SET checked_at = DATEADD('DAY', -7, checked_at)");
+        as("ana", get(space + "/checks"))
+                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$[0].name").value("Cosa 2"));
+    }
+
+    private ResultActions answer(String item, String quantity) throws Exception {
+        return as("ana", json(post("/api/v1/items/" + item + "/check"), "{\"quantity\": " + quantity + "}"));
     }
 
     @Test

@@ -217,7 +217,7 @@ public class ShoppingService {
                 .orElseGet(() -> newItem(spaceId, line.name(), null, null, line.unit(), null, now));
         ensureSameUnit(line.unit(), item);
         ItemDetails placed = item.details().classified(line.category(), places.resolve(spaceId, line.location()));
-        ItemDetails details = counted
+        ItemDetails details = receipt.stocked()
                 ? placed.restocked(line.quantity(), line.total(), null, null)
                 : placed.pricedIfUnknown(line.quantity(), line.total());
         Item saved = items.save(item.withDetails(details, now));
@@ -227,7 +227,7 @@ public class ShoppingService {
         if (line.barcode() != null) {
             barcodes.link(spaceId, line.barcode(), saved.id());
         }
-        if (counted) {
+        if (receipt.stocked()) {
             shopping.findBySpace(spaceId).stream()
                     .filter(entry -> saved.id().equals(entry.itemId()) || entry.isNamed(line.name()))
                     .forEach(entry -> shopping.delete(entry.id()));

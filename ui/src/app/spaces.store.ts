@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toUiProblem, UiProblem } from './problem';
 import { Space, SpacesApi } from './spaces.api';
+import { readStored, writeStored } from './stored';
 
 const STORAGE_KEY = 'almacen.espacio';
 
@@ -12,7 +13,7 @@ export class SpacesStore {
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly problem = signal<UiProblem | null>(null);
   readonly spaces = signal<Space[]>([]);
-  private readonly currentId = signal(readStored());
+  private readonly currentId = signal(readStored(STORAGE_KEY));
   readonly current = computed<Space | null>(
     () => this.spaces().find((s) => s.id === this.currentId()) ?? this.spaces()[0] ?? null,
   );
@@ -33,11 +34,7 @@ export class SpacesStore {
 
   select(id: string): void {
     this.currentId.set(id);
-    try {
-      localStorage.setItem(STORAGE_KEY, id);
-    } catch {
-      // Sin almacenamiento (modo privado): solo se pierde el recuerdo del último espacio.
-    }
+    writeStored(STORAGE_KEY, id);
   }
 
   /** Añade o actualiza un espacio y pasa a verlo. */
@@ -50,13 +47,5 @@ export class SpacesStore {
 
   remove(id: string): void {
     this.spaces.update((all) => all.filter((s) => s.id !== id));
-  }
-}
-
-function readStored(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
   }
 }

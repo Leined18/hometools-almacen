@@ -1,4 +1,4 @@
-<ht-dialog #dialog size="wide" heading="Escanear compra" (closed)="closed.emit()">
+<ht-dialog #dialog size="wide" heading="Escanear" (closed)="closed.emit()">
   @switch (step()) {
     @case ('pick') {
       <p>
@@ -6,8 +6,8 @@
         código. Se leen sus compras y las revisas antes de guardar.
       </p>
       <p>
-        <strong>Productos sueltos:</strong> pasa su código de barras por delante de la cámara. Se
-        apuntan solos y, si alguno es nuevo, la próxima vez ya se reconoce.
+        <strong>Productos:</strong> di en qué lugar y de qué categoría son, y pásalos por delante de
+        la cámara. Se guardan todos ahí.
       </p>
       @if (problem(); as message) {
         <p class="alert alert-error" role="alert">{{ message }}</p>
@@ -16,7 +16,7 @@
         <button type="button" class="button button-ghost" (click)="writeByHand()">
           Escribirlo a mano
         </button>
-        <button type="button" class="button button-ghost" (click)="openCamera()">
+        <button type="button" class="button button-ghost" (click)="askWhere()">
           <ht-icon name="barcode" /> Escanear productos
         </button>
         <label class="button button-primary pick">
@@ -34,7 +34,32 @@
         foto de un producto nuevo se buscan por su número en Open Food Facts, un catálogo público.
       </p>
     }
+    @case ('where') {
+      <p class="lead">¿Qué vas a escanear y dónde se guarda?</p>
+      <ht-line-place
+        [kind]="kind()"
+        [category]="session().category"
+        [location]="session().location"
+        [categories]="categories()"
+        [locations]="locations()"
+        (changed)="session.set($event)"
+      />
+      <footer class="dialog-actions">
+        <button type="button" class="button button-ghost" (click)="leaveCamera()">Volver</button>
+        <button type="button" class="button button-primary" (click)="openCamera()">
+          <ht-icon name="barcode" /> Empezar a escanear
+        </button>
+      </footer>
+    }
     @case ('camera') {
+      <p class="session">
+        <span>
+          Escaneando <strong>{{ sessionLabel() || 'sin lugar ni categoría' }}</strong>
+        </span>
+        <button type="button" class="button button-ghost button-sm" (click)="askWhere()">
+          Cambiar
+        </button>
+      </p>
       @if (cameraProblem(); as message) {
         <p class="alert alert-warning" role="alert">{{ message }}</p>
       } @else {
@@ -51,8 +76,21 @@
       @if (current(); as row) {
         <section class="current" [attr.aria-label]="row.name || 'Producto sin nombre'">
           <label class="field">
-            <span>Importe de {{ row.name || 'este producto' }}, en euros</span>
+            <span>Nombre</span>
             <input
+              class="current-name"
+              maxlength="120"
+              list="ht-scan-names"
+              autocomplete="off"
+              placeholder="Qué es"
+              [value]="row.name"
+              (input)="change(row, { name: $any($event.target).value })"
+            />
+          </label>
+          <label class="field">
+            <span>Importe, en euros (si quieres)</span>
+            <input
+              class="current-price"
               inputmode="decimal"
               autocomplete="off"
               placeholder="0,00"
@@ -125,47 +163,49 @@
           </p>
         }
         <fieldset class="modes">
-          <legend>¿Qué hacemos con estas compras?</legend>
-          <label class="mode">
-            <input type="radio" name="mode" [checked]="counted()" (change)="counted.set(true)" />
-            <span>
-              <strong>Descontar del presupuesto</strong>
-              <small>Cuenta en {{ month() }} y los objetos se suman a lo que tienes.</small>
-            </span>
-          </label>
-          <label class="mode">
-            <input type="radio" name="mode" [checked]="!counted()" (change)="counted.set(false)" />
-            <span>
-              <strong>Solo como referencia</strong>
-              <small>No toca el presupuesto ni las cantidades. Lo nuevo se crea con 0.</small>
-            </span>
-          </label>
+          <legend>¿Qué hacemos con ello?</legend>
+          @for (option of modes(); track option.id) {
+            <label class="mode">
+              <input
+                type="radio"
+                name="mode"
+                [checked]="mode() === option.id"
+                (change)="mode.set(option.id)"
+              />
+              <span>
+                <strong>{{ option.name }}</strong>
+                <small>{{ option.hint }}</small>
+              </span>
+            </label>
+          }
         </fieldset>
-        <div class="form-grid">
-          <label class="field">
-            <span>Dónde compraste</span>
-            <input
-              maxlength="120"
-              list="ht-scan-merchants"
-              autocomplete="off"
-              [placeholder]="context().merchantExample"
-              [value]="merchant()"
-              (input)="merchant.set($any($event.target).value)"
-            />
-          </label>
-          <label class="field">
-            <span>Fecha de la compra</span>
-            <input
-              type="date"
-              [max]="today"
-              [value]="day()"
-              [attr.aria-invalid]="!!errors()['purchasedOn']"
-              aria-describedby="err-scan-day"
-              (change)="day.set($any($event.target).value || today)"
-            />
-            <small id="err-scan-day" class="field-error">{{ errors()['purchasedOn'] }}</small>
-          </label>
-        </div>
+        @if (mode() !== 'have') {
+          <div class="form-grid">
+            <label class="field">
+              <span>Dónde compraste</span>
+              <input
+                maxlength="120"
+                list="ht-scan-merchants"
+                autocomplete="off"
+                [placeholder]="context().merchantExample"
+                [value]="merchant()"
+                (input)="merchant.set($any($event.target).value)"
+              />
+            </label>
+            <label class="field">
+              <span>Fecha de la compra</span>
+              <input
+                type="date"
+                [max]="today"
+                [value]="day()"
+                [attr.aria-invalid]="!!errors()['purchasedOn']"
+                aria-describedby="err-scan-day"
+                (change)="day.set($any($event.target).value || today)"
+              />
+              <small id="err-scan-day" class="field-error">{{ errors()['purchasedOn'] }}</small>
+            </label>
+          </div>
+        }
         <datalist id="ht-scan-merchants">
           @for (name of merchants(); track name) {
             <option [value]="name"></option>
@@ -262,16 +302,11 @@
         <p class="field-hint">
           Los servicios, como una reparación, cuentan en el gasto pero no se guardan en el almacén.
         </p>
-        <datalist id="ht-scan-names">
-          @for (name of names(); track name) {
-            <option [value]="name"></option>
-          }
-        </datalist>
         <p class="more">
           <button type="button" class="button button-ghost button-sm" (click)="addRow()">
             <ht-icon name="plus" /> Añadir línea
           </button>
-          <button type="button" class="button button-ghost button-sm" (click)="openCamera()">
+          <button type="button" class="button button-ghost button-sm" (click)="askWhere()">
             <ht-icon name="barcode" /> Escanear productos
           </button>
         </p>
@@ -307,11 +342,7 @@
             class="button button-primary"
             [disabled]="busy() || scanning() || rows().length === 0"
           >
-            {{
-              busy()
-                ? 'Guardando…'
-                : 'Guardar ' + rows().length + (rows().length === 1 ? ' compra' : ' compras')
-            }}
+            {{ busy() ? 'Guardando…' : 'Guardar ' + count() }}
           </button>
         </footer>
       </form>
@@ -328,6 +359,11 @@
     }
   }
 
+  <datalist id="ht-scan-names">
+    @for (name of names(); track name) {
+      <option [value]="name"></option>
+    }
+  </datalist>
   <ng-template #place let-row>
     <div class="wide with-photo">
       @if (row.picture) {

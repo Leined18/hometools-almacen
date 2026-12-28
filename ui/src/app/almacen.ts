@@ -10,7 +10,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, of, switchMap } from 'rxjs';
 import { Budget } from './budget';
 import { contextOf } from './context';
-import { initialHash, itemIdFromHash } from './deep-link';
+import { checkedSpaceFromHash, initialHash, itemIdFromHash } from './deep-link';
 import { Cover } from './cover';
 import { Dialog } from './dialog';
 import { Icon, IconName } from './icon';
@@ -115,6 +115,8 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                   [fields]="fields()"
                   [linked]="linked()"
                   (linkShown)="linked.set(null)"
+                  [checkAsked]="checkAsked()"
+                  (checkShown)="checkAsked.set(false)"
                 />
               }
               @case ('shopping') {
@@ -217,6 +219,7 @@ export class Almacen {
   protected readonly fields = signal<CustomField[]>([]);
   protected readonly linked = signal<Item | null>(null);
   protected readonly linkError = signal(false);
+  protected readonly checkAsked = signal(false);
   protected readonly contextOf = contextOf;
   protected readonly views = computed<{ id: View; name: string; more?: string; icon: IconName }[]>(
     () => [
@@ -276,6 +279,12 @@ export class Almacen {
   }
 
   private openLink(hash: string): void {
+    const checked = checkedSpaceFromHash(hash);
+    if (checked) {
+      this.store.select(checked);
+      this.view.set('items');
+      this.checkAsked.set(true);
+    }
     const id = itemIdFromHash(hash);
     if (!id) {
       return;

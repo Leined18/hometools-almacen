@@ -8,12 +8,14 @@ import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -109,7 +111,23 @@ class ItemRepositoryAdapter implements ItemRepository {
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.expiresBy(expiryLimit))),
                 value.getTotal().setScale(2, RoundingMode.HALF_UP),
-                value.getUnpriced());
+                value.getUnpriced(),
+                jpa.findShelves(spaceId));
+    }
+
+    @Override
+    public List<Item> findUntouchedSince(UUID spaceId, Instant since, int limit) {
+        return toDomain(jpa.findUntouchedSince(spaceId, since, Limit.of(limit)));
+    }
+
+    @Override
+    public long countCheckedSince(UUID spaceId, Instant since) {
+        return jpa.countBySpaceIdAndCheckedAtGreaterThanEqual(spaceId, since);
+    }
+
+    @Override
+    public void markChecked(UUID id, Instant now) {
+        jpa.markChecked(id, now);
     }
 
     @Override

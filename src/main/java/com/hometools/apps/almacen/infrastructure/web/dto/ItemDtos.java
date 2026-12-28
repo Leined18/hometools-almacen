@@ -77,6 +77,10 @@ public final class ItemDtos {
             @Schema(description = "Unidades que se suman o, en negativo, se restan", example = "-1") @NotNull
             Integer delta) {}
 
+    public record CheckAnswerRequest(
+            @Schema(description = "Cuánto queda, en unidades, gramos o mililitros. Vacío: no se sabe", example = "3")
+            Integer quantity) {}
+
     public record ItemResponse(
             UUID id,
             UUID spaceId,

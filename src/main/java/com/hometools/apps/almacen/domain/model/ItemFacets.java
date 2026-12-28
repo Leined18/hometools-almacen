@@ -8,6 +8,7 @@ import java.util.List;
  *
  * @param stockValue    lo que vale lo que hay, al precio de cada objeto
  * @param unpricedCount cuántos objetos con existencias no cuentan en ese valor porque no tienen precio
+ * @param shelves       cuántos objetos hay en cada lugar y categoría; los lugares vacíos no salen
  */
 public record ItemFacets(
         List<String> categories,
@@ -15,4 +16,5 @@ public record ItemFacets(
         long lowCount,
         long expiringCount,
         BigDecimal stockValue,
-        long unpricedCount) {}
+        long unpricedCount,
+        List<Shelf> shelves) {}

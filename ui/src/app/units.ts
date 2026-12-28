@@ -54,6 +54,9 @@ export function formatQuantity(quantity: number, unit: MeasureUnit): string {
   return `${toAmount(quantity, shown)} ${shown}`;
 }
 
+/** Lo que suma o resta un toque: una unidad, o 100 gramos o mililitros. */
+export const stepSize = (unit: MeasureUnit): number => (unit === 'UNIT' ? 1 : 100);
+
 /** Lo que cuesta esa cantidad, en euros. */
 export function costOf(price: number | null, quantity: number, unit: MeasureUnit): number | null {
   return price === null

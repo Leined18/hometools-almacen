@@ -2,6 +2,7 @@ import { IconName } from './icon';
 
 /** Qué dibujo lleva un objeto o un lugar según las palabras que tenga. Gana la primera fila que coincida. */
 const WORDS: [IconName, RegExp][] = [
+  ['pot', /sarten|\bolla|cuchill|vajill|cubiert|utensili/],
   ['cup', /bebid|leche|cafe|zumo|vino|cervez|refresc|infusion|\bte\b/],
   ['bath', /bano|aseo|higien|champu|jabon|cosmet|dient/],
   ['drop', /limpi|deterg|lejia|lavand|colada/],
@@ -18,7 +19,6 @@ const WORDS: [IconName, RegExp][] = [
     'shirt',
     /ropa|textil|armario|vestid|zapat|calzad|camis|pantalon|abrigo|complement|deporte|uniforme/,
   ],
-  ['pot', /sarten|\bolla|cuchill|vajill|cubiert|utensili/],
   ['gift', /regal/],
   ['bed', /dormitori|habitacion|\bcama|sabana|manta/],
   ['folder', /oficin|papeler|document|despacho|folio|\btinta\b|toner|impres|etiquet|publicid/],

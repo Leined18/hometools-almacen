@@ -82,3 +82,7 @@
 :host([data-art='tool']) {
   --art: url('../art/tool.webp');
 }
+/* Sin su recuadro: solo la figura. */
+:host([bare]) {
+  background: var(--art) center bottom / contain no-repeat;
+}

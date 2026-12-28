@@ -4,6 +4,7 @@ import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemFacets;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Page;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +40,14 @@ public interface ItemRepository {
 
     /** @param expiryLimit hasta qué fecha «caduca pronto» */
     ItemFacets facets(UUID spaceId, LocalDate expiryLimit);
+
+    /** Los que nadie ha cambiado ni repasado desde entonces, primero los que llevan más tiempo así. */
+    List<Item> findUntouchedSince(UUID spaceId, Instant since, int limit);
+
+    long countCheckedSince(UUID spaceId, Instant since);
+
+    /** No cuenta como un cambio: no altera la versión ni la fecha del objeto. */
+    void markChecked(UUID id, Instant now);
 
     void delete(UUID id);
 }

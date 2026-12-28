@@ -7,6 +7,7 @@ package com.hometools.apps.almacen.domain.model;
  * @param category categoría exacta, sin distinguir mayúsculas (opcional)
  * @param location ubicación exacta, sin distinguir mayúsculas (opcional)
  * @param unplaced solo los objetos sin lugar
+ * @param uncategorized solo los objetos sin categoría
  * @param onlyLow  solo los objetos de los que queda poco
  * @param expiring solo los objetos que caducan pronto o ya caducaron, primero lo más urgente
  * @param page     página empezando en 0
@@ -17,6 +18,7 @@ public record ItemSearch(
         String category,
         String location,
         boolean unplaced,
+        boolean uncategorized,
         boolean onlyLow,
         boolean expiring,
         int page,

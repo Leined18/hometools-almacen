@@ -1,13 +1,17 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
+import com.hometools.apps.almacen.domain.model.Shelf;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpecificationExecutor<ItemJpaEntity> {
@@ -37,6 +41,21 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
 
         long getUnpriced();
     }
+
+    @Query("select new com.hometools.apps.almacen.domain.model.Shelf(i.location, i.category, count(i))"
+            + " from ItemJpaEntity i where i.spaceId = :spaceId group by i.location, i.category")
+    List<Shelf> findShelves(UUID spaceId);
+
+    @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and i.updatedAt < :since"
+            + " and (i.checkedAt is null or i.checkedAt < :since)"
+            + " order by greatest(i.updatedAt, coalesce(i.checkedAt, i.updatedAt)), i.number")
+    List<ItemJpaEntity> findUntouchedSince(UUID spaceId, Instant since, Limit limit);
+
+    long countBySpaceIdAndCheckedAtGreaterThanEqual(UUID spaceId, Instant since);
+
+    @Modifying
+    @Query("update ItemJpaEntity i set i.checkedAt = :now where i.id = :id")
+    void markChecked(UUID id, Instant now);
 
     List<ItemJpaEntity> findBySpaceIdAndLocation(UUID spaceId, String location);
 

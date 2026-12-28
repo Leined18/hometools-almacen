@@ -14,13 +14,25 @@ import { contextOf } from './context';
 import { QuickPicks } from './quick-picks';
 import { SpaceKind } from './spaces.api';
 
-/** Categoría y lugar de algo que se está apuntando, con un toque o escribiendo. */
+/** Lugar y categoría de algo que se está apuntando, con un toque o escribiendo. */
 @Component({
   selector: 'ht-line-place',
   imports: [ReactiveFormsModule, QuickPicks],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="form-grid" [formGroup]="form">
+      <div>
+        <label class="field">
+          <span>Dónde se guarda</span>
+          <input
+            formControlName="location"
+            maxlength="120"
+            autocomplete="off"
+            [placeholder]="'Ej.: ' + context().places[0]"
+          />
+        </label>
+        <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
+      </div>
       <div>
         <label class="field">
           <span>Categoría</span>
@@ -36,18 +48,6 @@ import { SpaceKind } from './spaces.api';
           [control]="form.controls.category"
           [values]="categories()"
         />
-      </div>
-      <div>
-        <label class="field">
-          <span>Dónde se guarda</span>
-          <input
-            formControlName="location"
-            maxlength="120"
-            autocomplete="off"
-            [placeholder]="'Ej.: ' + context().places[0]"
-          />
-        </label>
-        <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
       </div>
     </div>
   `,

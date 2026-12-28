@@ -55,18 +55,19 @@ class ItemController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String location,
             @RequestParam(defaultValue = "false") boolean unplaced,
+            @RequestParam(defaultValue = "false") boolean uncategorized,
             @RequestParam(defaultValue = "false") boolean low,
             @RequestParam(defaultValue = "false") boolean expiring,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + ItemSearch.DEFAULT_SIZE) int size,
             @AuthenticationPrincipal Jwt jwt) {
-        ItemSearch search = new ItemSearch(q, category, location, unplaced, low, expiring, page, size);
+        ItemSearch search = new ItemSearch(q, category, location, unplaced, uncategorized, low, expiring, page, size);
         return PageResponse.from(
                 service.search(spaceId, search, jwt.getSubject()).map(ItemResponse::from));
     }
 
     @GetMapping("/spaces/{spaceId}/facets")
-    @Operation(summary = "Categorías en uso, lugares, avisos y lo que vale lo que hay")
+    @Operation(summary = "Categorías en uso, lugares, qué hay en cada uno, avisos y lo que vale lo que hay")
     ItemFacets facets(@PathVariable UUID spaceId, @AuthenticationPrincipal Jwt jwt) {
         return service.facets(spaceId, jwt.getSubject());
     }

@@ -108,7 +108,7 @@ class PostgresIT {
 
         assertThat(items.search(
                                 spaceId,
-                                new ItemSearch("jamon sn-77", "DESPENSA", null, false, true, false, 0, 10),
+                                new ItemSearch("jamon sn-77", "DESPENSA", null, false, false, true, false, 0, 10),
                                 ANA)
                         .totalItems())
                 .isEqualTo(1);
@@ -116,7 +116,7 @@ class PostgresIT {
         assertThat(items.facets(spaceId, ANA).lowCount()).isEqualTo(1);
 
         fields.delete(spaceId, serial, ANA);
-        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("sn-77", null, null, false, false, false, false, 0, 10), ANA)
                         .totalItems())
                 .isZero();
         spaces.delete(spaceId, ANA);
@@ -158,7 +158,7 @@ class PostgresIT {
 
         assertThat(bought).containsOnlyOnce(true);
         assertThat(shopping.history(spaceId, 0, 10, ANA).totalItems()).isEqualTo(1);
-        assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, false, false, 0, 10), ANA)
                         .items())
                 .singleElement()
                 .satisfies(item -> assertThat(item.details().quantity()).isEqualTo(2));
@@ -230,10 +230,10 @@ class PostgresIT {
                         new Barcode("8480000109019")),
                 new BoughtLine("Corte de pelo", 1, MeasureUnit.UNIT, new BigDecimal("12"), true, null, null, null));
 
-        inParallel(() -> shopping.record(spaceId, new BoughtReceipt("Barrio", lines, null, true, null), ANA));
-        shopping.record(spaceId, new BoughtReceipt("barrio", lines, null, false, null), ANA);
+        inParallel(() -> shopping.record(spaceId, new BoughtReceipt("Barrio", lines, null, true, true, null), ANA));
+        shopping.record(spaceId, new BoughtReceipt("barrio", lines, null, false, false, null), ANA);
 
-        assertThat(items.search(spaceId, new ItemSearch("pan", null, null, false, false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch("pan", null, null, false, false, false, false, 0, 10), ANA)
                         .items())
                 .singleElement()
                 .satisfies(item -> assertThat(item.details().quantity()).isEqualTo(THREADS));
@@ -253,7 +253,7 @@ class PostgresIT {
                 new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false, null, null),
                 ANA);
 
-        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, false, 0, 10), ANA)
                         .items())
                 .extracting(item -> item.details().name())
                 .containsExactly("Zumo", "Azada");
@@ -332,7 +332,7 @@ class PostgresIT {
         assertThat(receipts.get(bought.receiptId(), ANA).file()).isEqualTo(file);
         assertThat(items.get(milk.id(), ANA).details().expiries().byDate()).containsExactly(Map.entry(soon, 12));
         assertThat(items.facets(spaceId, ANA).expiringCount()).isEqualTo(1);
-        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, true, 0, 10), ANA)
+        assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, true, 0, 10), ANA)
                         .totalItems())
                 .isEqualTo(1);
         spaces.delete(spaceId, ANA);
