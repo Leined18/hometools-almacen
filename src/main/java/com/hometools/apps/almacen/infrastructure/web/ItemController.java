@@ -71,6 +71,15 @@ class ItemController {
         return service.facets(spaceId, jwt.getSubject());
     }
 
+    @DeleteMapping("/spaces/{spaceId}/categories")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(
+            summary = "Eliminar una categoría, no lo que hay en ella",
+            description = "Solo propietarios. Sus objetos y lo apuntado en las listas quedan sin categoría")
+    void deleteCategory(@PathVariable UUID spaceId, @RequestParam String name, @AuthenticationPrincipal Jwt jwt) {
+        service.deleteCategory(spaceId, name, jwt.getSubject());
+    }
+
     @PostMapping("/spaces/{spaceId}/items")
     @Operation(summary = "Añadir un objeto")
     ResponseEntity<ItemResponse> create(

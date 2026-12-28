@@ -90,6 +90,11 @@ class ItemRepositoryAdapter implements ItemRepository {
     }
 
     @Override
+    public List<Item> findInCategory(UUID spaceId, String category) {
+        return toDomain(jpa.findInCategory(spaceId, category));
+    }
+
+    @Override
     public List<Item> findWithField(UUID fieldId) {
         return toDomain(jpa.findWithField(fieldId));
     }

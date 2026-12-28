@@ -64,4 +64,9 @@ class ShoppingRepositoryAdapter implements ShoppingRepository {
     public void movePlace(UUID spaceId, String location, String newLocation) {
         jpa.movePlace(spaceId, location, newLocation);
     }
+
+    @Override
+    public void clearCategory(UUID spaceId, String category) {
+        jpa.clearCategory(spaceId, category);
+    }
 }

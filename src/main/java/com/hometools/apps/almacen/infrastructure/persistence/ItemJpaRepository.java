@@ -26,6 +26,9 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
 
     List<ItemJpaEntity> findBySpaceIdAndLocation(UUID spaceId, String location);
 
+    @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and lower(i.category) = lower(:category)")
+    List<ItemJpaEntity> findInCategory(UUID spaceId, String category);
+
     @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and i.searchText like :pattern escape '\\'"
             + " order by i.updatedAt desc, i.number desc limit 1")
     Optional<ItemJpaEntity> findLatestLike(UUID spaceId, String pattern);

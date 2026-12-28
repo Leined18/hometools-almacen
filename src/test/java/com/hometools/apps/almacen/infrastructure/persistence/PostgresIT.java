@@ -258,6 +258,13 @@ class PostgresIT {
                 .extracting(item -> item.details().name())
                 .containsExactly("Zumo", "Azada");
         assertThat(items.facets(spaceId, ANA).categories()).containsExactly("Despensa", "Higiene");
+
+        items.deleteCategory(spaceId, "DESPENSA", ANA);
+        items.deleteCategory(spaceId, "higiene", ANA);
+        assertThat(items.facets(spaceId, ANA).categories()).isEmpty();
+        assertThat(shopping.list(spaceId, ANA))
+                .extracting(entry -> entry.details().category())
+                .containsOnlyNulls();
         spaces.delete(spaceId, ANA);
     }
 

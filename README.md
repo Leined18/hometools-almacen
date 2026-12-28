@@ -8,6 +8,7 @@ HomeTools, la familia del hogar de VitaTools.
   ajustes, escribiendo su nombre para confirmar.
 - **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
   defina cada espacio. Se ven agrupados por categoría, y las categorías y lugares ya usados se eligen de un toque.
+  Las que sobran se eliminan en los ajustes del espacio, sin borrar sus objetos.
 - **Listas de compras**: comida y hogar, ropa, utensilios de cocina, muebles y otros, cada una con sus clases y sus compras
   futuras ([ADR-0011](docs/adr/0011-varias-listas-de-compras.md)). Ordenadas por categoría, lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
@@ -69,6 +70,7 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `PUT`, `DELETE` | `/api/v1/spaces/{id}/places/{placeId}` | propietarios | renombrar; borrar pasa sus cosas a `?moveTo=` o las deja sin colocar |
 | `GET` | `/api/v1/spaces/{id}/items?q=&category=&location=&unplaced=&low=&expiring=&page=&size=` | miembros | búsqueda sin tildes ni mayúsculas, por categoría y nombre; con `expiring`, primero lo que antes caduca |
 | `GET` | `/api/v1/spaces/{id}/facets` | miembros | categorías en uso (objetos y lista de compras), lugares, y cuántos objetos quedan poco o caducan pronto |
+| `DELETE` | `/api/v1/spaces/{id}/categories?name=` | propietarios | la quita de los objetos y de las listas, que quedan sin categoría; lo ya comprado la conserva |
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |

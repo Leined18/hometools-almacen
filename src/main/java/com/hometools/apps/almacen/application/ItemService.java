@@ -32,7 +32,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Casos de uso del inventario. Cualquier miembro del espacio puede consultarlo y cambiarlo. */
+/**
+ * Casos de uso del inventario. Cualquier miembro del espacio puede consultarlo y cambiarlo; eliminar una categoría
+ * entera es cosa de los propietarios.
+ */
 @Transactional(readOnly = true)
 public class ItemService {
 
@@ -47,6 +50,7 @@ public class ItemService {
     private final ItemRepository items;
     private final CustomFieldRepository fields;
     private final SpaceRepository spaces;
+    private final ShoppingRepository shopping;
     private final SpaceAccess access;
     private final PlaceDirectory places;
     private final Restocker restocker;
@@ -66,6 +70,7 @@ public class ItemService {
         this.items = items;
         this.fields = fields;
         this.spaces = spaces;
+        this.shopping = shopping;
         this.access = new SpaceAccess(spaces);
         this.places = new PlaceDirectory(places, spaces);
         this.restocker = new Restocker(shopping, purchases, clock);
@@ -135,6 +140,21 @@ public class ItemService {
         restocker.itemDeleted(id);
         items.delete(id);
         AUDIT.info("item.deleted id={} space={} by={}", id, item.spaceId(), userId);
+    }
+
+    /**
+     * Quita la categoría a los objetos y a lo apuntado en las listas, y así deja de existir. Lo ya comprado la conserva:
+     * es historia.
+     */
+    @Transactional
+    public void deleteCategory(UUID spaceId, String category, String userId) {
+        access.requireOwner(spaceId, userId);
+        List<Item> affected = items.findInCategory(spaceId, category);
+        for (Item item : affected) {
+            items.save(item.withDetails(item.details().withoutCategory(), item.updatedAt()));
+        }
+        shopping.clearCategory(spaceId, category);
+        AUDIT.info("category.deleted space={} items={} by={}", spaceId, affected.size(), userId);
     }
 
     /** Buscador universal: en todos los espacios de la persona, primero lo que más coincide. */

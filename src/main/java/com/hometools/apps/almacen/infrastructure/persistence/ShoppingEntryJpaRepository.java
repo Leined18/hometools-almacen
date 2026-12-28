@@ -29,4 +29,9 @@ interface ShoppingEntryJpaRepository extends JpaRepository<ShoppingEntryJpaEntit
     @Query("update versioned ShoppingEntryJpaEntity e set e.location = :newLocation"
             + " where e.spaceId = :spaceId and e.location = :location")
     void movePlace(UUID spaceId, String location, String newLocation);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update versioned ShoppingEntryJpaEntity e set e.category = null"
+            + " where e.spaceId = :spaceId and lower(e.category) = lower(:category)")
+    void clearCategory(UUID spaceId, String category);
 }

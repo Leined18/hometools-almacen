@@ -145,6 +145,7 @@ class AlmacenApiTest {
             json(post(space + "/places"), "{\"name\": \"X\"}"),
             json(put(place), "{\"name\": \"X\"}"),
             delete(place),
+            delete(space + "/categories").param("name", "Herramientas"),
             json(post(space + "/shopping"), "{\"name\": \"X\"}"),
             json(put(entry), "{\"name\": \"X\", \"quantity\": 1, \"unit\": \"UNIT\"}"),
             json(post(entry + "/purchase"), "{\"quantity\": 1}"),
@@ -273,6 +274,7 @@ class AlmacenApiTest {
             json(put(space), "{\"name\": \"Mía\", \"kind\": \"HOME\"}"),
             json(put(space + "/places/" + placeId("Garaje, estantería 2")), "{\"name\": \"X\"}"),
             delete(space + "/places/" + placeId("Garaje, estantería 2")),
+            delete(space + "/categories").param("name", "Herramientas"),
             json(post(space + "/fields"), "{\"name\": \"X\", \"type\": \"TEXT\"}")
         }) {
             as("luis", request)
@@ -357,6 +359,32 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.categories", contains("Despensa", "Herramientas", "Higiene")))
                 .andExpect(jsonPath("$.locations", hasSize(1)))
                 .andExpect(jsonPath("$.lowCount").value(1));
+    }
+
+    @Test
+    void deletingACategoryKeepsItsItemsWithoutIt() throws Exception {
+        String drill = createItem(DRILL);
+        createItem("{\"name\": \"Llave\", \"category\": \"herramientas\", \"quantity\": 1}");
+        createItem("{\"name\": \"Jamón\", \"category\": \"Despensa\", \"quantity\": 1}");
+        addToList("{\"name\": \"Brocas\", \"category\": \"Herramientas\"}");
+        purchase(addToList("{\"name\": \"Lija\", \"category\": \"Lijas\"}"), "{\"quantity\": 1}");
+        String other = SPACES + "/" + createSpace("ana", "Taller");
+        as("ana", json(post(other + "/items"), DRILL)).andExpect(status().isCreated());
+
+        as("ana", delete(space + "/categories").param("name", "HERRAMIENTAS")).andExpect(status().isNoContent());
+        as("ana", delete(space + "/categories").param("name", "Lijas")).andExpect(status().isNoContent());
+
+        as("ana", get(drill))
+                .andExpect(jsonPath("$.category").isEmpty())
+                .andExpect(jsonPath("$.location").value("Garaje, estantería 2"))
+                .andExpect(jsonPath("$.quantity").value(3));
+        assertFound("q=herramientas");
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$[0].category").isEmpty());
+        as("ana", get(space + "/facets")).andExpect(jsonPath("$.categories", contains("Despensa")));
+        // Lo comprado es historia, y los demás espacios no se tocan.
+        as("ana", get(space + "/purchases")).andExpect(content().string(containsString("Lijas")));
+        as("ana", get(other + "/facets")).andExpect(jsonPath("$.categories", contains("Herramientas")));
+        as("ana", delete(space + "/categories")).andExpect(status().isBadRequest());
     }
 
     @Test

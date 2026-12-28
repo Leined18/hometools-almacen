@@ -26,4 +26,7 @@ public interface ShoppingRepository {
 
     /** @param newLocation {@code null} para dejarlo sin lugar */
     void movePlace(UUID spaceId, String location, String newLocation);
+
+    /** Deja sin categoría lo que tenga esa, sin distinguir mayúsculas. */
+    void clearCategory(UUID spaceId, String category);
 }

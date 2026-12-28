@@ -9,16 +9,17 @@ import {
 } from '@angular/core';
 import { Icon } from './icon';
 import { toUiProblem } from './problem';
+import { SpaceCategories } from './space-categories';
 import { SpaceFields } from './space-fields';
 import { SpaceMembers } from './space-members';
 import { SpacePlaces } from './space-places';
 import { CustomField, Space, SpaceKind, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-/** Ajustes de un espacio: nombre, personas, lugares, campos propios, y salir o eliminarlo. */
+/** Ajustes de un espacio: nombre, personas, lugares, categorías, campos propios, y salir o eliminarlo. */
 @Component({
   selector: 'ht-space-settings',
-  imports: [Icon, SpaceFields, SpaceMembers, SpacePlaces],
+  imports: [Icon, SpaceCategories, SpaceFields, SpaceMembers, SpacePlaces],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
@@ -42,6 +43,9 @@ import { SpacesStore } from './spaces.store';
     }
     <ht-space-members class="section" [space]="space()" (left)="removed.emit()" />
     <ht-space-places class="section" [space]="space()" (changed)="placesChanged.emit()" />
+    @if (space().role === 'OWNER') {
+      <ht-space-categories class="section" [space]="space()" (changed)="categoriesChanged.emit()" />
+    }
     <ht-space-fields
       class="section"
       [space]="space()"
@@ -73,6 +77,7 @@ export class SpaceSettings {
   readonly fields = input.required<CustomField[]>();
   readonly fieldsChanged = output<void>();
   readonly placesChanged = output<void>();
+  readonly categoriesChanged = output<void>();
   /** Ya no estoy en el espacio, o ya no existe. */
   readonly removed = output<void>();
   /** Quiere eliminarlo: la confirmación la pide quien abre los ajustes. */
