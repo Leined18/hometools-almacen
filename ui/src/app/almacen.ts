@@ -10,6 +10,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, of, switchMap } from 'rxjs';
 import { Budget } from './budget';
 import { initialHash, itemIdFromHash } from './deep-link';
+import { Cover } from './cover';
 import { Dialog } from './dialog';
 import { Icon, IconName } from './icon';
 import { Inventory } from './inventory';
@@ -19,7 +20,6 @@ import { ReceivedInvitations } from './received-invitations';
 import { Shopping } from './shopping';
 import { SpaceDelete } from './space-delete';
 import { SpaceGallery } from './space-gallery';
-import { SpaceScene } from './space-scene';
 import { SpaceSettings } from './space-settings';
 import { SpaceStart } from './space-start';
 import { CustomField, Space, SpacesApi } from './spaces.api';
@@ -32,6 +32,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
   selector: 'ht-almacen',
   imports: [
     Budget,
+    Cover,
     Dialog,
     Icon,
     Inventory,
@@ -40,7 +41,6 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
     Shopping,
     SpaceDelete,
     SpaceGallery,
-    SpaceScene,
     SpaceSettings,
     SpaceStart,
   ],
@@ -70,7 +70,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
         <ht-received-invitations (accepted)="store.put($event)" />
         @if (store.current(); as space) {
           <section class="hero" aria-labelledby="space-name">
-            <ht-space-scene class="hero-scene" [space]="space" />
+            <ht-cover class="hero-scene" />
             <div class="hero-text">
               <h2 id="space-name">{{ space.name }}</h2>
               <p>
@@ -177,7 +177,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
           </ht-dialog>
         } @else {
           <section class="start" aria-labelledby="start-title">
-            <ht-space-scene class="start-scene" [space]="sample" />
+            <ht-cover class="start-scene" />
             <h2 id="start-title">¿Qué almacén quieres ordenar?</h2>
             <p>
               Un espacio es el almacén de una casa o de una empresa. Solo lo ven las personas que
@@ -228,8 +228,6 @@ export class Almacen {
   /** El espacio que se está a punto de eliminar. */
   protected readonly deleting = signal<Space | null>(null);
   protected readonly notice = signal('');
-  /** Dibujo de bienvenida, cuando aún no hay ningún espacio. */
-  protected readonly sample: Pick<Space, 'id' | 'kind'> = { id: '', kind: 'HOME' };
 
   constructor() {
     this.store.load();

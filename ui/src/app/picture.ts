@@ -1,5 +1,7 @@
-/** Lado mayor de la foto de un objeto: basta para reconocerlo y ocupa unos 40 KB. */
-const ITEM_PIXELS = 480;
+/** Lado mayor de la foto de un objeto: se ve nítida en grande y ocupa unos 100 KB. */
+const ITEM_PIXELS = 800;
+/** Lo que ocupa una foto como mucho, en base64: el servidor admite 300 KB. */
+const MAX_LENGTH = 380_000;
 
 /** Una foto del dispositivo, como dirección `data:` lista para enseñarla y guardarla. */
 export async function pictureIn(file: Blob): Promise<string> {
@@ -11,7 +13,10 @@ export async function pictureIn(file: Blob): Promise<string> {
 
 /** La foto de un objeto a partir de lo que ya está dibujado. */
 export function pictureOf(source: CanvasImageSource, width: number, height: number): string {
-  return shrink(source, width, height, ITEM_PIXELS).toDataURL('image/jpeg', 0.8);
+  const canvas = shrink(source, width, height, ITEM_PIXELS);
+  const picture = canvas.toDataURL('image/jpeg', 0.8);
+  // Una foto con muchísimo detalle puede pasarse: con algo menos de calidad cabe.
+  return picture.length > MAX_LENGTH ? canvas.toDataURL('image/jpeg', 0.5) : picture;
 }
 
 /** Copia sin los datos ocultos de la foto, como el lugar donde se hizo, y que no pasa de ese lado mayor. */

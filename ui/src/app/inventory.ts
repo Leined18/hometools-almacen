@@ -16,10 +16,11 @@ import { Dialog } from './dialog';
 import { expiryLabel, isExpiring } from './expiry';
 import { Icon } from './icon';
 import { ItemDetail } from './item-detail';
+import { ItemArt } from './item-art';
 import { ItemPhoto } from './item-photo';
 import { ItemForm } from './item-form';
 import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
-import { pictogramFor, tileTone } from './pictogram';
+import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { ReceiptScan } from './receipt-scan';
 import { ShoppingApi } from './shopping.api';
@@ -44,7 +45,7 @@ const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiring
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
 @Component({
   selector: 'ht-inventory',
-  imports: [Dialog, Icon, ItemDetail, ItemForm, ItemPhoto, ReceiptScan],
+  imports: [Dialog, Icon, ItemArt, ItemDetail, ItemForm, ItemPhoto, ReceiptScan],
   templateUrl: './inventory.html',
   styleUrl: './inventory.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,7 +81,6 @@ export class Inventory {
   protected readonly noPlace = NO_PLACE;
   protected readonly quantity = formatQuantity;
   protected readonly pictogram = pictogramFor;
-  protected readonly tone = tileTone;
   protected readonly expiryLabel = expiryLabel;
   protected readonly editing = signal<Item | null>(null);
   protected readonly scanning = signal(false);

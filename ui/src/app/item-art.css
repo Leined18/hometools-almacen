@@ -1,0 +1,71 @@
+:host {
+  --tile: #ffb98a;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background:
+    var(--art) center / auto 82% no-repeat,
+    radial-gradient(
+      circle at 50% 42%,
+      color-mix(in srgb, var(--tile) 46%, var(--ht-color-surface)),
+      color-mix(in srgb, var(--tile) 14%, var(--ht-color-surface)) 78%
+    );
+}
+:host([data-tone='1']) {
+  --tile: #ff9fb8;
+}
+:host([data-tone='2']) {
+  --tile: #c9a7ff;
+}
+:host([data-tone='3']) {
+  --tile: #8fd0ff;
+}
+:host([data-tone='4']) {
+  --tile: #8fe0bd;
+}
+:host([data-tone='5']) {
+  --tile: #ffdf8e;
+}
+:host([data-art='bath']) {
+  --art: url('../art/bath.webp');
+}
+:host([data-art='bed']) {
+  --art: url('../art/bed.webp');
+}
+:host([data-art='bolt']) {
+  --art: url('../art/bolt.webp');
+}
+:host([data-art='box']) {
+  --art: url('../art/box.webp');
+}
+:host([data-art='cup']) {
+  --art: url('../art/cup.webp');
+}
+:host([data-art='drop']) {
+  --art: url('../art/drop.webp');
+}
+:host([data-art='food']) {
+  --art: url('../art/food.webp');
+}
+:host([data-art='gift']) {
+  --art: url('../art/gift.webp');
+}
+:host([data-art='home']) {
+  --art: url('../art/home.webp');
+}
+:host([data-art='pot']) {
+  --art: url('../art/pot.webp');
+}
+:host([data-art='receipt']) {
+  --art: url('../art/receipt.webp');
+}
+:host([data-art='shirt']) {
+  --art: url('../art/shirt.webp');
+}
+:host([data-art='sofa']) {
+  --art: url('../art/sofa.webp');
+}
+:host([data-art='tool']) {
+  --art: url('../art/tool.webp');
+}

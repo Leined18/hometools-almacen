@@ -7,7 +7,9 @@ import { ItemsApi, PhotoRef } from './items.api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (source(); as url) {
-      <img [src]="url" [alt]="alt()" />
+      <!-- La misma foto, borrosa, rellena lo que falte: se ve entera y sin bandas. -->
+      <img class="backdrop" [src]="url" alt="" />
+      <img class="photo" [src]="url" [alt]="alt()" />
     } @else {
       <ng-content />
     }
@@ -19,6 +21,7 @@ import { ItemsApi, PhotoRef } from './items.api';
       place-items: center;
       width: 100%;
       height: 100%;
+      overflow: hidden;
       border-radius: inherit;
     }
     /* Fuera del flujo: su tamaño no puede estirar el hueco. */
@@ -28,8 +31,22 @@ import { ItemsApi, PhotoRef } from './items.api';
       width: 100%;
       height: 100%;
       object-fit: contain;
-      border-radius: inherit;
-      background: #fff;
+      animation: appear 0.4s ease-out;
+    }
+    .backdrop {
+      object-fit: cover;
+      filter: blur(32px);
+      scale: 1.5;
+    }
+    @keyframes appear {
+      from {
+        opacity: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      img {
+        animation: none;
+      }
     }
   `,
 })

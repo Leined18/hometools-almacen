@@ -419,10 +419,10 @@ h3 {
   align-content: center;
   justify-items: start;
   gap: 20px;
-  min-height: 250px;
-  padding: clamp(18px, 3vw, 28px);
+  min-height: clamp(320px, 34vw, 460px);
+  padding: clamp(18px, 4vw, 48px);
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: 32px;
   box-shadow: var(--ht-shadow-md);
 }
 .hero-scene {
@@ -430,19 +430,19 @@ h3 {
   inset: 0;
   z-index: -2;
 }
-/* Velo para que el nombre y los botones se lean sobre cualquier cielo. */
+/* Velo para que el nombre y los botones se lean sobre la imagen. */
 .hero::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, rgb(24 13 38 / 78%), rgb(24 13 38 / 40%) 45%, transparent 70%);
+  background: linear-gradient(90deg, rgb(24 13 38 / 86%), rgb(24 13 38 / 52%) 38%, transparent 66%);
 }
 .hero-text {
-  max-width: 60%;
+  max-width: min(52%, 560px);
 }
 .hero h2 {
-  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem);
+  font-size: clamp(2.2rem, 1.2rem + 3.4vw, 4rem);
   letter-spacing: -0.03em;
   line-height: 1.05;
   overflow-wrap: anywhere;
@@ -582,7 +582,8 @@ h3 {
   border-radius: 26px;
 }
 .start-scene {
-  height: 170px;
+  position: relative;
+  height: 220px;
   margin: -28px -28px 24px;
   border-radius: 25px 25px 0 0;
 }
@@ -713,7 +714,7 @@ h3 {
 @media (max-width: 560px) {
   /* El dibujo arriba y los botones debajo, sin taparlo. */
   .hero {
-    min-height: 270px;
+    min-height: 380px;
     align-content: space-between;
     padding-bottom: 12px;
     background: var(--ht-color-surface);
@@ -723,7 +724,12 @@ h3 {
     bottom: 66px;
   }
   .hero::before {
-    background: linear-gradient(180deg, rgb(24 13 38 / 72%), transparent 55%);
+    background: linear-gradient(
+      180deg,
+      rgb(24 13 38 / 94%) 12%,
+      rgb(24 13 38 / 78%) 30%,
+      transparent 56%
+    );
   }
   .hero-text {
     max-width: 100%;
