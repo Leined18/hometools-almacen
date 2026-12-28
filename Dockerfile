@@ -31,9 +31,11 @@ COPY --from=build /src/target/app/*.jar app.jar
 # Arranque de ensayo: guarda en app.jsa las clases ya preparadas (CDS) y el arranque real tarda un tercio.
 # Tiene que hacerse con este mismo JRE. Si el fichero no sirviera, Java lo ignora y arranca como siempre.
 # Aquí no hay base de datos: se apagan las migraciones y las comprobaciones que la necesitan.
+# Buildx pone su propia dirección de trazas (unix://…), que Spring no admite y le impide arrancar: se quita.
 RUN SPRING_FLYWAY_ENABLED=false SPRING_JPA_HIBERNATE_DDL_AUTO=none \
     SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect \
     SPRING_JPA_PROPERTIES_HIBERNATE_BOOT_ALLOW_JDBC_METADATA_ACCESS=false \
+    env -u OTEL_EXPORTER_OTLP_TRACES_ENDPOINT \
     java -XX:+UseSerialGC -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh -jar app.jar \
       > /tmp/ensayo.log 2>&1 || { cat /tmp/ensayo.log; exit 1; }; rm /tmp/ensayo.log
 USER app
