@@ -148,7 +148,7 @@
               maxlength="120"
               list="ht-scan-merchants"
               autocomplete="off"
-              placeholder="Mercadona, el taller…"
+              [placeholder]="context().merchantExample"
               [value]="merchant()"
               (input)="merchant.set($any($event.target).value)"
             />
@@ -349,6 +349,7 @@
     @if (placing() === row.id) {
       <div class="wide">
         <ht-line-place
+          [kind]="kind()"
           [category]="row.category"
           [location]="row.location"
           [categories]="categories()"

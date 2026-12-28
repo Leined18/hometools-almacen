@@ -1,13 +1,18 @@
+import { contextOf } from './context';
 import { sameText } from './pictogram';
 import { SpaceKind } from './spaces.api';
 
-/** Con las que empieza una casa: se ofrecen aunque aún no haya nada en ellas. */
-const HOME_CATEGORIES = ['Comida', 'Limpieza', 'Higiene personal', 'Ropa'];
-
-/** Las que ya se han usado y, en una casa, las habituales que falten. */
+/** Las que ya se han usado y las habituales de su clase de espacio que falten. */
 export function categoriesToPick(used: string[], kind: SpaceKind): string[] {
-  const usual = kind === 'HOME' ? HOME_CATEGORIES : [];
-  return [...used, ...usual.filter((name) => !used.some((other) => sameText(other, name)))];
+  return [
+    ...used,
+    ...contextOf(kind).categories.filter((name) => !used.some((other) => sameText(other, name))),
+  ];
+}
+
+/** Los que ya hay; si no hay ninguno, los habituales. Se crean al usarlos. */
+export function placesToPick(used: string[], kind: SpaceKind): string[] {
+  return used.length > 0 ? used : [...contextOf(kind).places];
 }
 
 /** «comida » es la misma que «Comida»: se queda como ya estaba escrita. */

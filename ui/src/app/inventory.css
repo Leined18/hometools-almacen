@@ -1,6 +1,9 @@
 :host {
   display: block;
 }
+:host(.business) {
+  --ht-any-item: url('../art/parcel.webp');
+}
 .toolbar-new {
   min-height: 50px;
   border-radius: 16px;

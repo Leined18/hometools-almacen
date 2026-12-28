@@ -24,6 +24,16 @@ describe('classesOf', () => {
       'Higiene personal',
       'Congelados',
     ]);
-    expect(classesOf('GROCERIES', 'BUSINESS', [])).toEqual([]);
+  });
+
+  it('gives a business its own classes, and none of a home', () => {
+    expect(classesOf('STOCK', 'BUSINESS', [], ['Obrador', 'papelería'])).toEqual([
+      'Productos',
+      'Materias primas',
+      'Envases y embalaje',
+      'Obrador',
+    ]);
+    expect(classesOf('OTHER', 'BUSINESS', [])).not.toContain('Mascotas');
+    expect(classesOf('OTHER', 'HOME', [])).not.toContain('Publicidad');
   });
 });

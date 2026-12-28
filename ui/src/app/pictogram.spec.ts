@@ -18,6 +18,15 @@ describe('pictogramFor', () => {
     expect(pictogramFor('Martes')).toBe('box');
   });
 
+  it('knows what a business stores', () => {
+    expect(pictogramFor('Papelería')).toBe('folder');
+    expect(pictogramFor('Ropa de trabajo')).toBe('shirt');
+    expect(pictogramFor('Maquinaria')).toBe('tool');
+    expect(pictogramFor('Envases y embalaje')).toBe('parcel');
+    expect(pictogramFor('Materias primas')).toBe('crate');
+    expect(pictogramFor('Protección')).toBe('helmet');
+  });
+
   it('falls back to a box', () => {
     expect(pictogramFor(null, undefined, '')).toBe('box');
   });

@@ -10,10 +10,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ExpenseInput, ExpenseKind, RecurringExpense, RecurringExpenseInput } from './budget.api';
+import { contextOf } from './context';
 import { UiProblem } from './problem';
 import { chargeDates, FREQUENCIES } from './recurring';
 import { today } from './shopping-list';
-import { Place } from './spaces.api';
+import { Place, SpaceKind } from './spaces.api';
 import { parsePrice, PRICE_PATTERN, toPrice } from './units';
 
 const MESSAGES: Record<string, string> = {
@@ -43,7 +44,7 @@ export type NewExpense = ExpenseKind;
             formControlName="concept"
             maxlength="120"
             autocomplete="off"
-            [placeholder]="repeats() ? 'Wifi' : extra() ? 'Cena fuera' : 'Fontanero'"
+            [placeholder]="example()"
             [attr.aria-invalid]="!!errorFor('concept')"
             aria-describedby="err-expense-concept"
           />
@@ -95,7 +96,7 @@ export type NewExpense = ExpenseKind;
         @if (!repeats()) {
           <label class="check field-wide">
             <input type="checkbox" formControlName="extra" />
-            <span>Es un capricho o un extra, como comer fuera</span>
+            <span>{{ words().isExtra }}</span>
           </label>
         }
       </div>
@@ -128,6 +129,7 @@ export type NewExpense = ExpenseKind;
   `,
 })
 export class ExpenseForm {
+  readonly kind = input.required<SpaceKind>();
   readonly places = input.required<Place[]>();
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
@@ -156,6 +158,11 @@ export class ExpenseForm {
   protected readonly repeats = computed(() => this.everyMonths() !== ONCE);
   protected readonly extra = toSignal(this.form.controls.extra.valueChanges, {
     initialValue: false,
+  });
+  protected readonly words = computed(() => contextOf(this.kind()).budget);
+  protected readonly example = computed(() => {
+    const { fixedExample, extraExample, otherExample } = this.words();
+    return this.repeats() ? fixedExample : this.extra() ? extraExample : otherExample;
   });
   protected readonly dateLabel = computed(() =>
     this.editing() ? 'Próximo cobro' : this.repeats() ? 'Primer cobro' : 'Fecha',

@@ -798,6 +798,45 @@ class AlmacenApiTest {
     }
 
     @Test
+    void aBusinessHasItsOwnLists() throws Exception {
+        addToList("{\"name\": \"Harina\"}");
+        addToList("{\"name\": \"Delantal\", \"list\": \"CLOTHES\"}");
+        addToList("{\"name\": \"Mesa\", \"list\": \"FURNITURE\"}");
+        as("ana", json(put(space), "{\"name\": \"Panadería\", \"kind\": \"BUSINESS\"}"))
+                .andExpect(status().isOk());
+
+        // Lo que ya estaba apuntado pasa a la lista que hace su papel.
+        assertLists("STOCK", "CLEANING", "EQUIPMENT");
+        // Quien no la dice, o dice una de casa, también acierta.
+        addToList("{\"name\": \"Levadura\"}");
+        String tray = addToList("{\"name\": \"Bandeja\", \"list\": \"KITCHENWARE\"}");
+        assertLists("STOCK", "CLEANING", "EQUIPMENT", "STOCK", "EQUIPMENT");
+        as("ana", get(purchase(tray, "{\"quantity\": 1}")))
+                .andExpect(jsonPath("$.category").value("Equipos"));
+
+        // Lo que escasea se repone desde la lista de su categoría.
+        createItem("{\"name\": \"Folios\", \"category\": \"papelería\", \"quantity\": 1, \"minQuantity\": 2}");
+        createItem("{\"name\": \"Azúcar\", \"category\": \"Obrador\", \"quantity\": 1, \"minQuantity\": 2}");
+        assertLists("STOCK", "CLEANING", "EQUIPMENT", "STOCK", "OFFICE", "STOCK");
+
+        as("ana", json(put(space), "{\"name\": \"Mi casa\", \"kind\": \"HOME\"}"))
+                .andExpect(status().isOk());
+        assertLists("GROCERIES", "GROCERIES", "OTHER", "GROCERIES", "OTHER", "GROCERIES");
+    }
+
+    @Test
+    void theStockIsWorthWhatItsItemsCost() throws Exception {
+        as("ana", get(space + "/facets")).andExpect(jsonPath("$.stockValue").value(0.0));
+        createItem(DRILL);
+        createItem("{\"name\": \"Harina\", \"quantity\": 1500, \"unit\": \"GRAM\", \"price\": 1.25}");
+        createItem("{\"name\": \"Cajas\", \"quantity\": 4}");
+        createItem("{\"name\": \"Bolsas\", \"quantity\": 0}");
+        as("ana", get(space + "/facets"))
+                .andExpect(jsonPath("$.stockValue").value(271.58))
+                .andExpect(jsonPath("$.unpricedCount").value(1));
+    }
+
+    @Test
     void whatRunsLowGoesToTheListByItselfOnlyOnce() throws Exception {
         String item = createItem("{\"name\": \"Pilas\", \"quantity\": 5, \"minQuantity\": 3}");
         as("ana", get(space + "/shopping")).andExpect(jsonPath("$", hasSize(0)));
@@ -1307,6 +1346,11 @@ class AlmacenApiTest {
         java.util.List<String> found =
                 JsonPath.read(body(as("ana", request).andExpect(status().isOk())), "$.items[*].name");
         assertThat(found).as(query).containsExactly(names);
+    }
+
+    /** Las listas de lo apuntado, de lo más antiguo a lo más nuevo. */
+    private void assertLists(String... lists) throws Exception {
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$[*].list", contains(lists)));
     }
 
     private String createSpace(String person, String name) throws Exception {

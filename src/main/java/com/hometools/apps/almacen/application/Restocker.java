@@ -8,8 +8,10 @@ import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.domain.model.ShoppingList;
+import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
+import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.time.Clock;
 import java.util.UUID;
 
@@ -21,11 +23,13 @@ class Restocker {
 
     private final ShoppingRepository shopping;
     private final PurchaseRepository purchases;
+    private final SpaceRepository spaces;
     private final Clock clock;
 
-    Restocker(ShoppingRepository shopping, PurchaseRepository purchases, Clock clock) {
+    Restocker(ShoppingRepository shopping, PurchaseRepository purchases, SpaceRepository spaces, Clock clock) {
         this.shopping = shopping;
         this.purchases = purchases;
+        this.spaces = spaces;
         this.clock = clock;
     }
 
@@ -60,6 +64,7 @@ class Restocker {
         if (listed || pending.size() >= ShoppingEntry.MAX_PER_SPACE) {
             return;
         }
+        Space space = spaces.findById(item.spaceId()).orElseThrow();
         ShoppingDetails details = new ShoppingDetails(
                 d.name(),
                 d.category(),
@@ -70,7 +75,7 @@ class Restocker {
                 Priority.NORMAL,
                 null,
                 false,
-                ShoppingList.GROCERIES,
+                ShoppingList.toRestock(d.category(), space.kind()),
                 null);
         shopping.save(ShoppingEntry.create(item.spaceId(), item.id(), details, true, clock.instant()));
     }

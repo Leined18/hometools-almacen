@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { contextOf } from './context';
 import { Icon } from './icon';
 import { SpaceScene } from './space-scene';
 import { Space } from './spaces.api';
@@ -23,7 +24,7 @@ import { SpacesStore } from './spaces.store';
             <span class="text">
               <strong>{{ space.name }}</strong>
               <small>
-                {{ space.kind === 'HOME' ? 'Casa' : 'Empresa' }} ·
+                {{ contextOf(space.kind).name }} ·
                 {{ space.role === 'OWNER' ? 'Propietario' : 'Miembro' }}
               </small>
             </span>
@@ -163,6 +164,7 @@ import { SpacesStore } from './spaces.store';
 })
 export class SpaceGallery {
   protected readonly store = inject(SpacesStore);
+  protected readonly contextOf = contextOf;
   /** Ya se ha elegido uno. */
   readonly chosen = output<void>();
   readonly remove = output<Space>();

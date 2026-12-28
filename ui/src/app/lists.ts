@@ -16,8 +16,7 @@ export interface ListInfo {
   categories: readonly string[];
 }
 
-/** Las listas de compras y sus clases (ADR-0011). El orden es el de la pantalla. */
-export const LISTS: readonly ListInfo[] = [
+const HOME_LISTS: readonly ListInfo[] = [
   {
     id: 'GROCERIES',
     name: 'Comida y hogar',
@@ -81,16 +80,67 @@ export const LISTS: readonly ListInfo[] = [
   },
 ];
 
-export const listInfo = (id: ShoppingList): ListInfo => LISTS.find((list) => list.id === id)!;
+/** Los nombres de las clases de oficina, limpieza y equipos están también en `ShoppingList.java`, que repone con ellos. */
+const BUSINESS_LISTS: readonly ListInfo[] = [
+  {
+    id: 'STOCK',
+    name: 'Mercancía',
+    icon: 'parcel',
+    example: 'Cajas de cartón',
+    detail: 'Referencia o formato',
+    detailExample: 'Ref. 1042, pack de 25',
+    categories: ['Productos', 'Materias primas', 'Envases y embalaje'],
+  },
+  {
+    id: 'OFFICE',
+    name: 'Oficina',
+    icon: 'folder',
+    example: 'Folios A4',
+    detail: 'Marca o modelo',
+    detailExample: '80 g, paquete de 500',
+    categories: ['Papelería', 'Tinta y tóner', 'Impresos y etiquetas', 'Cafetería'],
+  },
+  {
+    id: 'CLEANING',
+    name: 'Limpieza y seguridad',
+    icon: 'drop',
+    example: 'Guantes de nitrilo',
+    detail: 'Talla o formato',
+    detailExample: 'Talla M, caja de 100',
+    categories: ['Limpieza', 'Higiene', 'Ropa de trabajo', 'Protección', 'Botiquín'],
+  },
+  {
+    id: 'EQUIPMENT',
+    name: 'Equipos y herramientas',
+    icon: 'tool',
+    example: 'Lector de códigos',
+    detail: 'Modelo o medidas',
+    detailExample: 'Inalámbrico, USB',
+    categories: ['Herramientas', 'Maquinaria', 'Informática', 'Mobiliario', 'Recambios'],
+  },
+  {
+    id: 'OTHER',
+    name: 'Otros',
+    icon: 'gift',
+    example: 'Tarjetas de visita',
+    detail: 'Modelo o detalle',
+    detailExample: '500 unidades, mate',
+    categories: ['Publicidad', 'Regalos a clientes', 'Eventos', 'Viajes'],
+  },
+];
 
-/** Un negocio no empieza con las clases de una casa. */
-export function suggested(list: ShoppingList, kind: SpaceKind): readonly string[] {
-  return list === 'GROCERIES' && kind === 'BUSINESS' ? [] : listInfo(list).categories;
+/** Las listas de compras y sus clases (ADR-0011 y ADR-0012). El orden es el de la pantalla: la primera es la habitual. */
+export const listsFor = (kind: SpaceKind): readonly ListInfo[] =>
+  kind === 'HOME' ? HOME_LISTS : BUSINESS_LISTS;
+
+export function listInfo(id: ShoppingList, kind: SpaceKind): ListInfo {
+  const lists = listsFor(kind);
+  return lists.find((list) => list.id === id) ?? lists[0];
 }
 
 /**
- * Las clases de una lista: las propuestas y las que ya se usan en ella. En la de comida y hogar también las del almacén,
- * menos las que son de otra lista.
+ * Las clases de una lista: las propuestas y las que ya se usan en ella. En la primera también las del almacén, menos las
+ * que son de otra lista.
  */
 export function classesOf(
   list: ShoppingList,
@@ -99,15 +149,16 @@ export function classesOf(
   stocked: readonly string[] = [],
 ): string[] {
   const has = (names: readonly string[], name: string) => names.some((n) => sameText(n, name));
-  const names = [...suggested(list, kind)];
+  const lists = listsFor(kind);
+  const names = [...listInfo(list, kind).categories];
   const add = (name: string | null) => {
     if (name && !has(names, name)) {
       names.push(name);
     }
   };
   entries.filter((entry) => entry.list === list).forEach((entry) => add(entry.category));
-  if (list === 'GROCERIES') {
-    const others = LISTS.filter((other) => other.id !== list).flatMap((other) => other.categories);
+  if (list === lists[0].id) {
+    const others = lists.slice(1).flatMap((other) => other.categories);
     stocked.filter((name) => !has(others, name)).forEach(add);
   }
   return names;

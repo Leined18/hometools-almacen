@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ItemForm } from './item-form';
-import { Item, ItemInput } from './items.api';
+import { Item, ItemInput, NO_FACETS } from './items.api';
 
 const FIELD = { id: 'f1', name: 'Garantía', type: 'DATE' as const };
 
@@ -10,12 +10,8 @@ describe('ItemForm', () => {
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(ItemForm);
-    fixture.componentRef.setInput('facets', {
-      categories: [],
-      locations: [],
-      lowCount: 0,
-      expiringCount: 0,
-    });
+    fixture.componentRef.setInput('facets', NO_FACETS);
+    fixture.componentRef.setInput('kind', 'HOME');
     fixture.componentRef.setInput('fields', [FIELD]);
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));

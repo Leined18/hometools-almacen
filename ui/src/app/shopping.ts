@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -13,8 +14,8 @@ import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap }
 import { BudgetApi, MonthBudget } from './budget.api';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
-import { Facets, ItemsApi } from './items.api';
-import { classesOf, listInfo, LISTS } from './lists';
+import { ItemsApi, NO_FACETS } from './items.api';
+import { classesOf, listInfo, listsFor } from './lists';
 import { pictogramFor, sameText } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { PurchaseForm } from './purchase-form';
@@ -37,9 +38,7 @@ import {
 import { Space } from './spaces.api';
 import { formatQuantity } from './units';
 
-const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
-const ALL: ShoppingFilter = {
-  list: 'GROCERIES',
+const ALL: Omit<ShoppingFilter, 'list'> = {
   later: false,
   location: null,
   category: '',
@@ -70,6 +69,7 @@ export class Shopping {
 
   private readonly spaceId = computed(() => this.space().id);
   private readonly refresh = signal(0);
+  protected readonly usual = computed(() => listsFor(this.space().kind)[0].id);
 
   protected readonly noPlace = NO_PLACE;
   protected readonly today = today();
@@ -78,7 +78,7 @@ export class Shopping {
   protected readonly entries = signal<ShoppingEntry[] | null>(null);
   protected readonly facets = signal(NO_FACETS);
   /** En qué lista está lo que se edita: puede cambiar antes de guardar. */
-  protected readonly formList = signal<ShoppingList>('GROCERIES');
+  protected readonly formList = linkedSignal<ShoppingList>(() => this.usual());
   protected readonly toPick = computed(() =>
     classesOf(this.formList(), this.space().kind, this.entries() ?? [], this.facets().categories),
   );
@@ -90,7 +90,11 @@ export class Shopping {
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly announcement = signal('');
-  protected readonly filter = signal(ALL);
+  /** Empieza en la primera lista de su clase de espacio. */
+  protected readonly filter = linkedSignal<ShoppingFilter>(() => ({
+    ...ALL,
+    list: this.usual(),
+  }));
 
   protected readonly shown = computed(() => filterEntries(this.entries() ?? [], this.filter()));
   protected readonly groups = computed(() => groupEntries(this.shown(), this.filter().order));
@@ -117,9 +121,9 @@ export class Shopping {
       count: here.filter((entry) => sameText(entry.category ?? '', name)).length,
     }));
   });
-  protected readonly info = computed(() => listInfo(this.filter().list));
+  protected readonly info = computed(() => listInfo(this.filter().list, this.space().kind));
   protected readonly lists = computed(() =>
-    LISTS.map((list) => {
+    listsFor(this.space().kind).map((list) => {
       const entries = (this.entries() ?? []).filter((entry) => entry.list === list.id);
       const later = entries.filter((entry) => entry.later).length;
       return { ...list, now: entries.length - later, later };
@@ -268,7 +272,7 @@ export class Shopping {
     this.editing.set(this.selected() !== null);
     this.addProblem.set(null);
     this.dialogProblem.set(null);
-    this.formList.set(entry.list ?? 'GROCERIES');
+    this.formList.set(entry.list ?? this.usual());
     this.form().load(entry);
     this.formDialog().open();
   }
@@ -299,7 +303,7 @@ export class Shopping {
       return null;
     }
     const future = entry.later ? ', en compras futuras' : '';
-    return `«${entry.name}» ya está en ${listInfo(entry.list).name}${future}.`;
+    return `«${entry.name}» ya está en ${listInfo(entry.list, this.space().kind).name}${future}.`;
   }
 
   private inUse(value: (entry: ShoppingEntry) => string | null): string[] {

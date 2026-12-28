@@ -29,13 +29,16 @@
 .lists button:hover {
   transform: translateY(-3px);
 }
-.lists [data-list='CLOTHES'] {
+.lists [data-list='CLOTHES'],
+.lists [data-list='CLEANING'] {
   --tone: #ff9bc4;
 }
-.lists [data-list='KITCHENWARE'] {
+.lists [data-list='KITCHENWARE'],
+.lists [data-list='OFFICE'] {
   --tone: #ffd27a;
 }
-.lists [data-list='FURNITURE'] {
+.lists [data-list='FURNITURE'],
+.lists [data-list='EQUIPMENT'] {
   --tone: #a5ebb4;
 }
 .lists [data-list='OTHER'] {

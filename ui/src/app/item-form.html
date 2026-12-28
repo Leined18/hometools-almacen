@@ -9,7 +9,7 @@
         formControlName="name"
         maxlength="120"
         autocomplete="off"
-        placeholder="Ej.: Taladro"
+        [placeholder]="'Ej.: ' + context().itemExample"
         [attr.aria-invalid]="!!errorFor('name')"
         aria-describedby="err-name"
       />
@@ -21,7 +21,7 @@
         <input
           formControlName="category"
           maxlength="80"
-          placeholder="Ej.: Herramientas"
+          [placeholder]="'Ej.: ' + context().categoryExample"
           [attr.aria-invalid]="!!errorFor('category')"
           aria-describedby="err-category"
         />
@@ -39,17 +39,13 @@
         <input
           formControlName="location"
           maxlength="120"
-          placeholder="Ej.: Garaje, estantería 2"
+          [placeholder]="'Ej.: ' + context().placeExample"
           [attr.aria-invalid]="!!errorFor('location')"
           aria-describedby="err-location"
         />
         <small id="err-location" class="field-error">{{ errorFor('location') }}</small>
       </label>
-      <ht-quick-picks
-        label="Lugares"
-        [control]="form.controls.location"
-        [values]="facets().locations"
-      />
+      <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
     </div>
     <div class="field">
       <span id="item-quantity">Cantidad <abbr title="obligatorio">*</abbr></span>

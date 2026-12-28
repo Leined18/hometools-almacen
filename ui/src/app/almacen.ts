@@ -9,6 +9,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, of, switchMap } from 'rxjs';
 import { Budget } from './budget';
+import { contextOf } from './context';
 import { initialHash, itemIdFromHash } from './deep-link';
 import { Cover } from './cover';
 import { Dialog } from './dialog';
@@ -70,11 +71,11 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
         <ht-received-invitations (accepted)="store.put($event)" />
         @if (store.current(); as space) {
           <section class="hero" aria-labelledby="space-name">
-            <ht-cover class="hero-scene" />
+            <ht-cover class="hero-scene" [kind]="space.kind" />
             <div class="hero-text">
               <h2 id="space-name">{{ space.name }}</h2>
               <p>
-                {{ space.kind === 'HOME' ? 'Casa' : 'Empresa' }} ·
+                {{ contextOf(space.kind).name }} ·
                 {{ space.role === 'OWNER' ? 'Eres propietario' : 'Eres miembro' }}
               </p>
             </div>
@@ -90,7 +91,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
           </section>
 
           <nav class="views" aria-label="Secciones del almacén">
-            @for (option of views; track option.id) {
+            @for (option of views(); track option.id) {
               <button
                 type="button"
                 class="view"
@@ -105,8 +106,8 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
             }
           </nav>
 
-          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. Tampoco si cambian los lugares o las categorías. -->
-          @for (key of [space.id + contentVersion()]; track key) {
+          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. Tampoco si cambian los lugares, las categorías o la clase de espacio. -->
+          @for (key of [space.id + space.kind + contentVersion()]; track key) {
             @switch (view()) {
               @case ('items') {
                 <ht-inventory
@@ -177,13 +178,13 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
           </ht-dialog>
         } @else {
           <section class="start" aria-labelledby="start-title">
-            <ht-cover class="start-scene" />
+            <ht-cover class="start-scene" [kind]="start.kind()" />
             <h2 id="start-title">¿Qué almacén quieres ordenar?</h2>
             <p>
               Un espacio es el almacén de una casa o de una empresa. Solo lo ven las personas que
               invites.
             </p>
-            <ht-space-start />
+            <ht-space-start #start />
           </section>
         }
         <!-- Fuera del espacio: al eliminar el último, el aviso sigue ahí. -->
@@ -216,12 +217,15 @@ export class Almacen {
   protected readonly fields = signal<CustomField[]>([]);
   protected readonly linked = signal<Item | null>(null);
   protected readonly linkError = signal(false);
-  protected readonly views: { id: View; name: string; more?: string; icon: IconName }[] = [
-    { id: 'items', name: 'Objetos', icon: 'box' },
-    { id: 'shopping', name: 'Listas', more: ' de compras', icon: 'basket' },
-    { id: 'purchases', name: 'Comprado', icon: 'receipt' },
-    { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
-  ];
+  protected readonly contextOf = contextOf;
+  protected readonly views = computed<{ id: View; name: string; more?: string; icon: IconName }[]>(
+    () => [
+      { id: 'items', name: contextOf(this.store.current()!.kind).items, icon: 'box' },
+      { id: 'shopping', name: 'Listas', more: ' de compras', icon: 'basket' },
+      { id: 'purchases', name: 'Comprado', icon: 'receipt' },
+      { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
+    ],
+  );
   protected readonly view = signal<View>('items');
   protected readonly contentVersion = signal(0);
   protected readonly settingsOpen = signal(false);

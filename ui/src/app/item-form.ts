@@ -18,11 +18,12 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { asKnown } from './categories';
+import { asKnown, placesToPick } from './categories';
+import { contextOf } from './context';
 import { Expiry, Facets, Item, ItemInput } from './items.api';
 import { UiProblem } from './problem';
 import { QuickPicks } from './quick-picks';
-import { CustomField } from './spaces.api';
+import { CustomField, SpaceKind } from './spaces.api';
 import {
   INPUT_UNIT_KEYS,
   INPUT_UNITS,
@@ -75,6 +76,7 @@ type ExpiryRow = FormGroup<{ expiresOn: FormControl<string>; amount: FormControl
 export class ItemForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
+  readonly kind = input.required<SpaceKind>();
   readonly facets = input.required<Facets>();
   /** Las que se ofrecen para elegir con un toque. */
   readonly categories = input<string[]>([]);
@@ -82,6 +84,8 @@ export class ItemForm {
   readonly submitted = output<ItemInput>();
   readonly cancelled = output<void>();
 
+  protected readonly context = computed(() => contextOf(this.kind()));
+  protected readonly places = computed(() => placesToPick(this.facets().locations, this.kind()));
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly attempted = signal(false);
   /** Los campos propios con los que se abrió: si cambian por detrás, el formulario no se descuadra. */

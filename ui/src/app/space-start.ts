@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { contextOf } from './context';
 import { toUiProblem, UiProblem } from './problem';
 import { SessionService } from './session.service';
 import { SpaceKind, SpacesApi } from './spaces.api';
@@ -37,7 +46,7 @@ import { SpacesStore } from './spaces.store';
       @if (mode() === 'create') {
         <label class="field">
           <span>Nombre del espacio</span>
-          <input formControlName="name" maxlength="80" placeholder="Ej.: Mi casa" />
+          <input formControlName="name" maxlength="80" [placeholder]="'Ej.: ' + example()" />
         </label>
         <fieldset class="choices">
           <legend>¿Para quién es?</legend>
@@ -84,6 +93,12 @@ export class SpaceStart {
     code: [''],
     memberName: [displayName(inject(SessionService).user()?.name)],
   });
+
+  /** Para quién es, mientras se elige. */
+  readonly kind = toSignal(this.form.controls.kind.valueChanges, {
+    initialValue: 'HOME' as SpaceKind,
+  });
+  protected readonly example = computed(() => contextOf(this.kind()).spaceExample);
 
   show(mode: 'create' | 'join'): void {
     this.mode.set(mode);

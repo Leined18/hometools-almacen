@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +13,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, debounceTime, map, of, Subject, switchMap } from 'rxjs';
 import { categoriesToPick, groupByCategory } from './categories';
+import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { expiryLabel, isExpiring } from './expiry';
 import { Icon } from './icon';
@@ -19,13 +21,13 @@ import { ItemDetail } from './item-detail';
 import { ItemArt } from './item-art';
 import { ItemPhoto } from './item-photo';
 import { ItemForm } from './item-form';
-import { Facets, Item, ItemInput, ItemQuery, ItemsApi, PageOf } from './items.api';
+import { Item, ItemInput, ItemQuery, ItemsApi, NO_FACETS, PageOf } from './items.api';
 import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { ReceiptScan } from './receipt-scan';
 import { ShoppingApi } from './shopping.api';
 import { CustomField, Space } from './spaces.api';
-import { formatQuantity } from './units';
+import { costOf, formatQuantity } from './units';
 
 const EMPTY_QUERY: ItemQuery = {
   q: '',
@@ -40,15 +42,15 @@ const EMPTY_QUERY: ItemQuery = {
 
 /** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */
 const NO_PLACE = ' ';
-const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
 
 /** Los objetos de un espacio: buscar, filtrar, sumar o restar unidades, y alta, edición y borrado. */
 @Component({
   selector: 'ht-inventory',
-  imports: [Dialog, Icon, ItemArt, ItemDetail, ItemForm, ItemPhoto, ReceiptScan],
+  imports: [CurrencyPipe, Dialog, Icon, ItemArt, ItemDetail, ItemForm, ItemPhoto, ReceiptScan],
   templateUrl: './inventory.html',
   styleUrl: './inventory.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.business]': "space().kind === 'BUSINESS'" },
 })
 export class Inventory {
   readonly space = input.required<Space>();
@@ -70,6 +72,7 @@ export class Inventory {
 
   protected readonly query = signal(EMPTY_QUERY);
   protected readonly facets = signal(NO_FACETS);
+  protected readonly context = computed(() => contextOf(this.space().kind));
   protected readonly categories = computed(() =>
     categoriesToPick(this.facets().categories, this.space().kind),
   );
@@ -202,6 +205,8 @@ export class Inventory {
           ...f,
           lowCount: f.lowCount + Number(saved.low) - Number(item.low),
           expiringCount: f.expiringCount + Number(isExpiring(saved)) - Number(isExpiring(item)),
+          stockValue: f.stockValue + worth(saved) - worth(item),
+          unpricedCount: f.unpricedCount + Number(isUnpriced(saved)) - Number(isUnpriced(item)),
         }));
       },
       error: (err) => {
@@ -272,3 +277,8 @@ export class Inventory {
     this.dialogProblem.set(toUiProblem(error));
   }
 }
+
+/** Lo que vale lo que hay de un objeto. */
+const worth = (item: Item): number => costOf(item.price, item.quantity, item.unit) ?? 0;
+
+const isUnpriced = (item: Item): boolean => item.price === null && item.quantity > 0;

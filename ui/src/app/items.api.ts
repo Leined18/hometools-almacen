@@ -73,7 +73,19 @@ export interface Facets {
   locations: string[];
   lowCount: number;
   expiringCount: number;
+  /** Lo que vale lo que hay, sin lo que no tiene precio. */
+  stockValue: number;
+  unpricedCount: number;
 }
+
+export const NO_FACETS: Facets = {
+  categories: [],
+  locations: [],
+  lowCount: 0,
+  expiringCount: 0,
+  stockValue: 0,
+  unpricedCount: 0,
+};
 
 /** Cliente de la API del inventario. Rutas relativas: funciona sola y detrás del gateway. */
 @Injectable({ providedIn: 'root' })

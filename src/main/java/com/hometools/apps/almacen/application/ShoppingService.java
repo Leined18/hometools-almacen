@@ -11,6 +11,7 @@ import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.domain.model.SpaceKind;
 import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
@@ -67,7 +68,7 @@ public class ShoppingService {
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.places = new PlaceDirectory(places, spaces);
-        this.restocker = new Restocker(shopping, purchases, clock);
+        this.restocker = new Restocker(shopping, purchases, spaces, clock);
         this.clock = clock;
         this.zone = zone;
     }
@@ -79,10 +80,10 @@ public class ShoppingService {
 
     @Transactional
     public ShoppingEntry add(UUID spaceId, NewShoppingEntry request, String userId) {
-        access.requireMember(spaceId, userId);
+        SpaceKind kind = access.requireMember(spaceId, userId).space().kind();
         spaces.lock(spaceId);
         Item known = items.findByName(spaceId, request.name()).orElse(null);
-        ShoppingDetails details = request.completedWith(known);
+        ShoppingDetails details = request.completedWith(known).listedFor(kind);
         List<ShoppingEntry> pending = shopping.findBySpace(spaceId);
         if (pending.size() >= ShoppingEntry.MAX_PER_SPACE) {
             throw new ConflictException(
@@ -98,8 +99,11 @@ public class ShoppingService {
     /** @param expectedVersion versión que la persona tenía abierta; {@code null} para no comprobarla */
     @Transactional
     public ShoppingEntry update(UUID id, ShoppingDetails details, Long expectedVersion, String userId) {
-        ShoppingEntry entry =
-                shopping.findById(id).filter(e -> isMember(e, userId)).orElseThrow(ShoppingService::notFound);
+        ShoppingEntry entry = shopping.findById(id).orElseThrow(ShoppingService::notFound);
+        SpaceKind kind = spaces.findMembership(entry.spaceId(), userId)
+                .orElseThrow(ShoppingService::notFound)
+                .space()
+                .kind();
         if (expectedVersion != null && expectedVersion != entry.version()) {
             throw new StaleVersionException();
         }
@@ -113,7 +117,8 @@ public class ShoppingService {
         Item known = entry.isNamed(details.name())
                 ? itemOf(entry).orElse(null)
                 : items.findByName(spaceId, details.name()).orElse(null);
-        ShoppingEntry saved = shopping.save(entry.edited(idOf(known), resolved(spaceId, details, known)));
+        ShoppingEntry saved =
+                shopping.save(entry.edited(idOf(known), resolved(spaceId, details.listedFor(kind), known)));
         AUDIT.info("shopping.updated id={} space={} by={}", id, spaceId, userId);
         return saved;
     }

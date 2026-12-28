@@ -22,6 +22,7 @@ import {
   RecurringExpense,
   RecurringExpenseInput,
 } from './budget.api';
+import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { ExpenseForm, NewExpense } from './expense-form';
 import { Icon } from './icon';
@@ -71,6 +72,7 @@ export class Budget {
   protected readonly abs = Math.abs;
   protected readonly pictogram = pictogramFor;
   protected readonly frequency = frequencyLabel;
+  protected readonly words = computed(() => contextOf(this.space().kind).budget);
   protected readonly owner = computed(() => this.space().role === 'OWNER');
   protected readonly data = signal<MonthBudget | null>(null);
   protected readonly expenses = signal<Expense[]>([]);

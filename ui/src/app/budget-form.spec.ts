@@ -8,6 +8,7 @@ describe('BudgetForm', () => {
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(BudgetForm);
+    fixture.componentRef.setInput('kind', 'HOME');
     fixture.componentRef.setInput('places', [
       { id: 'k', name: 'Cocina' },
       { id: 'b', name: 'Baño' },

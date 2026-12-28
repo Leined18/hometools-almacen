@@ -46,8 +46,8 @@ class ApplicationConfig {
     }
 
     @Bean
-    SpaceService spaceService(SpaceRepository spaces, Clock clock) {
-        return new SpaceService(spaces, clock);
+    SpaceService spaceService(SpaceRepository spaces, ShoppingRepository shopping, Clock clock) {
+        return new SpaceService(spaces, shopping, clock);
     }
 
     @Bean

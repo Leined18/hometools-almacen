@@ -6,6 +6,7 @@ import com.hometools.apps.almacen.domain.model.MemberRole;
 import com.hometools.apps.almacen.domain.model.Membership;
 import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
+import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,11 +30,13 @@ public class SpaceService {
     private static final Logger AUDIT = LoggerFactory.getLogger("audit");
 
     private final SpaceRepository spaces;
+    private final ShoppingRepository shopping;
     private final SpaceAccess access;
     private final Clock clock;
 
-    public SpaceService(SpaceRepository spaces, Clock clock) {
+    public SpaceService(SpaceRepository spaces, ShoppingRepository shopping, Clock clock) {
         this.spaces = spaces;
+        this.shopping = shopping;
         this.access = new SpaceAccess(spaces);
         this.clock = clock;
     }
@@ -53,11 +56,16 @@ public class SpaceService {
         return new Membership(space, owner);
     }
 
+    /** Si pasa de casa a empresa, o al revés, lo que hay por comprar pasa a las listas que le tocan. */
     @Transactional
     public Membership edit(UUID spaceId, String name, SpaceKind kind, String userId) {
         Membership current = access.requireOwner(spaceId, userId);
         Space edited = current.space().edited(name, kind);
         spaces.save(edited);
+        if (kind != current.space().kind()) {
+            spaces.lock(spaceId);
+            shopping.findBySpace(spaceId).forEach(entry -> shopping.save(entry.listedFor(kind)));
+        }
         AUDIT.info("space.updated id={} by={}", spaceId, userId);
         return new Membership(edited, current.member());
     }

@@ -6,7 +6,17 @@ import { MeasureUnit } from './units';
 
 export type Priority = 'HIGH' | 'NORMAL' | 'LOW';
 
-export type ShoppingList = 'GROCERIES' | 'CLOTHES' | 'KITCHENWARE' | 'FURNITURE' | 'OTHER';
+/** Las de casa, las de empresa y la que es de las dos (ver lists.ts). */
+export type ShoppingList =
+  | 'GROCERIES'
+  | 'CLOTHES'
+  | 'KITCHENWARE'
+  | 'FURNITURE'
+  | 'STOCK'
+  | 'OFFICE'
+  | 'CLEANING'
+  | 'EQUIPMENT'
+  | 'OTHER';
 
 export interface ShoppingInput {
   name: string;

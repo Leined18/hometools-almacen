@@ -66,7 +66,7 @@ class ItemController {
     }
 
     @GetMapping("/spaces/{spaceId}/facets")
-    @Operation(summary = "Categorías en uso, lugares, y cuántos objetos están por agotarse o por caducar")
+    @Operation(summary = "Categorías en uso, lugares, avisos y lo que vale lo que hay")
     ItemFacets facets(@PathVariable UUID spaceId, @AuthenticationPrincipal Jwt jwt) {
         return service.facets(spaceId, jwt.getSubject());
     }

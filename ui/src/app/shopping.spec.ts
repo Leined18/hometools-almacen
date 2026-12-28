@@ -83,6 +83,19 @@ describe('Shopping', () => {
     });
   });
 
+  it('opens a business in its own lists', () => {
+    fixture.componentRef.setInput('space', { id: 's1', name: 'Taller', kind: 'BUSINESS' } as Space);
+    fixture.detectChanges();
+    const lists = page().querySelector('.lists')!.textContent!;
+    expect(lists).toContain('Mercancía');
+    expect(lists).not.toContain('Comida');
+    quickAdd('Cajas');
+    const request = http.expectOne(
+      (r) => r.method === 'POST' && r.url === 'api/v1/spaces/s1/shopping',
+    );
+    expect(request.request.body.list).toBe('STOCK');
+  });
+
   it('says in which list something already is', () => {
     quickAdd('sofa');
     http
