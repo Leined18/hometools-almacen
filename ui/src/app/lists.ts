@@ -16,15 +16,42 @@ export interface ListInfo {
   categories: readonly string[];
 }
 
+/** Las clases de limpieza están también en `ShoppingList.java`, que repone con ellas. */
 const HOME_LISTS: readonly ListInfo[] = [
   {
     id: 'GROCERIES',
-    name: 'Comida y hogar',
+    name: 'Comida y utensilios',
     icon: 'basket',
     example: 'Leche',
     detail: 'Marca o detalle',
     detailExample: 'Sin lactosa',
-    categories: ['Comida', 'Limpieza', 'Higiene personal'],
+    categories: [
+      'Comida',
+      'Utensilios de cocina',
+      'Sartenes y ollas',
+      'Cuchillos',
+      'Vajilla',
+      'Vasos y copas',
+      'Cubiertos',
+      'Para guardar',
+      'Electrodomésticos',
+    ],
+  },
+  {
+    id: 'CLEANING',
+    name: 'Limpieza y hogar',
+    icon: 'drop',
+    example: 'Detergente',
+    detail: 'Marca o formato',
+    detailExample: 'Para ropa de color, 3 litros',
+    categories: [
+      'Limpieza',
+      'Higiene personal',
+      'Lavandería',
+      'Papel y bolsas',
+      'Botiquín',
+      'Para el hogar',
+    ],
   },
   {
     id: 'CLOTHES',
@@ -41,23 +68,6 @@ const HOME_LISTS: readonly ListInfo[] = [
       'Ropa interior',
       'Deporte',
       'Complementos',
-    ],
-  },
-  {
-    id: 'KITCHENWARE',
-    name: 'Utensilios de cocina',
-    icon: 'pot',
-    example: 'Sartén',
-    detail: 'Tamaño o material',
-    detailExample: '28 cm, acero',
-    categories: [
-      'Sartenes y ollas',
-      'Cuchillos',
-      'Vajilla',
-      'Vasos y copas',
-      'Cubiertos',
-      'Para guardar',
-      'Electrodomésticos',
     ],
   },
   {

@@ -8,19 +8,29 @@ import java.util.stream.Stream;
  * cada una las pone la interfaz ({@code lists.ts}).
  */
 public enum ShoppingList {
-    /** De casa: comida, limpieza e higiene. La que rellena sola lo que escasea y la que usa Cocina. */
+    /** De casa: comida y utensilios de cocina. La que rellena sola lo que escasea y la que usa Cocina. */
     GROCERIES(null),
     CLOTHES("Ropa"),
+    /** Ya no se ofrece: su papel lo hace {@link #GROCERIES} (ADR-0013). */
     KITCHENWARE("Utensilios de cocina"),
     FURNITURE("Muebles"),
 
     /** De empresa: lo que se vende o se transforma. */
     STOCK(null),
     OFFICE("Oficina", "Papelería", "Tinta y tóner", "Impresos y etiquetas", "Cafetería"),
-    CLEANING("Limpieza", "Higiene", "Ropa de trabajo", "Protección", "Botiquín"),
     EQUIPMENT("Equipos", "Herramientas", "Maquinaria", "Informática", "Mobiliario", "Recambios"),
 
-    /** De los dos. */
+    /** De los dos: limpieza y hogar en una casa, limpieza y seguridad en una empresa. */
+    CLEANING(
+            "Limpieza",
+            "Higiene personal",
+            "Lavandería",
+            "Papel y bolsas",
+            "Para el hogar",
+            "Higiene",
+            "Ropa de trabajo",
+            "Protección",
+            "Botiquín"),
     OTHER(null);
 
     private final String stockCategory;
@@ -43,7 +53,7 @@ public enum ShoppingList {
     public ShoppingList in(SpaceKind kind) {
         return kind == SpaceKind.HOME
                 ? switch (this) {
-                    case STOCK, CLEANING -> GROCERIES;
+                    case STOCK, KITCHENWARE -> GROCERIES;
                     case OFFICE, EQUIPMENT -> OTHER;
                     default -> this;
                 }
@@ -55,15 +65,16 @@ public enum ShoppingList {
                 };
     }
 
-    /** A cuál va lo que escasea: en una casa, a la de siempre; en una empresa, a la de su categoría. */
+    /** A cuál va lo que escasea: a la de su categoría o, si no es de ninguna, a la habitual. */
     public static ShoppingList toRestock(String category, SpaceKind kind) {
-        if (kind == SpaceKind.HOME || category == null) {
-            return GROCERIES.in(kind);
+        ShoppingList usual = GROCERIES.in(kind);
+        if (category == null) {
+            return usual;
         }
         String wanted = SearchText.fold(category).strip();
-        return Stream.of(OFFICE, CLEANING, EQUIPMENT)
+        return (kind == SpaceKind.HOME ? Stream.of(CLEANING) : Stream.of(OFFICE, CLEANING, EQUIPMENT))
                 .filter(list -> list.restocks.stream().map(SearchText::fold).anyMatch(wanted::equals))
                 .findFirst()
-                .orElse(STOCK);
+                .orElse(usual);
     }
 }
