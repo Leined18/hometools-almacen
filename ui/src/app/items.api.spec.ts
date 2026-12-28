@@ -34,6 +34,15 @@ describe('ItemsApi', () => {
     expect(params.toString()).toBe('page=2&size=24&q=taladro&location=Garaje');
   });
 
+  it('deletes a category by its name, whatever it contains', () => {
+    api.deleteCategory('s1', 'Té & café').subscribe();
+    const { method, params } = http.expectOne(
+      (r) => r.url === 'api/v1/spaces/s1/categories',
+    ).request;
+    expect(method).toBe('DELETE');
+    expect(params.get('name')).toBe('Té & café');
+  });
+
   it('sends the version it edited, so nobody overwrites changes from others', () => {
     api.update({ id: 'i1', version: 3 } as Item, {} as Item).subscribe();
     expect(http.expectOne('api/v1/items/i1').request.headers.get('If-Match')).toBe('"3"');

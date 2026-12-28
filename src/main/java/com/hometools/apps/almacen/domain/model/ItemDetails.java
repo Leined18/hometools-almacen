@@ -89,6 +89,10 @@ public record ItemDetails(
                 name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues, expiries);
     }
 
+    public ItemDetails withoutCategory() {
+        return new ItemDetails(name, null, location, notes, quantity, unit, minQuantity, price, customValues, expiries);
+    }
+
     /** Con otra categoría o en otro lugar; {@code null} deja lo que había. */
     public ItemDetails classified(String newCategory, String newLocation) {
         return new ItemDetails(

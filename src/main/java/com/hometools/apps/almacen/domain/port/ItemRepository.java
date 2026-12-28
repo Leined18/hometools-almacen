@@ -32,6 +32,9 @@ public interface ItemRepository {
 
     List<Item> findInPlace(UUID spaceId, String location);
 
+    /** Sin distinguir mayúsculas, como al filtrar. */
+    List<Item> findInCategory(UUID spaceId, String category);
+
     List<Item> findWithField(UUID fieldId);
 
     /** @param expiryLimit hasta qué fecha «caduca pronto» */

@@ -113,6 +113,13 @@ export class ItemsApi {
     return this.http.get<Facets>(`${this.base}/spaces/${spaceId}/facets`);
   }
 
+  /** Sus objetos no se borran: quedan sin categoría. */
+  deleteCategory(spaceId: string, name: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/spaces/${spaceId}/categories`, {
+      params: { name },
+    });
+  }
+
   get(id: string): Observable<Item> {
     return this.http.get<Item>(`${this.base}/items/${encodeURIComponent(id)}`);
   }

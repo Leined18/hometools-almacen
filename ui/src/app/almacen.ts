@@ -105,8 +105,8 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
             }
           </nav>
 
-          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. Tampoco si cambian los lugares. -->
-          @for (key of [space.id + placesVersion()]; track key) {
+          <!-- Una vista nueva por espacio: ni filtros ni fichas pasan de uno a otro. Tampoco si cambian los lugares o las categorías. -->
+          @for (key of [space.id + contentVersion()]; track key) {
             @switch (view()) {
               @case ('items') {
                 <ht-inventory
@@ -158,7 +158,8 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                 [space]="space"
                 [fields]="fields()"
                 (fieldsChanged)="reloadFields()"
-                (placesChanged)="placesChanged()"
+                (placesChanged)="contentChanged()"
+                (categoriesChanged)="contentChanged()"
                 (removed)="settings.close()"
                 (deleteAsked)="settings.close(); askDelete(space, deletion)"
               />
@@ -222,7 +223,7 @@ export class Almacen {
     { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
   ];
   protected readonly view = signal<View>('items');
-  protected readonly placesVersion = signal(0);
+  protected readonly contentVersion = signal(0);
   protected readonly settingsOpen = signal(false);
   /** El espacio que se está a punto de eliminar. */
   protected readonly deleting = signal<Space | null>(null);
@@ -264,8 +265,8 @@ export class Almacen {
     setTimeout(() => this.notice.set(''), 5000);
   }
 
-  protected placesChanged(): void {
-    this.placesVersion.update((n) => n + 1);
+  protected contentChanged(): void {
+    this.contentVersion.update((n) => n + 1);
   }
 
   protected reloadFields(): void {
