@@ -29,11 +29,12 @@
 .lists button:hover {
   transform: translateY(-3px);
 }
-.lists [data-list='CLOTHES'],
-.lists [data-list='CLEANING'] {
+.lists [data-list='CLOTHES'] {
   --tone: #ff9bc4;
 }
-.lists [data-list='KITCHENWARE'],
+.lists [data-list='CLEANING'] {
+  --tone: #8fd6f2;
+}
 .lists [data-list='OFFICE'] {
   --tone: #ffd27a;
 }

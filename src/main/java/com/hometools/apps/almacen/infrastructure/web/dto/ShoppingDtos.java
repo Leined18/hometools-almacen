@@ -53,7 +53,7 @@ public final class ShoppingDtos {
             @Schema(description = "Para más adelante: no cuenta en la compra del mes")
             Boolean later,
 
-            @Schema(description = "En qué lista; por defecto, la de comida y hogar")
+            @Schema(description = "En qué lista; por defecto, la de comida y utensilios")
             ShoppingList list,
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")
@@ -87,7 +87,7 @@ public final class ShoppingDtos {
             LocalDate neededBy,
             Boolean later,
 
-            @Schema(description = "En qué lista; por defecto, la de comida y hogar")
+            @Schema(description = "En qué lista; por defecto, la de comida y utensilios")
             ShoppingList list,
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")

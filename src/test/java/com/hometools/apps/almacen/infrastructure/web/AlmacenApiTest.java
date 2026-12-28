@@ -821,7 +821,10 @@ class AlmacenApiTest {
 
         as("ana", json(put(space), "{\"name\": \"Mi casa\", \"kind\": \"HOME\"}"))
                 .andExpect(status().isOk());
-        assertLists("GROCERIES", "GROCERIES", "OTHER", "GROCERIES", "OTHER", "GROCERIES");
+        assertLists("GROCERIES", "CLEANING", "OTHER", "GROCERIES", "OTHER", "GROCERIES");
+        // Quien aún pide la de utensilios los apunta con la comida.
+        addToList("{\"name\": \"Sartén\", \"list\": \"KITCHENWARE\"}");
+        assertLists("GROCERIES", "CLEANING", "OTHER", "GROCERIES", "OTHER", "GROCERIES", "GROCERIES");
     }
 
     @Test

@@ -18,12 +18,12 @@ describe('classesOf', () => {
   });
 
   it('keeps the classes of other lists out of the groceries', () => {
-    expect(classesOf('GROCERIES', 'HOME', [], ['Congelados', 'Calzado', 'comida'])).toEqual([
-      'Comida',
-      'Limpieza',
-      'Higiene personal',
-      'Congelados',
-    ]);
+    const stocked = ['Congelados', 'Calzado', 'comida', 'limpieza'];
+    const groceries = classesOf('GROCERIES', 'HOME', [], stocked);
+    expect(groceries).toContain('Sartenes y ollas');
+    expect(groceries.at(-1)).toBe('Congelados');
+    expect(groceries.filter((name) => /calzado|limpieza/i.test(name))).toEqual([]);
+    expect(groceries.filter((name) => name.toLowerCase() === 'comida')).toEqual(['Comida']);
   });
 
   it('gives a business its own classes, and none of a home', () => {

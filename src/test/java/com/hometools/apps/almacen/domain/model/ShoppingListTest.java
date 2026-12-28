@@ -26,6 +26,7 @@ class ShoppingListTest {
     void aHomeRestocksFromItsUsualList() {
         assertEquals(ShoppingList.GROCERIES, ShoppingList.toRestock("Papelería", SpaceKind.HOME));
         assertEquals(ShoppingList.GROCERIES, ShoppingList.toRestock(null, SpaceKind.HOME));
+        assertEquals(ShoppingList.CLEANING, ShoppingList.toRestock("higiene personal", SpaceKind.HOME));
     }
 
     @Test
@@ -38,7 +39,7 @@ class ShoppingListTest {
 
     /** Los nombres están en los dos sitios: si la interfaz cambia uno, aquí se nota. */
     @Test
-    void theClassesOfferedToABusinessAreTheOnesThatRestock() throws Exception {
+    void theClassesOfferedAreTheOnesThatRestock() throws Exception {
         String source = Files.readString(Path.of("ui/src/app/lists.ts"));
         var lists = Pattern.compile("id: '(OFFICE|CLEANING|EQUIPMENT)'.*?categories: \\[(.*?)]", Pattern.DOTALL)
                 .matcher(source);
@@ -46,10 +47,8 @@ class ShoppingListTest {
         while (lists.find()) {
             for (String name : lists.group(2).replaceAll("[',]\\s*'?", ";").split(";")) {
                 if (!name.isBlank()) {
-                    assertEquals(
-                            ShoppingList.valueOf(lists.group(1)),
-                            ShoppingList.toRestock(name, SpaceKind.BUSINESS),
-                            name);
+                    ShoppingList list = ShoppingList.valueOf(lists.group(1));
+                    assertEquals(list, ShoppingList.toRestock(name, SpaceKind.BUSINESS), name);
                     checked++;
                 }
             }
