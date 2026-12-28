@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,19 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
             + " union select e.category from ShoppingEntryJpaEntity e"
             + " where e.spaceId = :spaceId and e.category is not null")
     List<String> findCategories(UUID spaceId);
+
+    /** Una fila siempre: lo que vale lo que hay, y cuántos objetos con existencias no tienen precio. */
+    @Query("select coalesce(sum(i.price * i.quantity"
+            + " / case when i.unit = com.hometools.apps.almacen.domain.model.MeasureUnit.UNIT then 1 else 1000 end), 0)"
+            + " as total, coalesce(sum(case when i.price is null and i.quantity > 0 then 1 else 0 end), 0) as unpriced"
+            + " from ItemJpaEntity i where i.spaceId = :spaceId")
+    StockValue findStockValue(UUID spaceId);
+
+    interface StockValue {
+        BigDecimal getTotal();
+
+        long getUnpriced();
+    }
 
     List<ItemJpaEntity> findBySpaceIdAndLocation(UUID spaceId, String location);
 

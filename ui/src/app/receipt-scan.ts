@@ -28,6 +28,7 @@ import { BarcodeCamera, WHOLE } from './barcode-camera';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
 import { asKnown, categoriesToPick } from './categories';
+import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
 import { ItemPhoto } from './item-photo';
@@ -143,6 +144,7 @@ export class ReceiptScan {
   protected readonly merchants = signal<string[]>([]);
   protected readonly names = signal<string[]>([]);
   private readonly used = signal<string[]>([]);
+  protected readonly context = computed(() => contextOf(this.kind()));
   protected readonly categories = computed(() => categoriesToPick(this.used(), this.kind()));
   protected readonly locations = signal<string[]>([]);
   /** Lo último que se ha escaneado: a eso se le pone el precio desde la cámara. */

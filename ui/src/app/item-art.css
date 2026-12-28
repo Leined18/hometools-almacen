@@ -37,7 +37,20 @@
   --art: url('../art/bolt.webp');
 }
 :host([data-art='box']) {
-  --art: url('../art/box.webp');
+  /* Sin una pista, en una empresa es un paquete (ver inventory.css). */
+  --art: var(--ht-any-item, url('../art/box.webp'));
+}
+:host([data-art='crate']) {
+  --art: url('../art/crate.webp');
+}
+:host([data-art='folder']) {
+  --art: url('../art/folder.webp');
+}
+:host([data-art='helmet']) {
+  --art: url('../art/helmet.webp');
+}
+:host([data-art='parcel']) {
+  --art: url('../art/parcel.webp');
 }
 :host([data-art='cup']) {
   --art: url('../art/cup.webp');

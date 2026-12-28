@@ -1,9 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { placesToPick } from './categories';
 import { Facets } from './items.api';
 import { UiProblem } from './problem';
 import { QuickPicks } from './quick-picks';
 import { PurchaseInput, ShoppingEntry } from './shopping.api';
+import { SpaceKind } from './spaces.api';
 import {
   costOf,
   INPUT_UNITS,
@@ -64,11 +74,7 @@ import {
             />
             <small id="err-buy-location" class="field-error">{{ errorFor('location') }}</small>
           </label>
-          <ht-quick-picks
-            label="Lugares"
-            [control]="form.controls.location"
-            [values]="facets().locations"
-          />
+          <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
         </div>
         <label class="field">
           <span>Caduca</span>
@@ -95,11 +101,13 @@ import {
 export class PurchaseForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
+  readonly kind = input.required<SpaceKind>();
   readonly facets = input.required<Facets>();
   readonly submitted = output<PurchaseInput>();
   readonly cancelled = output<void>();
 
   private readonly fb = inject(NonNullableFormBuilder);
+  protected readonly places = computed(() => placesToPick(this.facets().locations, this.kind()));
   private readonly entry = signal<ShoppingEntry | null>(null);
   protected readonly units = INPUT_UNITS;
   protected readonly unit = signal<InputUnit>('ud');

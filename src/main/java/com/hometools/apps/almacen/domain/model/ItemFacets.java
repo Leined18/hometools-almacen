@@ -1,6 +1,18 @@
 package com.hometools.apps.almacen.domain.model;
 
+import java.math.BigDecimal;
 import java.util.List;
 
-/** Categorías en uso y lugares de un espacio: rellenan los filtros y las sugerencias del formulario. */
-public record ItemFacets(List<String> categories, List<String> locations, long lowCount, long expiringCount) {}
+/**
+ * Categorías en uso y lugares de un espacio: rellenan los filtros y las sugerencias del formulario.
+ *
+ * @param stockValue    lo que vale lo que hay, al precio de cada objeto
+ * @param unpricedCount cuántos objetos con existencias no cuentan en ese valor porque no tienen precio
+ */
+public record ItemFacets(
+        List<String> categories,
+        List<String> locations,
+        long lowCount,
+        long expiringCount,
+        BigDecimal stockValue,
+        long unpricedCount) {}

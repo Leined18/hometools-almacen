@@ -104,7 +104,7 @@
         </button>
       } @else if (filter().later) {
         <p>Apunta aquí lo que quieres comprar algún día. No cuenta en el gasto de este mes.</p>
-      } @else if (filter().list !== 'GROCERIES') {
+      } @else if (filter().list !== usual()) {
         <p>No hay nada en {{ info().name }}. Apunta lo primero arriba.</p>
       } @else {
         <p>No falta nada. Lo que empiece a escasear en tu almacén aparecerá aquí solo.</p>
@@ -204,6 +204,7 @@
     [problem]="dialogProblem()"
     [facets]="facets()"
     [categories]="toPick()"
+    [kind]="space().kind"
     [(list)]="formList"
     [editing]="editing()"
     (submitted)="save($event)"
@@ -217,6 +218,7 @@
     [busy]="busy()"
     [problem]="dialogProblem()"
     [facets]="facets()"
+    [kind]="space().kind"
     (submitted)="purchase($event)"
     (cancelled)="buyDialog.close()"
   />

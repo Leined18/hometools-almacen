@@ -9,8 +9,9 @@ import {
 } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { BudgetInput, MonthBudget } from './budget.api';
+import { contextOf } from './context';
 import { UiProblem } from './problem';
-import { Place } from './spaces.api';
+import { Place, SpaceKind } from './spaces.api';
 import { parsePrice, PRICE_PATTERN, toPrice } from './units';
 
 /** Cuánto se quiere gastar al mes y, si se quiere, qué parte es de cada lugar. */
@@ -31,14 +32,14 @@ import { parsePrice, PRICE_PATTERN, toPrice } from './units';
           name="amount"
           inputmode="decimal"
           autocomplete="off"
-          placeholder="400"
+          [placeholder]="example()"
           [value]="amountText()"
           (input)="amountText.set($any($event.target).value)"
           [attr.aria-invalid]="attempted() && !amount()"
           aria-describedby="err-budget-amount"
         />
         <small id="err-budget-amount" class="field-error">
-          {{ attempted() && !amount() ? 'Un importe mayor que cero, como 400' : '' }}
+          {{ attempted() && !amount() ? 'Un importe mayor que cero, como ' + example() : '' }}
         </small>
       </label>
 
@@ -153,6 +154,7 @@ import { parsePrice, PRICE_PATTERN, toPrice } from './units';
   `,
 })
 export class BudgetForm {
+  readonly kind = input.required<SpaceKind>();
   readonly current = input.required<MonthBudget>();
   readonly places = input.required<Place[]>();
   readonly busy = input(false);
@@ -161,6 +163,7 @@ export class BudgetForm {
   readonly removed = output<void>();
   readonly cancelled = output<void>();
 
+  protected readonly example = computed(() => contextOf(this.kind()).budget.amountExample);
   protected readonly attempted = signal(false);
   protected readonly amountText = linkedSignal(() => toPrice(this.current().budget));
   protected readonly percentages = linkedSignal<Record<string, number>>(() =>

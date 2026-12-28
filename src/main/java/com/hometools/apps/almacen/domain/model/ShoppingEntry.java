@@ -29,6 +29,11 @@ public record ShoppingEntry(
         return new ShoppingEntry(id, spaceId, newItemId, newDetails, false, createdAt, version);
     }
 
+    /** El espacio pasa a ser de otra clase, y sus listas también. */
+    public ShoppingEntry listedFor(SpaceKind kind) {
+        return new ShoppingEntry(id, spaceId, itemId, details.listedFor(kind), automatic, createdAt, version);
+    }
+
     public boolean isNamed(String name) {
         return SearchText.fold(details.name()).equals(SearchText.fold(name).strip());
     }

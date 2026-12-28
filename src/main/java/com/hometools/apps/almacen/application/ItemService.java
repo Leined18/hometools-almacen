@@ -73,7 +73,7 @@ public class ItemService {
         this.shopping = shopping;
         this.access = new SpaceAccess(spaces);
         this.places = new PlaceDirectory(places, spaces);
-        this.restocker = new Restocker(shopping, purchases, clock);
+        this.restocker = new Restocker(shopping, purchases, spaces, clock);
         this.clock = clock;
         this.zone = zone;
     }

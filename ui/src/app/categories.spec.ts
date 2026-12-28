@@ -1,4 +1,4 @@
-import { asKnown, categoriesToPick, groupByCategory } from './categories';
+import { asKnown, categoriesToPick, groupByCategory, placesToPick } from './categories';
 
 describe('categories', () => {
   it('offers the used ones first and the usual ones of a home without repeating', () => {
@@ -9,7 +9,19 @@ describe('categories', () => {
       'Higiene personal',
       'Ropa',
     ]);
-    expect(categoriesToPick(['Oficina'], 'BUSINESS')).toEqual(['Oficina']);
+  });
+
+  it('offers a business what a business uses', () => {
+    const offered = categoriesToPick(['limpieza'], 'BUSINESS');
+    expect(offered).toContain('Materias primas');
+    expect(offered).not.toContain('Comida');
+    expect(offered).not.toContain('Limpieza');
+  });
+
+  it('suggests places only until there are some', () => {
+    expect(placesToPick([], 'HOME')).toContain('Despensa');
+    expect(placesToPick([], 'BUSINESS')).toContain('Oficina');
+    expect(placesToPick(['Sótano'], 'BUSINESS')).toEqual(['Sótano']);
   });
 
   it('keeps the spelling already in use', () => {

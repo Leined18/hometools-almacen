@@ -12,6 +12,7 @@ describe('ExpenseForm', () => {
   beforeEach(async () => {
     fixture = TestBed.createComponent(ExpenseForm);
     fixture.componentRef.setInput('places', []);
+    fixture.componentRef.setInput('kind', 'HOME');
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));
     repeated = [];
@@ -30,6 +31,15 @@ describe('ExpenseForm', () => {
     expect(sent).toEqual([
       { concept: 'Luz', amount: 40.5, spentOn: today(), location: null, kind: 'OTHER' },
     ]);
+  });
+
+  it('speaks of a business in a business', async () => {
+    const form = fixture.nativeElement as HTMLElement;
+    expect(form.textContent).toContain('capricho');
+    fixture.componentRef.setInput('kind', 'BUSINESS');
+    await fixture.whenStable();
+    expect(form.textContent).not.toContain('capricho');
+    expect(form.textContent).toContain('imprevisto');
   });
 
   it('opens ready for a treat or for a monthly bill', async () => {

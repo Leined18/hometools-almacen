@@ -4,7 +4,7 @@
   }
   <fieldset class="lists">
     <legend>Lista</legend>
-    @for (option of lists; track option.id) {
+    @for (option of lists(); track option.id) {
       <button type="button" [attr.aria-pressed]="option.id === list()" (click)="choose(option.id)">
         <ht-icon [name]="option.icon" /> {{ option.name }}
       </button>
@@ -73,16 +73,12 @@
         <input
           formControlName="location"
           maxlength="120"
-          placeholder="Ej.: Cocina"
+          [placeholder]="'Ej.: ' + context().places[0]"
           aria-describedby="err-shop-location"
         />
         <small id="err-shop-location" class="field-error">{{ errorFor('location') }}</small>
       </label>
-      <ht-quick-picks
-        label="Lugares"
-        [control]="form.controls.location"
-        [values]="facets().locations"
-      />
+      <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
     </div>
     <div>
       <label class="field">
@@ -90,7 +86,7 @@
         <input
           formControlName="category"
           maxlength="80"
-          [placeholder]="'Ej.: ' + (categories()[0] ?? 'Higiene')"
+          [placeholder]="'Ej.: ' + (categories()[0] ?? context().categoryExample)"
           aria-describedby="err-shop-category"
         />
         <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>

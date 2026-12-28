@@ -1,7 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  OnInit,
+  output,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { placesToPick } from './categories';
+import { contextOf } from './context';
 import { QuickPicks } from './quick-picks';
+import { SpaceKind } from './spaces.api';
 
 /** Categoría y lugar de algo que se está apuntando, con un toque o escribiendo. */
 @Component({
@@ -17,7 +28,7 @@ import { QuickPicks } from './quick-picks';
             formControlName="category"
             maxlength="80"
             autocomplete="off"
-            placeholder="Ej.: Comida"
+            [placeholder]="'Ej.: ' + context().categories[0]"
           />
         </label>
         <ht-quick-picks
@@ -33,10 +44,10 @@ import { QuickPicks } from './quick-picks';
             formControlName="location"
             maxlength="120"
             autocomplete="off"
-            placeholder="Ej.: Despensa"
+            [placeholder]="'Ej.: ' + context().places[0]"
           />
         </label>
-        <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="locations()" />
+        <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
       </div>
     </div>
   `,
@@ -47,6 +58,7 @@ import { QuickPicks } from './quick-picks';
   `,
 })
 export class LinePlace implements OnInit {
+  readonly kind = input.required<SpaceKind>();
   readonly category = input.required<string>();
   readonly location = input.required<string>();
   /** Lo que ya se usa en el espacio. */
@@ -54,6 +66,8 @@ export class LinePlace implements OnInit {
   readonly locations = input.required<string[]>();
   readonly changed = output<{ category: string; location: string }>();
 
+  protected readonly context = computed(() => contextOf(this.kind()));
+  protected readonly places = computed(() => placesToPick(this.locations(), this.kind()));
   protected readonly form = inject(NonNullableFormBuilder).group({ category: '', location: '' });
 
   constructor() {

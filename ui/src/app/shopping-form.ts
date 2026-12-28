@@ -10,12 +10,14 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { asKnown } from './categories';
+import { asKnown, placesToPick } from './categories';
+import { contextOf } from './context';
 import { Facets } from './items.api';
 import { sameText } from './pictogram';
 import { UiProblem } from './problem';
 import { Icon } from './icon';
-import { listInfo, LISTS } from './lists';
+import { listInfo, listsFor } from './lists';
+import { SpaceKind } from './spaces.api';
 import { QuickPicks } from './quick-picks';
 import { Priority, ShoppingEntry, ShoppingInput, ShoppingList } from './shopping.api';
 import {
@@ -42,14 +44,17 @@ import {
 export class ShoppingForm {
   readonly busy = input(false);
   readonly problem = input<UiProblem | null>(null);
+  readonly kind = input.required<SpaceKind>();
   readonly facets = input.required<Facets>();
   /** Las que se ofrecen para elegir con un toque. */
   readonly categories = input<string[]>([]);
   readonly editing = input(false);
   /** La lista elegida: cambia las clases y qué se pregunta. */
   readonly list = model.required<ShoppingList>();
-  protected readonly lists = LISTS;
-  protected readonly info = computed(() => listInfo(this.list()));
+  protected readonly lists = computed(() => listsFor(this.kind()));
+  protected readonly context = computed(() => contextOf(this.kind()));
+  protected readonly places = computed(() => placesToPick(this.facets().locations, this.kind()));
+  protected readonly info = computed(() => listInfo(this.list(), this.kind()));
   readonly submitted = output<ShoppingInput>();
   readonly removed = output<void>();
   readonly cancelled = output<void>();

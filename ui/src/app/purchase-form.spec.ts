@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NO_FACETS } from './items.api';
 import { PurchaseForm } from './purchase-form';
 import { PurchaseInput, ShoppingEntry } from './shopping.api';
 
@@ -8,12 +9,8 @@ describe('PurchaseForm', () => {
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(PurchaseForm);
-    fixture.componentRef.setInput('facets', {
-      categories: [],
-      locations: [],
-      lowCount: 0,
-      expiringCount: 0,
-    });
+    fixture.componentRef.setInput('facets', NO_FACETS);
+    fixture.componentRef.setInput('kind', 'HOME');
     sent = [];
     fixture.componentInstance.submitted.subscribe((input) => sent.push(input));
     fixture.componentInstance.load({

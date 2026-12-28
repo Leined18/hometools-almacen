@@ -55,7 +55,7 @@
     <dl class="figures">
       @if (d.spendable !== null && d.available !== null && d.afterList !== null) {
         <div>
-          <dt>Para comida y productos</dt>
+          <dt>{{ words().goods }}</dt>
           <dd [class.over]="d.spendable < 0">{{ d.spendable | currency: 'EUR' }}</dd>
           <dd class="note">
             {{ d.budget | currency: 'EUR' }}
@@ -163,7 +163,7 @@
 
   @if (merchants().length > 0) {
     <section aria-labelledby="merchants-title">
-      <h4 id="merchants-title">Gasto por comercio</h4>
+      <h4 id="merchants-title">{{ words().merchants }}</h4>
       <ul class="list">
         @for (merchant of merchants(); track merchant.name) {
           <li>
@@ -244,8 +244,8 @@
     } @else if (charged().length === 0) {
       <p class="hint">
         @if (isCurrent()) {
-          El alquiler, el wifi, el teléfono… Se apuntan solos en su fecha y se restan del
-          presupuesto antes que nada.
+          {{ words().fixedHint }} Se apuntan solos en su fecha y se restan del presupuesto antes que
+          nada.
         } @else {
           No hubo ninguno.
         }
@@ -264,17 +264,17 @@
   <section aria-labelledby="extras-title">
     <div class="section-head">
       <h4 id="extras-title">
-        Caprichos y extras
+        {{ words().extras }}
         @if (extras().length > 0) {
           <span class="total">{{ extrasTotal() | currency: 'EUR' }}</span>
         }
       </h4>
       <button type="button" class="button button-ghost" (click)="openExpense('EXTRA')">
-        Apuntar capricho
+        {{ words().addExtra }}
       </button>
     </div>
     @if (extras().length === 0) {
-      <p class="hint">Comer fuera, salir, un regalo… Aquí verás cuánto se va en ello cada mes.</p>
+      <p class="hint">{{ words().extrasHint }}</p>
     } @else {
       <ul class="list" aria-labelledby="extras-title">
         @for (expense of extras(); track expense.id) {
@@ -292,7 +292,7 @@
       </button>
     </div>
     @if (others().length === 0) {
-      <p class="hint">Los demás que no vienen de la lista de compras, como una reparación.</p>
+      <p class="hint">{{ words().othersHint }}</p>
     } @else {
       <ul class="list" aria-labelledby="expenses-title">
         @for (expense of others(); track expense.id) {
@@ -364,6 +364,7 @@
   <!-- Se crea al abrir: así parte siempre de lo que hay guardado. -->
   @if (editing() && data(); as d) {
     <ht-budget-form
+      [kind]="space().kind"
       [current]="d"
       [places]="places()"
       [busy]="busy()"
@@ -379,6 +380,7 @@
 
 <ht-dialog #expenseDialog [heading]="changing() ? 'Cambiar gasto fijo' : 'Apuntar un gasto'">
   <ht-expense-form
+    [kind]="space().kind"
     [places]="places()"
     [busy]="busy()"
     [problem]="dialogProblem()"

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, Observable, switchMap } from 'rxjs';
+import { contextOf } from './context';
 import { Icon } from './icon';
 import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem } from './problem';
@@ -21,7 +22,7 @@ import { Place, Space, SpacesApi } from './spaces.api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>Lugares</h3>
-    <p class="field-hint">Dónde guardas las cosas, como «Cocina» o «Baño».</p>
+    <p class="field-hint">{{ hint() }}</p>
     @if (error(); as message) {
       <p class="alert alert-error" role="alert">{{ message }}</p>
     }
@@ -118,6 +119,7 @@ export class SpacePlaces {
 
   private readonly api = inject(SpacesApi);
   private readonly spaceId = computed(() => this.space().id);
+  protected readonly hint = computed(() => contextOf(this.space().kind).placesHint);
   private readonly refresh = signal(0);
   protected readonly pictogram = pictogramFor;
   protected readonly tone = tileTone;

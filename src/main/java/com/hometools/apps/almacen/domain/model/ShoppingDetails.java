@@ -48,6 +48,12 @@ public record ShoppingDetails(
                 name, category, newLocation, quantity, unit, price, priority, neededBy, later, list, detail);
     }
 
+    /** Las listas son las de su clase de espacio. */
+    public ShoppingDetails listedFor(SpaceKind kind) {
+        return new ShoppingDetails(
+                name, category, location, quantity, unit, price, priority, neededBy, later, list.in(kind), detail);
+    }
+
     static void checkQuantity(int quantity) {
         if (quantity < 1 || quantity > ItemDetails.QUANTITY_MAX) {
             throw new DomainValidationException("quantity", "Debe estar entre 1 y " + ItemDetails.QUANTITY_MAX);
