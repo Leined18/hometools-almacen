@@ -9,6 +9,7 @@ import java.time.LocalDate;
  * @param price    precio estimado por unidad, kilo o litro; {@code null} si no se sabe
  * @param neededBy fecha límite (opcional)
  * @param later    es para más adelante: no cuenta en la compra de este mes
+ * @param detail   talla, medidas o modelo (opcional)
  */
 public record ShoppingDetails(
         String name,
@@ -19,7 +20,11 @@ public record ShoppingDetails(
         BigDecimal price,
         Priority priority,
         LocalDate neededBy,
-        boolean later) {
+        boolean later,
+        ShoppingList list,
+        String detail) {
+
+    public static final int DETAIL_MAX = 120;
 
     public ShoppingDetails {
         name = Text.required("name", name, ItemDetails.NAME_MAX);
@@ -29,6 +34,8 @@ public record ShoppingDetails(
         unit = unit == null ? MeasureUnit.UNIT : unit;
         price = Money.check("price", price);
         priority = priority == null ? Priority.NORMAL : priority;
+        list = list == null ? ShoppingList.GROCERIES : list;
+        detail = Text.checkLength("detail", Text.normalize(detail), DETAIL_MAX);
     }
 
     /** Lo que costará, o {@code null} si no hay precio. */
@@ -37,7 +44,8 @@ public record ShoppingDetails(
     }
 
     public ShoppingDetails withLocation(String newLocation) {
-        return new ShoppingDetails(name, category, newLocation, quantity, unit, price, priority, neededBy, later);
+        return new ShoppingDetails(
+                name, category, newLocation, quantity, unit, price, priority, neededBy, later, list, detail);
     }
 
     static void checkQuantity(int quantity) {

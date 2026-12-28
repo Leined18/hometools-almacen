@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
+import com.hometools.apps.almacen.domain.model.ShoppingList;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -18,7 +19,9 @@ public record NewShoppingEntry(
         BigDecimal price,
         Priority priority,
         LocalDate neededBy,
-        boolean later) {
+        boolean later,
+        ShoppingList list,
+        String detail) {
 
     /** @param known objeto con el mismo nombre, o {@code null} */
     ShoppingDetails completedWith(Item known) {
@@ -33,6 +36,8 @@ public record NewShoppingEntry(
                 price == null && item != null ? item.price() : price,
                 priority,
                 neededBy,
-                later);
+                later,
+                list,
+                detail);
     }
 }

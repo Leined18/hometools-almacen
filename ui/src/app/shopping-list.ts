@@ -1,8 +1,10 @@
-import { Priority, ShoppingEntry } from './shopping.api';
+import { sameText } from './pictogram';
+import { Priority, ShoppingEntry, ShoppingList } from './shopping.api';
 
 export type ShoppingOrder = 'category' | 'place' | 'priority' | 'date' | 'price';
 
 export interface ShoppingFilter {
+  list: ShoppingList;
   later: boolean;
   /** `null` = todos; '' = sin lugar. */
   location: string | null;
@@ -39,9 +41,10 @@ const ORDERS: Record<ShoppingOrder, ((a: ShoppingEntry, b: ShoppingEntry) => num
 export function filterEntries(entries: ShoppingEntry[], filter: ShoppingFilter): ShoppingEntry[] {
   return entries.filter(
     (entry) =>
+      entry.list === filter.list &&
       entry.later === filter.later &&
       (filter.location === null || (entry.location ?? '') === filter.location) &&
-      (!filter.category || entry.category === filter.category),
+      (!filter.category || sameText(entry.category ?? '', filter.category)),
   );
 }
 

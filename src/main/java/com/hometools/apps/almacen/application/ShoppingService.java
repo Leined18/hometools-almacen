@@ -148,7 +148,8 @@ public class ShoppingService {
                 .orElseGet(() -> newItem(
                         spaceId,
                         entry.details().name(),
-                        entry.details().category(),
+                        stockCategory(entry.details()),
+                        entry.details().detail(),
                         entry.details().unit(),
                         entry.details().price(),
                         now));
@@ -208,7 +209,7 @@ public class ShoppingService {
         Instant now = clock.instant();
         Item item = items.findByName(spaceId, line.name())
                 .flatMap(known -> items.findByIdForUpdate(known.id()))
-                .orElseGet(() -> newItem(spaceId, line.name(), null, line.unit(), null, now));
+                .orElseGet(() -> newItem(spaceId, line.name(), null, null, line.unit(), null, now));
         ensureSameUnit(line.unit(), item);
         ItemDetails placed = item.details().classified(line.category(), places.resolve(spaceId, line.location()));
         ItemDetails details = counted
@@ -286,8 +287,13 @@ public class ShoppingService {
         return corrected;
     }
 
-    private Item newItem(UUID spaceId, String name, String category, MeasureUnit unit, BigDecimal price, Instant now) {
-        ItemDetails details = new ItemDetails(name, category, null, null, 0, unit, null, price, Map.of());
+    private static String stockCategory(ShoppingDetails details) {
+        return details.category() != null ? details.category() : details.list().stockCategory();
+    }
+
+    private Item newItem(
+            UUID spaceId, String name, String category, String notes, MeasureUnit unit, BigDecimal price, Instant now) {
+        ItemDetails details = new ItemDetails(name, category, null, notes, 0, unit, null, price, Map.of());
         return Item.create(spaceId, spaces.nextItemNumber(spaceId), details, now);
     }
 

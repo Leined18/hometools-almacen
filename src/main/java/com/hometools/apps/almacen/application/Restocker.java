@@ -7,6 +7,7 @@ import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.domain.model.ShoppingList;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import java.time.Clock;
@@ -68,7 +69,9 @@ class Restocker {
                 d.price(),
                 Priority.NORMAL,
                 null,
-                false);
+                false,
+                ShoppingList.GROCERIES,
+                null);
         shopping.save(ShoppingEntry.create(item.spaceId(), item.id(), details, true, clock.instant()));
     }
 

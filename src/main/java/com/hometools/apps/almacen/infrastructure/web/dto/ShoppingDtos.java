@@ -10,6 +10,7 @@ import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.domain.model.ShoppingList;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -50,11 +51,28 @@ public final class ShoppingDtos {
             LocalDate neededBy,
 
             @Schema(description = "Para más adelante: no cuenta en la compra del mes")
-            Boolean later) {
+            Boolean later,
+
+            @Schema(description = "En qué lista; por defecto, la de comida y hogar")
+            ShoppingList list,
+
+            @Schema(description = "Talla, medidas o modelo", example = "Talla M")
+            @Size(max = ShoppingDetails.DETAIL_MAX)
+            String detail) {
 
         public NewShoppingEntry toNewEntry() {
             return new NewShoppingEntry(
-                    name, category, location, quantity, unit, price, priority, neededBy, Boolean.TRUE.equals(later));
+                    name,
+                    category,
+                    location,
+                    quantity,
+                    unit,
+                    price,
+                    priority,
+                    neededBy,
+                    Boolean.TRUE.equals(later),
+                    list,
+                    detail);
         }
     }
 
@@ -67,11 +85,28 @@ public final class ShoppingDtos {
             BigDecimal price,
             Priority priority,
             LocalDate neededBy,
-            Boolean later) {
+            Boolean later,
+
+            @Schema(description = "En qué lista; por defecto, la de comida y hogar")
+            ShoppingList list,
+
+            @Schema(description = "Talla, medidas o modelo", example = "Talla M")
+            @Size(max = ShoppingDetails.DETAIL_MAX)
+            String detail) {
 
         public ShoppingDetails toDetails() {
             return new ShoppingDetails(
-                    name, category, location, quantity, unit, price, priority, neededBy, Boolean.TRUE.equals(later));
+                    name,
+                    category,
+                    location,
+                    quantity,
+                    unit,
+                    price,
+                    priority,
+                    neededBy,
+                    Boolean.TRUE.equals(later),
+                    list,
+                    detail);
         }
     }
 
@@ -174,6 +209,8 @@ public final class ShoppingDtos {
             Priority priority,
             LocalDate neededBy,
             boolean later,
+            ShoppingList list,
+            String detail,
 
             @Schema(description = "La añadió la app porque quedaba poco")
             boolean automatic,
@@ -196,6 +233,8 @@ public final class ShoppingDtos {
                     d.priority(),
                     d.neededBy(),
                     d.later(),
+                    d.list(),
+                    d.detail(),
                     entry.automatic(),
                     entry.createdAt(),
                     entry.version());

@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
+import com.hometools.apps.almacen.domain.model.ShoppingList;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -59,6 +60,13 @@ class ShoppingEntryJpaEntity {
     @Column(nullable = false)
     boolean later;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    ShoppingList list;
+
+    @Column(length = ShoppingDetails.DETAIL_MAX)
+    String detail;
+
     @Column(nullable = false)
     boolean automatic;
 
@@ -90,12 +98,14 @@ class ShoppingEntryJpaEntity {
         priority = details.priority();
         neededBy = details.neededBy();
         later = details.later();
+        list = details.list();
+        detail = details.detail();
         automatic = entry.automatic();
     }
 
     ShoppingEntry toDomain() {
-        ShoppingDetails details =
-                new ShoppingDetails(name, category, location, quantity, unit, price, priority, neededBy, later);
+        ShoppingDetails details = new ShoppingDetails(
+                name, category, location, quantity, unit, price, priority, neededBy, later, list, detail);
         return new ShoppingEntry(id, spaceId, itemId, details, automatic, createdAt, version);
     }
 }

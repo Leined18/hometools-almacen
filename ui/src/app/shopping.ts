@@ -11,11 +11,11 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, EMPTY, forkJoin, Observable, of, switchMap } from 'rxjs';
 import { BudgetApi, MonthBudget } from './budget.api';
-import { categoriesToPick } from './categories';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
 import { Facets, ItemsApi } from './items.api';
-import { pictogramFor } from './pictogram';
+import { classesOf, listInfo, LISTS } from './lists';
+import { pictogramFor, sameText } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
 import { PurchaseForm } from './purchase-form';
 import { ShoppingForm } from './shopping-form';
@@ -27,12 +27,24 @@ import {
   today,
   totalOf,
 } from './shopping-list';
-import { PurchaseInput, ShoppingApi, ShoppingEntry, ShoppingInput } from './shopping.api';
+import {
+  PurchaseInput,
+  ShoppingApi,
+  ShoppingEntry,
+  ShoppingInput,
+  ShoppingList,
+} from './shopping.api';
 import { Space } from './spaces.api';
 import { formatQuantity } from './units';
 
 const NO_FACETS: Facets = { categories: [], locations: [], lowCount: 0, expiringCount: 0 };
-const ALL: ShoppingFilter = { later: false, location: null, category: '', order: 'category' };
+const ALL: ShoppingFilter = {
+  list: 'GROCERIES',
+  later: false,
+  location: null,
+  category: '',
+  order: 'category',
+};
 
 /** Valor del filtro para lo que no tiene lugar; ningún lugar puede llamarse así, porque se recortan los espacios. */
 const NO_PLACE = ' ';
@@ -65,8 +77,10 @@ export class Shopping {
   protected readonly pictogram = pictogramFor;
   protected readonly entries = signal<ShoppingEntry[] | null>(null);
   protected readonly facets = signal(NO_FACETS);
+  /** En qué lista está lo que se edita: puede cambiar antes de guardar. */
+  protected readonly formList = signal<ShoppingList>('GROCERIES');
   protected readonly toPick = computed(() =>
-    categoriesToPick(this.facets().categories, this.space().kind),
+    classesOf(this.formList(), this.space().kind, this.entries() ?? [], this.facets().categories),
   );
   private readonly budget = signal<MonthBudget | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
@@ -93,7 +107,24 @@ export class Shopping {
   );
   /** Solo los que sirven para filtrar lo que hay en la lista. */
   protected readonly locations = computed(() => this.inUse((entry) => entry.location));
-  protected readonly categories = computed(() => this.inUse((entry) => entry.category));
+  /** Las clases de la lista, con cuántas cosas hay en cada una. */
+  protected readonly classes = computed(() => {
+    const { list, later } = this.filter();
+    const entries = this.entries() ?? [];
+    const here = entries.filter((entry) => entry.list === list && entry.later === later);
+    return classesOf(list, this.space().kind, entries).map((name) => ({
+      name,
+      count: here.filter((entry) => sameText(entry.category ?? '', name)).length,
+    }));
+  });
+  protected readonly info = computed(() => listInfo(this.filter().list));
+  protected readonly lists = computed(() =>
+    LISTS.map((list) => {
+      const entries = (this.entries() ?? []).filter((entry) => entry.list === list.id);
+      const later = entries.filter((entry) => entry.later).length;
+      return { ...list, now: entries.length - later, later };
+    }),
+  );
 
   constructor() {
     combineLatest([toObservable(this.spaceId), toObservable(this.refresh)])
@@ -137,6 +168,16 @@ export class Shopping {
     this.change({ later, location: null, category: '' });
   }
 
+  protected openList(list: ShoppingList): void {
+    this.addProblem.set(null);
+    this.change({ list, location: null, category: '' });
+  }
+
+  /** Volver a tocar la clase elegida las muestra todas. */
+  protected pickClass(name: string): void {
+    this.change({ category: this.filter().category === name ? '' : name });
+  }
+
   protected reload(): void {
     this.refresh.update((n) => n + 1);
   }
@@ -150,26 +191,33 @@ export class Shopping {
     }
     this.addProblem.set(null);
     this.busy.set(true);
-    this.api.add(this.spaceId(), { name: value, later: this.filter().later }).subscribe({
-      next: () => {
-        this.busy.set(false);
-        name.value = '';
-        name.focus();
-        this.announcement.set(`${value}: añadido a la lista`);
-        this.reload();
-      },
-      error: (err) => {
-        this.busy.set(false);
-        const problem = toUiProblem(err);
-        this.addProblem.set(problem.fieldErrors['name'] ?? problem.message);
-      },
-    });
+    const { list, later, category } = this.filter();
+    this.api
+      .add(this.spaceId(), { name: value, list, later, category: category || null })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          name.value = '';
+          name.focus();
+          this.announcement.set(`${value}: añadido a la lista`);
+          this.reload();
+        },
+        error: (err) => {
+          this.busy.set(false);
+          const problem = toUiProblem(err);
+          this.addProblem.set(
+            problem.fieldErrors['name'] ?? this.whereIs(value) ?? problem.message,
+          );
+        },
+      });
   }
 
   protected startNew(name: HTMLInputElement): void {
     this.selected.set(null);
     this.openForm({
       name: name.value.trim(),
+      list: this.filter().list,
+      category: this.filter().category || null,
       later: this.filter().later,
       location: this.filter().location,
     });
@@ -220,6 +268,7 @@ export class Shopping {
     this.editing.set(this.selected() !== null);
     this.addProblem.set(null);
     this.dialogProblem.set(null);
+    this.formList.set(entry.list ?? 'GROCERIES');
     this.form().load(entry);
     this.formDialog().open();
   }
@@ -243,8 +292,21 @@ export class Shopping {
     });
   }
 
+  /** Lo mismo no puede estar en dos listas: se dice en cuál está. */
+  private whereIs(name: string): string | null {
+    const entry = this.entries()?.find((e) => sameText(e.name, name));
+    if (!entry) {
+      return null;
+    }
+    const future = entry.later ? ', en compras futuras' : '';
+    return `«${entry.name}» ya está en ${listInfo(entry.list).name}${future}.`;
+  }
+
   private inUse(value: (entry: ShoppingEntry) => string | null): string[] {
-    const month = (this.entries() ?? []).filter((entry) => entry.later === this.filter().later);
+    const { list, later } = this.filter();
+    const month = (this.entries() ?? []).filter(
+      (entry) => entry.list === list && entry.later === later,
+    );
     return [...new Set(month.map(value).filter((v): v is string => v !== null))].sort((a, b) =>
       a.localeCompare(b, 'es'),
     );

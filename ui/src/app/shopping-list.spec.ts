@@ -15,6 +15,8 @@ function entry(name: string, change: Partial<ShoppingEntry> = {}): ShoppingEntry
     priority: 'NORMAL',
     neededBy: null,
     later: false,
+    list: 'GROCERIES',
+    detail: null,
     automatic: false,
     createdAt: '',
     version: 0,
@@ -34,12 +36,25 @@ const names = (entries: ShoppingEntry[]) => entries.map((e) => e.name);
 
 describe('shopping list', () => {
   it('filters by place, category and month', () => {
-    const all = { later: false, location: null, category: '', order: 'place' as const };
+    const all = {
+      list: 'GROCERIES' as const,
+      later: false,
+      location: null,
+      category: '',
+      order: 'place' as const,
+    };
     expect(names(filterEntries(LIST, all))).toEqual(['Pan', 'Jabón', 'Leche', 'Bombilla']);
     expect(names(filterEntries(LIST, { ...all, location: 'Cocina' }))).toEqual(['Pan', 'Leche']);
     expect(names(filterEntries(LIST, { ...all, location: '' }))).toEqual(['Bombilla']);
     expect(names(filterEntries(LIST, { ...all, category: 'Higiene' }))).toEqual(['Jabón']);
     expect(names(filterEntries(LIST, { ...all, later: true }))).toEqual(['Sofá']);
+  });
+
+  it('keeps each list apart', () => {
+    const entries = [...LIST, entry('Botas', { list: 'CLOTHES', category: 'Calzado' })];
+    const all = { later: false, location: null, category: '', order: 'place' as const };
+    expect(names(filterEntries(entries, { ...all, list: 'CLOTHES' }))).toEqual(['Botas']);
+    expect(filterEntries(entries, { ...all, list: 'GROCERIES' })).toHaveLength(4);
   });
 
   it('makes one list per place, with the urgent first and the unplaced last', () => {

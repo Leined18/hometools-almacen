@@ -117,7 +117,18 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                 />
               }
               @case ('shopping') {
-                <ht-shopping [space]="space" />
+                @defer (on immediate) {
+                  <ht-shopping [space]="space" />
+                } @loading {
+                  <div class="placeholder" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    Abriendo las listas…
+                  </div>
+                } @error {
+                  <p class="alert alert-error" role="alert">
+                    No se pudieron abrir las listas. Recarga la página.
+                  </p>
+                }
               }
               @case ('purchases') {
                 <ht-purchases [space]="space" />
@@ -206,7 +217,7 @@ export class Almacen {
   protected readonly linkError = signal(false);
   protected readonly views: { id: View; name: string; more?: string; icon: IconName }[] = [
     { id: 'items', name: 'Objetos', icon: 'box' },
-    { id: 'shopping', name: 'Lista', more: ' de compras', icon: 'basket' },
+    { id: 'shopping', name: 'Listas', more: ' de compras', icon: 'basket' },
     { id: 'purchases', name: 'Comprado', icon: 'receipt' },
     { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
   ];

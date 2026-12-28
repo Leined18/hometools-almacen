@@ -2,6 +2,14 @@
   @if (problem(); as p) {
     <p class="alert alert-error" role="alert">{{ p.message }}</p>
   }
+  <fieldset class="lists">
+    <legend>Lista</legend>
+    @for (option of lists; track option.id) {
+      <button type="button" [attr.aria-pressed]="option.id === list()" (click)="choose(option.id)">
+        <ht-icon [name]="option.icon" /> {{ option.name }}
+      </button>
+    }
+  </fieldset>
   <div class="form-grid">
     <label class="field field-wide">
       <span>Qué hay que comprar <abbr title="obligatorio">*</abbr></span>
@@ -9,11 +17,22 @@
         formControlName="name"
         maxlength="120"
         autocomplete="off"
-        placeholder="Ej.: Leche"
+        [placeholder]="'Ej.: ' + info().example"
         [attr.aria-invalid]="!!errorFor('name')"
         aria-describedby="err-shop-name"
       />
       <small id="err-shop-name" class="field-error">{{ errorFor('name') }}</small>
+    </label>
+    <label class="field field-wide">
+      <span>{{ info().detail }}</span>
+      <input
+        formControlName="detail"
+        maxlength="120"
+        autocomplete="off"
+        [placeholder]="'Ej.: ' + info().detailExample"
+        aria-describedby="err-shop-detail"
+      />
+      <small id="err-shop-detail" class="field-error">{{ errorFor('detail') }}</small>
     </label>
     <div class="field">
       <span id="shop-amount">Cantidad <abbr title="obligatorio">*</abbr></span>
@@ -71,7 +90,7 @@
         <input
           formControlName="category"
           maxlength="80"
-          placeholder="Ej.: Higiene"
+          [placeholder]="'Ej.: ' + (categories()[0] ?? 'Higiene')"
           aria-describedby="err-shop-category"
         />
         <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>
@@ -98,7 +117,7 @@
     </label>
     <label class="check field-wide">
       <input type="checkbox" formControlName="later" />
-      <span>Es para más adelante: no cuenta en la compra de este mes</span>
+      <span>Es una compra futura: no cuenta en el gasto de este mes</span>
     </label>
   </div>
   <footer class="dialog-actions">

@@ -142,7 +142,9 @@ class PostgresIT {
     @Test
     void buyingTheSameEntryTwiceAtOnceCountsOnce() throws Exception {
         UUID entry = shopping.add(
-                        spaceId, new NewShoppingEntry("Pan", null, "Cocina", 2, null, null, null, null, false), ANA)
+                        spaceId,
+                        new NewShoppingEntry("Pan", null, "Cocina", 2, null, null, null, null, false, null, null),
+                        ANA)
                 .id();
 
         List<Boolean> bought = inParallel(() -> {
@@ -174,7 +176,8 @@ class PostgresIT {
             }
             UUID entry = shopping.add(
                             spaceId,
-                            new NewShoppingEntry("Otro " + n, null, "Sitio " + n, 1, null, null, null, null, false),
+                            new NewShoppingEntry(
+                                    "Otro " + n, null, "Sitio " + n, 1, null, null, null, null, false, null, null),
                             ANA)
                     .id();
             return shopping.purchase(entry, 1, null, null, null, ANA);
@@ -199,7 +202,9 @@ class PostgresIT {
         budgets.save(spaceId, new BigDecimal("200"), Map.of(kitchen, 60), ANA);
         budgets.addExpense(spaceId, "Grifo", new BigDecimal("20.50"), "cocina", null, null, ANA);
         UUID entry = shopping.add(
-                        spaceId, new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false), ANA)
+                        spaceId,
+                        new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false, null, null),
+                        ANA)
                 .id();
         shopping.purchase(entry, 1, null, "Cocina", null, ANA);
 
@@ -243,7 +248,10 @@ class PostgresIT {
     void whatHasNoCategoryComesLast() {
         items.create(spaceId, new ItemDetails("Azada", null, null, null, 1, null, null, null, Map.of()), ANA);
         items.create(spaceId, details("Zumo", 1, Map.of()), ANA);
-        shopping.add(spaceId, new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false), ANA);
+        shopping.add(
+                spaceId,
+                new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false, null, null),
+                ANA);
 
         assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, 0, 10), ANA)
                         .items())
@@ -287,7 +295,9 @@ class PostgresIT {
     @Test
     void keepsReceiptsAndExpiryDatesThroughSimultaneousChanges() throws Exception {
         UUID entry = shopping.add(
-                        spaceId, new NewShoppingEntry("Leche", null, null, 6, null, null, null, null, false), ANA)
+                        spaceId,
+                        new NewShoppingEntry("Leche", null, null, 6, null, null, null, null, false, null, null),
+                        ANA)
                 .id();
         LocalDate soon = LocalDate.now().plusDays(2);
         Item milk = shopping.purchase(entry, 20, null, "Nevera", soon, ANA);

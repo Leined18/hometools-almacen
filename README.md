@@ -8,7 +8,8 @@ HomeTools, la familia del hogar de VitaTools.
   ajustes, escribiendo su nombre para confirmar.
 - **Objetos** con cantidad (unidades, gramos o mililitros), lugar, categoría, precio, notas y los **campos propios** que
   defina cada espacio. Se ven agrupados por categoría, y las categorías y lugares ya usados se eligen de un toque.
-- **Lista de compras** por categoría, lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
+- **Listas de compras**: comida y hogar, ropa, utensilios de cocina, muebles y otros, cada una con sus clases y sus compras
+  futuras ([ADR-0011](docs/adr/0011-varias-listas-de-compras.md)). Ordenadas por categoría, lugar, prioridad, fecha o precio. Al comprar algo, entra en el almacén en su sitio y queda en
   el histórico. Lo que empieza a escasear se apunta solo.
 - **Presupuesto mensual** del espacio, repartido por lugares si se quiere: primero se restan los gastos fijos,
   como el wifi, y se ve cuánto queda para comida y productos y si llega para la lista. Los fijos se apuntan solos al
@@ -71,7 +72,7 @@ para quien no lo es, un espacio o un objeto ajeno responde 404, como si no exist
 | `POST` | `/api/v1/spaces/{id}/items` | miembros | el número del objeto lo asigna la app |
 | `GET`, `PUT`, `DELETE` | `/api/v1/items/{id}` | miembros | `PUT` con `If-Match` (ETag): 412 si otra persona lo cambió antes |
 | `POST` | `/api/v1/items/{id}/quantity` | miembros | `{"delta": -1}`; seguro aunque dos personas lo hagan a la vez |
-| `GET`, `POST` | `/api/v1/spaces/{id}/shopping` | miembros | lo pendiente; para añadir basta `name`: lo demás se toma del objeto que se llame igual |
+| `GET`, `POST` | `/api/v1/spaces/{id}/shopping` | miembros | lo pendiente; para añadir basta `name`: lo demás se toma del objeto que se llame igual. `list`: `GROCERIES` (por defecto), `CLOTHES`, `KITCHENWARE`, `FURNITURE` u `OTHER`; `detail`: talla, medidas o modelo |
 | `PUT`, `DELETE` | `/api/v1/shopping/{id}` | miembros | `PUT` con `If-Match`; `DELETE` lo quita sin comprarlo |
 | `POST` | `/api/v1/shopping/{id}/purchase` | miembros | `{"quantity": 6, "total": 6.60, "location": "Nevera", "expiresOn": "2027-01-15"}`; devuelve el objeto |
 | `GET` | `/api/v1/spaces/{id}/purchases?page=&size=` | miembros | histórico, primero lo más reciente |
