@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.infrastructure.config;
 
 import com.hometools.apps.almacen.application.BarcodeService;
 import com.hometools.apps.almacen.application.BudgetService;
+import com.hometools.apps.almacen.application.CatalogPhotos;
 import com.hometools.apps.almacen.application.CustomFieldService;
 import com.hometools.apps.almacen.application.ItemService;
 import com.hometools.apps.almacen.application.PersonInvitationService;
@@ -142,8 +143,18 @@ class ApplicationConfig {
     }
 
     @Bean
-    PhotoService photoService(PhotoRepository photos, ItemRepository items, SpaceRepository spaces, Clock clock) {
-        return new PhotoService(photos, items, spaces, clock);
+    PhotoService photoService(
+            PhotoRepository photos,
+            ItemRepository items,
+            BarcodeRepository barcodes,
+            SpaceRepository spaces,
+            Clock clock) {
+        return new PhotoService(photos, items, barcodes, spaces, clock);
+    }
+
+    @Bean
+    CatalogPhotos catalogPhotos(BarcodeRepository barcodes, ProductCatalog catalog, PhotoService photos) {
+        return new CatalogPhotos(barcodes, catalog, photos);
     }
 
     @Bean

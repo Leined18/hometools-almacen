@@ -75,6 +75,8 @@ interface Row {
   fromCatalog: boolean;
   /** La que ya tenía guardada. */
   photo: PhotoRef | null;
+  /** Se le quitó la foto que traía: el objeto se queda sin ninguna. */
+  declined: boolean;
 }
 
 const MONTH = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -394,7 +396,11 @@ export class ReceiptScan {
 
   private keepPicture(row: Row, picture: string): void {
     this.problem.set(null);
-    this.change(row, { picture, fromCatalog: false });
+    this.change(row, { picture, fromCatalog: false, declined: false });
+  }
+
+  protected dropPicture(row: Row): void {
+    this.change(row, { picture: null, declined: !row.photo });
   }
 
   private price(row: Row, price: number, priceFrom: string): void {
@@ -455,6 +461,7 @@ export class ReceiptScan {
       picture: null,
       fromCatalog: false,
       photo: null,
+      declined: false,
     };
   }
 
@@ -559,7 +566,14 @@ export class ReceiptScan {
   private keepPictures(rows: Row[], purchases: Purchase[]): Observable<string>[] {
     return rows.map((row, i) => {
       const itemId = purchases[i]?.itemId;
-      if (!row.picture || !itemId) return EMPTY;
+      if (!itemId) return EMPTY;
+      // Si no, la app se la buscaría después.
+      if (row.declined)
+        return this.items.removePhoto(itemId).pipe(
+          ignoreElements(),
+          catchError(() => EMPTY),
+        );
+      if (!row.picture) return EMPTY;
       return this.items.putPhoto(itemId, row.picture, row.fromCatalog).pipe(
         ignoreElements(),
         catchError((err) =>

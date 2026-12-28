@@ -65,11 +65,11 @@ class OpenFoodFactsCatalogTest {
         assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
         server.removeContext("/api");
         answer(503, "ocupado");
-        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
+        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNAVAILABLE);
         server.removeContext("/api");
         answer(200, "esto no es JSON");
-        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
-        assertThat(new OpenFoodFactsCatalog("").find(MILK)).isEqualTo(CatalogProduct.UNKNOWN);
+        assertThat(catalog.find(MILK)).isEqualTo(CatalogProduct.UNAVAILABLE);
+        assertThat(new OpenFoodFactsCatalog("").find(MILK)).isEqualTo(CatalogProduct.UNAVAILABLE);
     }
 
     @Test
@@ -91,12 +91,13 @@ class OpenFoodFactsCatalogTest {
         });
         answerAt("/otra.jpg", 200, jpeg, StandardCharsets.ISO_8859_1);
         assertThat(catalog.find(MILK).photo()).isNull();
+        assertThat(catalog.find(MILK).complete()).isFalse();
 
         for (String other :
                 new String[] {"http://10.0.0.1/a.jpg", "https://images.openfoodfacts.org.malo.es/a.jpg", "x"}) {
             server.removeContext("/api");
             answer(200, "{\"product\": {\"product_name\": \"Pan\", \"image_front_url\": \"" + other + "\"}}");
-            assertThat(catalog.find(MILK)).isEqualTo(new CatalogProduct("Pan", null));
+            assertThat(catalog.find(MILK)).isEqualTo(new CatalogProduct("Pan", null, true));
         }
     }
 

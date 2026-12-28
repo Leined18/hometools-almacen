@@ -68,7 +68,7 @@ class OpenFoodFactsCatalog implements ProductCatalog {
     @Override
     public CatalogProduct find(Barcode barcode) {
         if (client == null) {
-            return CatalogProduct.UNKNOWN;
+            return CatalogProduct.UNAVAILABLE;
         }
         try {
             Map<String, Object> found = client.get()
@@ -78,20 +78,21 @@ class OpenFoodFactsCatalog implements ProductCatalog {
                     .retrieve()
                     .body(JSON);
             return found != null && found.get("product") instanceof Map<?, ?> product
-                    ? new CatalogProduct(nameOf(product).orElse(null), photoOf(product))
+                    ? describe(product)
                     : CatalogProduct.UNKNOWN;
         } catch (HttpClientErrorException.NotFound e) {
             return CatalogProduct.UNKNOWN;
         } catch (RestClientException e) {
             LOG.warn("El catálogo de productos no responde: {}", e.getClass().getSimpleName());
-            return CatalogProduct.UNKNOWN;
+            return CatalogProduct.UNAVAILABLE;
         }
     }
 
-    /** La descarga el servidor: así el navegador de la persona no se conecta con nadie más. */
-    private byte[] photoOf(Map<?, ?> product) {
+    /** La foto la descarga el servidor: así el navegador de la persona no se conecta con nadie más. */
+    private CatalogProduct describe(Map<?, ?> product) {
+        String name = nameOf(product).orElse(null);
         if (!(product.get("image_front_url") instanceof String url) || !isCatalogImage(url)) {
-            return null;
+            return new CatalogProduct(name, null, true);
         }
         try {
             byte[] bytes = photos.get().uri(URI.create(url)).exchange((request, response) -> {
@@ -102,10 +103,11 @@ class OpenFoodFactsCatalog implements ProductCatalog {
                     return body.readNBytes(ItemPhoto.MAX_BYTES + 1);
                 }
             });
-            return bytes != null && bytes.length <= ItemPhoto.MAX_BYTES && isJpeg(bytes) ? bytes : null;
+            boolean usable = bytes != null && bytes.length <= ItemPhoto.MAX_BYTES && isJpeg(bytes);
+            return new CatalogProduct(name, usable ? bytes : null, bytes != null);
         } catch (RestClientException | IllegalArgumentException e) {
             LOG.warn("No se pudo traer la foto del catálogo: {}", e.getClass().getSimpleName());
-            return null;
+            return new CatalogProduct(name, null, false);
         }
     }
 
