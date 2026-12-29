@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.application.NewShoppingEntry;
 import com.hometools.apps.almacen.domain.model.Barcode;
 import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.ListTemplate;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.Purchase;
@@ -53,8 +54,8 @@ public final class ShoppingDtos {
             @Schema(description = "Para más adelante: no cuenta en la compra del mes")
             Boolean later,
 
-            @Schema(description = "En qué lista; por defecto, la de comida y utensilios")
-            ShoppingList list,
+            @Schema(description = "Código de su lista; por defecto, la habitual", example = "GROCERIES")
+            String list,
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")
             @Size(max = ShoppingDetails.DETAIL_MAX)
@@ -91,8 +92,8 @@ public final class ShoppingDtos {
             LocalDate neededBy,
             Boolean later,
 
-            @Schema(description = "En qué lista; por defecto, la de comida y utensilios")
-            ShoppingList list,
+            @Schema(description = "Código de su lista; por defecto, la habitual", example = "GROCERIES")
+            String list,
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")
             @Size(max = ShoppingDetails.DETAIL_MAX)
@@ -117,6 +118,37 @@ public final class ShoppingDtos {
                     tags);
         }
     }
+
+    public record NewListRequest(
+            @Schema(description = "De cuál propuesta sale. Vacío si es inventada", example = "CLOTHES")
+            ListTemplate template,
+
+            @Schema(example = "Ropa") @NotBlank @Size(max = ShoppingList.NAME_MAX)
+            String name,
+
+            @Schema(description = "Nombre de un icono de la interfaz", example = "shirt") @NotBlank
+            String icon) {}
+
+    public record EditListRequest(
+            @NotBlank @Size(max = ShoppingList.NAME_MAX) String name,
+            @NotBlank String icon) {}
+
+    public record ListResponse(
+            String code,
+            String name,
+            String icon,
+
+            @Schema(description = "La habitual: ahí va lo que escasea y no se puede borrar")
+            boolean usual) {
+
+        public static ListResponse from(ShoppingList list) {
+            return new ListResponse(list.code(), list.name(), list.icon(), list.isUsual());
+        }
+    }
+
+    public record ClearedRequest(
+            @Schema(description = "true: quitar de la vista. false: recuperar") @NotNull
+            Boolean cleared) {}
 
     @Schema(description = "Lo que se ha comprado de verdad")
     public record PurchaseRequest(
@@ -220,7 +252,7 @@ public final class ShoppingDtos {
             Priority priority,
             LocalDate neededBy,
             boolean later,
-            ShoppingList list,
+            String list,
             String detail,
 
             @Schema(description = "La añadió la app porque quedaba poco")

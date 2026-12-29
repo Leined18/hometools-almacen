@@ -14,7 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 
 interface PurchaseJpaRepository extends JpaRepository<PurchaseJpaEntity, UUID> {
 
-    Page<PurchaseJpaEntity> findBySpaceId(UUID spaceId, Pageable pageable);
+    Page<PurchaseJpaEntity> findBySpaceIdAndCleared(UUID spaceId, boolean cleared, Pageable pageable);
 
     Optional<PurchaseJpaEntity> findFirstByItemIdOrderByPurchasedAtDesc(UUID itemId);
 
@@ -31,6 +31,14 @@ interface PurchaseJpaRepository extends JpaRepository<PurchaseJpaEntity, UUID> {
             + " where p.spaceId = :spaceId and p.merchant is not null and p.purchasedAt >= :from"
             + " and p.purchasedAt < :to group by p.merchant")
     List<MerchantTotal> spentByMerchant(UUID spaceId, Instant from, Instant to);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update PurchaseJpaEntity p set p.cleared = :cleared where p.id = :id")
+    void markCleared(UUID id, boolean cleared);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update PurchaseJpaEntity p set p.cleared = :cleared where p.spaceId = :spaceId and p.cleared <> :cleared")
+    void markAllCleared(UUID spaceId, boolean cleared);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update PurchaseJpaEntity p set p.location = :newLocation"

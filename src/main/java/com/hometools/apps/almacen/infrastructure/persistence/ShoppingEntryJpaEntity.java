@@ -6,7 +6,6 @@ import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
-import com.hometools.apps.almacen.domain.model.ShoppingList;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -71,9 +70,8 @@ class ShoppingEntryJpaEntity {
     @Column(nullable = false)
     boolean later;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    ShoppingList list;
+    @Column(nullable = false, length = 36)
+    String list;
 
     @Column(length = ShoppingDetails.DETAIL_MAX)
     String detail;

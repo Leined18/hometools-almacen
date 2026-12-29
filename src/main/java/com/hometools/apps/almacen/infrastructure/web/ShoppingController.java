@@ -6,6 +6,7 @@ import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.infrastructure.web.dto.ItemDtos.ItemResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.PageResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.AddShoppingRequest;
+import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.ClearedRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.EditShoppingRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.ShoppingDtos.PurchaseResponse;
@@ -100,14 +101,17 @@ class ShoppingController {
     }
 
     @GetMapping("/spaces/{spaceId}/purchases")
-    @Operation(summary = "Histórico de compras", description = "Primero lo más reciente")
+    @Operation(
+            summary = "Histórico de compras",
+            description = "Primero lo más reciente. Con cleared, lo que se apartó de la vista")
     PageResponse<PurchaseResponse> history(
             @PathVariable UUID spaceId,
+            @RequestParam(defaultValue = "false") boolean cleared,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size,
             @AuthenticationPrincipal Jwt jwt) {
         return PageResponse.from(
-                service.history(spaceId, page, size, jwt.getSubject()).map(PurchaseResponse::from));
+                service.history(spaceId, cleared, page, size, jwt.getSubject()).map(PurchaseResponse::from));
     }
 
     @PostMapping("/spaces/{spaceId}/purchases")
@@ -135,6 +139,23 @@ class ShoppingController {
         return service.recordedFrom(spaceId, code, jwt.getSubject()).stream()
                 .map(PurchaseResponse::from)
                 .toList();
+    }
+
+    @PutMapping("/spaces/{spaceId}/purchases/cleared")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(
+            summary = "Apartar de la vista todo lo comprado, o recuperarlo",
+            description = "No borra nada: sigue contando en el presupuesto")
+    void clearAll(
+            @PathVariable UUID spaceId, @Valid @RequestBody ClearedRequest request, @AuthenticationPrincipal Jwt jwt) {
+        service.clearAll(spaceId, request.cleared(), jwt.getSubject());
+    }
+
+    @PutMapping("/purchases/{id}/cleared")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Apartar de la vista una compra, o recuperarla")
+    void clear(@PathVariable UUID id, @Valid @RequestBody ClearedRequest request, @AuthenticationPrincipal Jwt jwt) {
+        service.clear(id, request.cleared(), jwt.getSubject());
     }
 
     @PutMapping("/purchases/{id}/total")

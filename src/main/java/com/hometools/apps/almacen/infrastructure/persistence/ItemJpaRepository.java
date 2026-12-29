@@ -41,6 +41,18 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
             + " from ItemJpaEntity i where i.spaceId = :spaceId")
     StockValue findStockValue(UUID spaceId);
 
+    @Query("select i.location as location, sum(i.price * i.quantity"
+            + " / case when i.unit = com.hometools.apps.almacen.domain.model.MeasureUnit.UNIT then 1 else 1000 end)"
+            + " as total from ItemJpaEntity i where i.spaceId = :spaceId and i.location is not null"
+            + " and i.price is not null group by i.location")
+    List<PlaceValue> findValueByPlace(UUID spaceId);
+
+    interface PlaceValue {
+        String getLocation();
+
+        BigDecimal getTotal();
+    }
+
     interface StockValue {
         BigDecimal getTotal();
 

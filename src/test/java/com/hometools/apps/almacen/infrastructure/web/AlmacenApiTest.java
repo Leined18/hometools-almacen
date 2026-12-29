@@ -922,13 +922,20 @@ class AlmacenApiTest {
     }
 
     @Test
-    void thereIsOneListForEachKindOfPurchase() throws Exception {
+    void aSpaceStartsWithOneListAndCreatesTheOthers() throws Exception {
+        as("ana", get(space + "/lists"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].code").value("GROCERIES"))
+                .andExpect(jsonPath("$[0].usual").value(true));
+        addList("CLOTHES", "Ropa");
+        String pets = addList(null, "Mascotas");
+
         addToList("{\"name\": \"Pan\"}");
         String shirt = addToList("{\"name\": \"Camisa blanca\", \"list\": \"CLOTHES\", \"detail\": \" Talla M \"}");
-        as("ana", get(space + "/shopping"))
-                .andExpect(jsonPath("$[0].list").value("GROCERIES"))
-                .andExpect(jsonPath("$[1].list").value("CLOTHES"))
-                .andExpect(jsonPath("$[1].detail").value("Talla M"));
+        addToList("{\"name\": \"Pienso\", \"list\": \"%s\"}".formatted(pets));
+        // Una propuesta que este espacio no tiene va a la habitual; lo que no es ninguna, se rechaza.
+        addToList("{\"name\": \"Sartén\", \"list\": \"KITCHENWARE\"}");
+        assertLists("GROCERIES", "CLOTHES", pets, "GROCERIES");
         as("ana", json(post(space + "/shopping"), "{\"name\": \"Silla\", \"list\": \"CARS\"}"))
                 .andExpect(status().isBadRequest());
 
@@ -937,43 +944,113 @@ class AlmacenApiTest {
                 .andExpect(jsonPath("$.category").value("Ropa"))
                 .andExpect(jsonPath("$.notes").value("Talla M"));
 
-        String sofa = addToList("{\"name\": \"Sofá\", \"list\": \"OTHER\", \"later\": true}");
-        String moved = "{\"name\": \"Sofá\", \"quantity\": 1, \"unit\": \"UNIT\", \"list\": \"FURNITURE\","
-                + " \"category\": \"Salón\", \"detail\": \"Menos de 2 m\", \"later\": true}";
-        as("ana", json(put("/api/v1/shopping/" + sofa), moved).header("If-Match", "\"0\""))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.list").value("FURNITURE"))
-                .andExpect(jsonPath("$.category").value("Salón"));
+        as("ana", json(put(space + "/lists/" + pets), "{\"name\": \"Gato\", \"icon\": \"drop\"}"))
+                .andExpect(jsonPath("$.name").value("Gato"));
+        as("ana", json(put(space + "/lists/" + pets), "{\"name\": \"ropa\", \"icon\": \"drop\"}"))
+                .andExpect(status().isConflict());
+        as("ana", json(put(space + "/lists/" + pets), "{\"name\": \"Gato\", \"icon\": \"<b>\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Al borrarla, lo apuntado pasa a la habitual, que no se puede borrar.
+        as("ana", delete(space + "/lists/" + pets)).andExpect(status().isNoContent());
+        assertLists("GROCERIES", "GROCERIES", "GROCERIES");
+        as("ana", delete(space + "/lists/GROCERIES")).andExpect(status().isConflict());
+        as("ana", delete(space + "/lists/" + pets)).andExpect(status().isNotFound());
+        as("eva", get(space + "/lists")).andExpect(status().isNotFound());
+
+        for (int i = 3; i <= 12; i++) {
+            addList(null, "Lista " + i);
+        }
+        as("ana", json(post(space + "/lists"), "{\"name\": \"Otra\", \"icon\": \"gift\"}"))
+                .andExpect(status().isConflict());
     }
 
     @Test
-    void aBusinessHasItsOwnLists() throws Exception {
+    void aBusinessHasItsOwnUsualList() throws Exception {
         addToList("{\"name\": \"Harina\"}");
+        addList("CLOTHES", "Ropa");
         addToList("{\"name\": \"Delantal\", \"list\": \"CLOTHES\"}");
-        addToList("{\"name\": \"Mesa\", \"list\": \"FURNITURE\"}");
         as("ana", json(put(space), "{\"name\": \"Panadería\", \"kind\": \"BUSINESS\"}"))
                 .andExpect(status().isOk());
 
-        // Lo que ya estaba apuntado pasa a la lista que hace su papel.
-        assertLists("STOCK", "CLEANING", "EQUIPMENT");
-        // Quien no la dice, o dice una de casa, también acierta.
+        // Cambia la habitual, con lo que tenía; las demás son de la persona.
+        as("ana", get(space + "/lists")).andExpect(jsonPath("$[*].name", contains("Mercancía", "Ropa")));
+        assertLists("STOCK", "CLOTHES");
         addToList("{\"name\": \"Levadura\"}");
-        String tray = addToList("{\"name\": \"Bandeja\", \"list\": \"KITCHENWARE\"}");
-        assertLists("STOCK", "CLEANING", "EQUIPMENT", "STOCK", "EQUIPMENT");
-        as("ana", get(purchase(tray, "{\"quantity\": 1}")))
-                .andExpect(jsonPath("$.category").value("Equipos"));
+        assertLists("STOCK", "CLOTHES", "STOCK");
 
-        // Lo que escasea se repone desde la lista de su categoría.
+        // Lo que escasea se repone desde la lista de su categoría, si la hay.
         createItem("{\"name\": \"Folios\", \"category\": \"papelería\", \"quantity\": 1, \"minQuantity\": 2}");
-        createItem("{\"name\": \"Azúcar\", \"category\": \"Obrador\", \"quantity\": 1, \"minQuantity\": 2}");
-        assertLists("STOCK", "CLEANING", "EQUIPMENT", "STOCK", "OFFICE", "STOCK");
+        addList("OFFICE", "Oficina");
+        createItem("{\"name\": \"Sobres\", \"category\": \"papelería\", \"quantity\": 1, \"minQuantity\": 2}");
+        assertLists("STOCK", "CLOTHES", "STOCK", "STOCK", "OFFICE");
 
+        // Un nombre propio se conserva.
+        as("ana", json(put(space + "/lists/STOCK"), "{\"name\": \"Obrador\", \"icon\": \"pot\"}"))
+                .andExpect(status().isOk());
         as("ana", json(put(space), "{\"name\": \"Mi casa\", \"kind\": \"HOME\"}"))
                 .andExpect(status().isOk());
-        assertLists("GROCERIES", "CLEANING", "OTHER", "GROCERIES", "OTHER", "GROCERIES");
-        // Quien aún pide la de utensilios los apunta con la comida.
-        addToList("{\"name\": \"Sartén\", \"list\": \"KITCHENWARE\"}");
-        assertLists("GROCERIES", "CLEANING", "OTHER", "GROCERIES", "OTHER", "GROCERIES", "GROCERIES");
+        as("ana", get(space + "/lists"))
+                .andExpect(jsonPath("$[0].code").value("GROCERIES"))
+                .andExpect(jsonPath("$[0].name").value("Obrador"));
+    }
+
+    @Test
+    void whatWasBoughtCanBeClearedAndRecovered() throws Exception {
+        purchase(addToList("{\"name\": \"Pan\"}"), "{\"quantity\": 1, \"total\": 2}");
+        purchase(addToList("{\"name\": \"Sal\"}"), "{\"quantity\": 1, \"total\": 3}");
+        String bread = "/api/v1/purchases/" + purchaseId("Pan") + "/cleared";
+        as("eva", json(put(space + "/purchases/cleared"), "{\"cleared\": true}"))
+                .andExpect(status().isNotFound());
+        as("eva", json(put(bread), "{\"cleared\": true}")).andExpect(status().isNotFound());
+
+        as("ana", json(put(bread), "{\"cleared\": true}")).andExpect(status().isNoContent());
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.items[*].name", contains("Sal")));
+        as("ana", json(put(space + "/purchases/cleared"), "{\"cleared\": true}"))
+                .andExpect(status().isNoContent());
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.items", hasSize(0)));
+        as("ana", get(space + "/purchases").param("cleared", "true")).andExpect(jsonPath("$.items", hasSize(2)));
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.spent").value(5.0));
+
+        as("ana", json(put(bread), "{\"cleared\": false}")).andExpect(status().isNoContent());
+        as("ana", get(space + "/purchases")).andExpect(jsonPath("$.items[*].name", contains("Pan")));
+        as("ana", json(put(space + "/purchases/cleared"), "{}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aNewMonthRepeatsTheBudgetAndKeepsWhatEachPlaceSaved() throws Exception {
+        String kitchen = placeId(addPlace("Cocina"));
+        String shares = "{\"amount\": 100, \"shares\": [{\"placeId\": \"%s\", \"percentage\": 50}]}".formatted(kitchen);
+        as("ana", json(put(space + "/budget"), shares)).andExpect(status().isNoContent());
+        YearMonth month = YearMonth.now(HOME);
+        jdbc.update("UPDATE budget SET month_start = ?", month.minusMonths(2).atDay(1));
+        addExpense("{\"concept\": \"Horno\", \"amount\": 20, \"location\": \"Cocina\", \"spentOn\": \"%s\"}"
+                .formatted(month.minusMonths(1).atDay(3)));
+
+        for (int visit = 0; visit < 2; visit++) {
+            as("ana", get(space + "/budget"))
+                    .andExpect(jsonPath("$.budget").value(100.0))
+                    .andExpect(jsonPath("$.confirmed").value(false))
+                    .andExpect(jsonPath("$.saved").value(180.0))
+                    .andExpect(jsonPath("$.shares[0].saved").value(80.0))
+                    .andExpect(jsonPath("$.shares[0].disposable").value(130.0))
+                    .andExpect(jsonPath("$.shares[1].saved").value(100.0));
+        }
+        as("ana", get(space + "/budget").param("month", month.minusMonths(1).toString()))
+                .andExpect(jsonPath("$.budget").value(100.0))
+                .andExpect(jsonPath("$.confirmed").value(true))
+                .andExpect(jsonPath("$.shares[0].available").value(30.0));
+
+        as("ana", json(put(space + "/budget"), shares)).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.confirmed").value(true));
+        as("ana", get(space + "/budget/suggestion").param("amount", "200"))
+                .andExpect(jsonPath("$[0].placeId").value(kitchen))
+                .andExpect(jsonPath("$[0].percentage").value(10));
+        as("ana", get(space + "/budget/suggestion").param("amount", "0")).andExpect(status().isBadRequest());
+
+        // Sin el lugar, lo que ahorró es de todos.
+        as("ana", delete(space + "/places/" + kitchen)).andExpect(status().isNoContent());
+        as("ana", get(space + "/budget")).andExpect(jsonPath("$.saved").value(180.0));
     }
 
     @Test
@@ -1503,6 +1580,14 @@ class AlmacenApiTest {
     /** Las listas de lo apuntado, de lo más antiguo a lo más nuevo. */
     private void assertLists(String... lists) throws Exception {
         as("ana", get(space + "/shopping")).andExpect(jsonPath("$[*].list", contains(lists)));
+    }
+
+    /** @return su código */
+    private String addList(String template, String name) throws Exception {
+        String from = template == null ? "null" : "\"" + template + "\"";
+        String request = "{\"template\": %s, \"name\": \"%s\", \"icon\": \"gift\"}".formatted(from, name);
+        return JsonPath.read(
+                body(as("ana", json(post(space + "/lists"), request)).andExpect(status().isCreated())), "$.code");
     }
 
     private String createSpace(String person, String name) throws Exception {

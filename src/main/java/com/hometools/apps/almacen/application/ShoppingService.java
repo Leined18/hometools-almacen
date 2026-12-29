@@ -5,6 +5,7 @@ import com.hometools.apps.almacen.domain.model.DomainValidationException;
 import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
+import com.hometools.apps.almacen.domain.model.ListTemplate;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.MerchantTotal;
 import com.hometools.apps.almacen.domain.model.Page;
@@ -12,11 +13,11 @@ import com.hometools.apps.almacen.domain.model.Purchase;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
-import com.hometools.apps.almacen.domain.model.SpaceKind;
 import com.hometools.apps.almacen.domain.port.BarcodeRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
+import com.hometools.apps.almacen.domain.port.ShoppingListRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.math.BigDecimal;
@@ -42,6 +43,7 @@ public class ShoppingService {
     private static final Logger AUDIT = LoggerFactory.getLogger("audit");
 
     private final ShoppingRepository shopping;
+    private final ShoppingListRepository lists;
     private final PurchaseRepository purchases;
     private final ItemRepository items;
     private final BarcodeRepository barcodes;
@@ -55,6 +57,7 @@ public class ShoppingService {
     /** @param zone de qué lugar es el día en que se compró */
     public ShoppingService(
             ShoppingRepository shopping,
+            ShoppingListRepository lists,
             PurchaseRepository purchases,
             ItemRepository items,
             BarcodeRepository barcodes,
@@ -63,13 +66,14 @@ public class ShoppingService {
             Clock clock,
             ZoneId zone) {
         this.shopping = shopping;
+        this.lists = lists;
         this.purchases = purchases;
         this.items = items;
         this.barcodes = barcodes;
         this.spaces = spaces;
         this.access = new SpaceAccess(spaces);
         this.places = new PlaceDirectory(places, spaces);
-        this.restocker = new Restocker(shopping, purchases, spaces, clock);
+        this.restocker = new Restocker(shopping, lists, purchases, spaces, clock);
         this.clock = clock;
         this.zone = zone;
     }
@@ -81,10 +85,10 @@ public class ShoppingService {
 
     @Transactional
     public ShoppingEntry add(UUID spaceId, NewShoppingEntry request, String userId) {
-        SpaceKind kind = access.requireMember(spaceId, userId).space().kind();
+        access.requireMember(spaceId, userId);
         spaces.lock(spaceId);
         Item known = items.findByName(spaceId, request.name()).orElse(null);
-        ShoppingDetails details = request.completedWith(known).listedFor(kind);
+        ShoppingDetails details = listed(spaceId, request.completedWith(known));
         List<ShoppingEntry> pending = shopping.findBySpace(spaceId);
         if (pending.size() >= ShoppingEntry.MAX_PER_SPACE) {
             throw new ConflictException(
@@ -100,11 +104,8 @@ public class ShoppingService {
     /** @param expectedVersion versión que la persona tenía abierta; {@code null} para no comprobarla */
     @Transactional
     public ShoppingEntry update(UUID id, ShoppingDetails details, Long expectedVersion, String userId) {
-        ShoppingEntry entry = shopping.findById(id).orElseThrow(ShoppingService::notFound);
-        SpaceKind kind = spaces.findMembership(entry.spaceId(), userId)
-                .orElseThrow(ShoppingService::notFound)
-                .space()
-                .kind();
+        ShoppingEntry entry =
+                shopping.findById(id).filter(e -> isMember(e, userId)).orElseThrow(ShoppingService::notFound);
         if (expectedVersion != null && expectedVersion != entry.version()) {
             throw new StaleVersionException();
         }
@@ -119,7 +120,7 @@ public class ShoppingService {
                 ? itemOf(entry).orElse(null)
                 : items.findByName(spaceId, details.name()).orElse(null);
         ShoppingEntry saved =
-                shopping.save(entry.edited(idOf(known), resolved(spaceId, details.listedFor(kind), known)));
+                shopping.save(entry.edited(idOf(known), resolved(spaceId, listed(spaceId, details), known)));
         AUDIT.info("shopping.updated id={} space={} by={}", id, spaceId, userId);
         return saved;
     }
@@ -270,7 +271,7 @@ public class ShoppingService {
         return day.atTime(12, 0).atZone(zone).toInstant();
     }
 
-    public Page<Purchase> history(UUID spaceId, int page, int size, String userId) {
+    public Page<Purchase> history(UUID spaceId, boolean cleared, int page, int size, String userId) {
         access.requireMember(spaceId, userId);
         if (page < 0) {
             throw new DomainValidationException("page", "La página no puede ser negativa");
@@ -278,24 +279,48 @@ public class ShoppingService {
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new DomainValidationException("size", "El tamaño de página debe estar entre 1 y " + MAX_PAGE_SIZE);
         }
-        return purchases.findBySpace(spaceId, page, size);
+        return purchases.findBySpace(spaceId, cleared, page, size);
+    }
+
+    /** Aparta de la vista todo lo comprado, o lo recupera. Sigue contando en el presupuesto y en los precios. */
+    @Transactional
+    public void clearAll(UUID spaceId, boolean cleared, String userId) {
+        access.requireMember(spaceId, userId);
+        purchases.markAllCleared(spaceId, cleared);
+        AUDIT.info("purchases.cleared={} space={} by={}", cleared, spaceId, userId);
+    }
+
+    /** Lo mismo con una sola compra. */
+    @Transactional
+    public void clear(UUID purchaseId, boolean cleared, String userId) {
+        Purchase purchase = purchaseOf(purchaseId, userId);
+        purchases.markCleared(purchaseId, cleared);
+        AUDIT.info("purchase.cleared={} id={} space={} by={}", cleared, purchaseId, purchase.spaceId(), userId);
     }
 
     /** Corrige lo que se pagó: cuenta en el presupuesto. No cambia el precio del objeto. */
     @Transactional
     public Purchase correctTotal(UUID purchaseId, BigDecimal total, String userId) {
-        Purchase purchase = purchases
-                .findById(purchaseId)
-                .filter(p -> spaces.findMembership(p.spaceId(), userId).isPresent())
-                .orElseThrow(() -> new NotFoundException("Esa compra ya no existe"));
+        Purchase purchase = purchaseOf(purchaseId, userId);
         Purchase corrected = purchase.withTotal(total);
         purchases.save(corrected);
         AUDIT.info("purchase.corrected id={} space={} by={}", purchaseId, purchase.spaceId(), userId);
         return corrected;
     }
 
+    private Purchase purchaseOf(UUID id, String userId) {
+        return purchases
+                .findById(id)
+                .filter(p -> spaces.findMembership(p.spaceId(), userId).isPresent())
+                .orElseThrow(() -> new NotFoundException("Esa compra ya no existe"));
+    }
+
     private static String stockCategory(ShoppingDetails details) {
-        return details.category() != null ? details.category() : details.list().stockCategory();
+        return details.category() != null
+                ? details.category()
+                : ListTemplate.find(details.list())
+                        .map(ListTemplate::stockCategory)
+                        .orElse(null);
     }
 
     private Item newItem(
@@ -317,6 +342,10 @@ public class ShoppingService {
         return Optional.ofNullable(entry.itemId())
                 .flatMap(items::findById)
                 .or(() -> items.findByName(entry.spaceId(), entry.details().name()));
+    }
+
+    private ShoppingDetails listed(UUID spaceId, ShoppingDetails details) {
+        return details.listedIn(ShoppingListService.resolve(lists.findBySpace(spaceId), details.list()));
     }
 
     private ShoppingDetails resolved(UUID spaceId, ShoppingDetails details, Item known) {

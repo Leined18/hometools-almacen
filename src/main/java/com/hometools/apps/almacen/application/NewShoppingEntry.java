@@ -5,7 +5,6 @@ import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
-import com.hometools.apps.almacen.domain.model.ShoppingList;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,7 +20,7 @@ public record NewShoppingEntry(
         Priority priority,
         LocalDate neededBy,
         boolean later,
-        ShoppingList list,
+        String list,
         String detail,
         List<String> tags) {
 

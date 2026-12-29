@@ -12,6 +12,7 @@ import java.util.List;
  * @param price    precio estimado por unidad, kilo o litro; {@code null} si no se sabe
  * @param neededBy fecha límite (opcional)
  * @param later    es para más adelante: no cuenta en la compra de este mes
+ * @param list     código de su lista de compras
  * @param detail   talla, medidas o modelo (opcional)
  */
 public record ShoppingDetails(
@@ -24,7 +25,7 @@ public record ShoppingDetails(
         Priority priority,
         LocalDate neededBy,
         boolean later,
-        ShoppingList list,
+        String list,
         String detail,
         List<String> tags) {
 
@@ -40,7 +41,6 @@ public record ShoppingDetails(
         unit = unit == null ? MeasureUnit.UNIT : unit;
         price = Money.check("price", price);
         priority = priority == null ? Priority.NORMAL : priority;
-        list = list == null ? ShoppingList.GROCERIES : list;
         detail = Text.checkLength("detail", Text.normalize(detail), DETAIL_MAX);
     }
 
@@ -54,8 +54,7 @@ public record ShoppingDetails(
                 name, category, newLocation, quantity, unit, price, priority, neededBy, later, list, detail, tags);
     }
 
-    /** Las listas son las de su clase de espacio. */
-    public ShoppingDetails listedFor(SpaceKind kind) {
+    public ShoppingDetails listedIn(ShoppingList newList) {
         return new ShoppingDetails(
                 name,
                 category,
@@ -66,7 +65,7 @@ public record ShoppingDetails(
                 priority,
                 neededBy,
                 later,
-                list.in(kind),
+                newList.code(),
                 detail,
                 tags);
     }

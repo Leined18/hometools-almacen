@@ -158,7 +158,7 @@ class PostgresIT {
         });
 
         assertThat(bought).containsOnlyOnce(true);
-        assertThat(shopping.history(spaceId, 0, 10, ANA).totalItems()).isEqualTo(1);
+        assertThat(shopping.history(spaceId, false, 0, 10, ANA).totalItems()).isEqualTo(1);
         assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, false, false, 0, 10), ANA)
                         .items())
                 .singleElement()
@@ -322,7 +322,8 @@ class PostgresIT {
                 .id();
         LocalDate soon = LocalDate.now().plusDays(2);
         Item milk = shopping.purchase(entry, 20, null, "Nevera", soon, ANA);
-        UUID purchase = shopping.history(spaceId, 0, 10, ANA).items().getFirst().id();
+        UUID purchase =
+                shopping.history(spaceId, false, 0, 10, ANA).items().getFirst().id();
         ReceiptFile file = ReceiptFile.of("%PDF-1.7 tique".getBytes(StandardCharsets.US_ASCII));
         AtomicInteger turn = new AtomicInteger();
 
@@ -341,7 +342,7 @@ class PostgresIT {
         });
 
         assertThat(attached).containsOnlyOnce(true);
-        var bought = shopping.history(spaceId, 0, 10, ANA).items().getFirst();
+        var bought = shopping.history(spaceId, false, 0, 10, ANA).items().getFirst();
         assertThat(bought.total()).isEqualByComparingTo("5");
         assertThat(receipts.get(bought.receiptId(), ANA).file()).isEqualTo(file);
         assertThat(items.get(milk.id(), ANA).details().expiries().byDate()).containsExactly(Map.entry(soon, 12));
