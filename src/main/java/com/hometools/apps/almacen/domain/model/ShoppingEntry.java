@@ -34,6 +34,11 @@ public record ShoppingEntry(
         return new ShoppingEntry(id, spaceId, itemId, details.listedFor(kind), automatic, createdAt, version);
     }
 
+    /** Sigue siendo cosa de la app si la añadió ella. */
+    public ShoppingEntry withoutLabel(String label) {
+        return new ShoppingEntry(id, spaceId, itemId, details.withoutLabel(label), automatic, createdAt, version);
+    }
+
     public boolean isNamed(String name) {
         return SearchText.fold(details.name()).equals(SearchText.fold(name).strip());
     }

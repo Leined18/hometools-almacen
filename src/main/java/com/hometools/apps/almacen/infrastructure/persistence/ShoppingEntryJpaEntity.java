@@ -3,19 +3,25 @@ package com.hometools.apps.almacen.infrastructure.persistence;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.Priority;
+import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.domain.model.ShoppingList;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -36,6 +42,11 @@ class ShoppingEntryJpaEntity {
 
     @Column(length = ItemDetails.CATEGORY_MAX)
     String category;
+
+    @ElementCollection
+    @CollectionTable(name = "shopping_entry_tag", joinColumns = @JoinColumn(name = "entry_id"))
+    @Column(name = "name", nullable = false, length = ItemDetails.CATEGORY_MAX)
+    Set<String> tags = new HashSet<>();
 
     @Column(length = ItemDetails.LOCATION_MAX)
     String location;
@@ -91,6 +102,8 @@ class ShoppingEntryJpaEntity {
         itemId = entry.itemId();
         name = details.name();
         category = details.category();
+        tags.retainAll(details.tags());
+        tags.addAll(details.tags());
         location = details.location();
         quantity = details.quantity();
         unit = details.unit();
@@ -105,7 +118,18 @@ class ShoppingEntryJpaEntity {
 
     ShoppingEntry toDomain() {
         ShoppingDetails details = new ShoppingDetails(
-                name, category, location, quantity, unit, price, priority, neededBy, later, list, detail);
+                name,
+                category,
+                location,
+                quantity,
+                unit,
+                price,
+                priority,
+                neededBy,
+                later,
+                list,
+                detail,
+                SearchText.sorted(tags));
         return new ShoppingEntry(id, spaceId, itemId, details, automatic, createdAt, version);
     }
 }

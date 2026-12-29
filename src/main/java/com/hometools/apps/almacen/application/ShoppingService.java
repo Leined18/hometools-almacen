@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.BoughtLine;
 import com.hometools.apps.almacen.domain.model.DomainValidationException;
+import com.hometools.apps.almacen.domain.model.Expiries;
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
@@ -154,6 +155,7 @@ public class ShoppingService {
                         spaceId,
                         entry.details().name(),
                         stockCategory(entry.details()),
+                        entry.details().tags(),
                         entry.details().detail(),
                         entry.details().unit(),
                         entry.details().price(),
@@ -214,7 +216,7 @@ public class ShoppingService {
         Instant now = clock.instant();
         Item item = items.findByName(spaceId, line.name())
                 .flatMap(known -> items.findByIdForUpdate(known.id()))
-                .orElseGet(() -> newItem(spaceId, line.name(), null, null, line.unit(), null, now));
+                .orElseGet(() -> newItem(spaceId, line.name(), null, List.of(), null, line.unit(), null, now));
         ensureSameUnit(line.unit(), item);
         ItemDetails placed = item.details().classified(line.category(), places.resolve(spaceId, line.location()));
         ItemDetails details = receipt.stocked()
@@ -297,8 +299,16 @@ public class ShoppingService {
     }
 
     private Item newItem(
-            UUID spaceId, String name, String category, String notes, MeasureUnit unit, BigDecimal price, Instant now) {
-        ItemDetails details = new ItemDetails(name, category, null, notes, 0, unit, null, price, Map.of());
+            UUID spaceId,
+            String name,
+            String category,
+            List<String> tags,
+            String notes,
+            MeasureUnit unit,
+            BigDecimal price,
+            Instant now) {
+        ItemDetails details =
+                new ItemDetails(name, category, null, notes, 0, unit, null, price, Map.of(), Expiries.NONE, tags);
         return Item.create(spaceId, spaces.nextItemNumber(spaceId), details, now);
     }
 

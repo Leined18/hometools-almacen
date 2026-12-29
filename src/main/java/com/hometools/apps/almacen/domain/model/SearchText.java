@@ -2,6 +2,8 @@ package com.hometools.apps.almacen.domain.model;
 
 import java.text.Normalizer;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -56,6 +58,11 @@ public final class SearchText {
         }
         String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
         return decomposed.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+
+    /** Por orden alfabético. En Java y no en SQL: el de PostgreSQL con tildes depende de cómo se creó la base de datos. */
+    public static List<String> sorted(Collection<String> texts) {
+        return texts.stream().sorted(Comparator.comparing(SearchText::fold)).toList();
     }
 
     /** Todas las palabras de un filtro: aquí cuentan también las cortas, como una talla o un número. */

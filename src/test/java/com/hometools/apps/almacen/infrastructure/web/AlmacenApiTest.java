@@ -401,6 +401,91 @@ class AlmacenApiTest {
     }
 
     @Test
+    void thingsHaveAsManyTagsAsNeededAndAreFoundByAnyOfThem() throws Exception {
+        String milk = createItem("""
+                {"name": "Leche", "category": "Comida", "tags": ["nivel 1", " Desayuno ", "comida", ""], "quantity": 1}
+                """);
+        createItem("{\"name\": \"Pan\", \"tags\": [\"Desayuno\"], \"quantity\": 1}");
+        String entry = addToList("{\"name\": \"Leche\"}");
+
+        // Sin repetir ni vacías; si no hay principal, lo es la primera.
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Comida"))
+                .andExpect(jsonPath("$.tags", contains("Desayuno", "nivel 1")));
+        assertFound("category=desayuno", "Leche", "Pan");
+        assertFound("q=NIVEL", "Leche");
+        as("ana", get(space + "/shopping")).andExpect(jsonPath("$[0].tags", hasSize(2)));
+        as("ana", get(space + "/facets"))
+                .andExpect(jsonPath("$.categories", contains("Comida", "Desayuno")))
+                .andExpect(jsonPath("$.tags", contains("Desayuno", "nivel 1")));
+
+        // Al eliminar la principal, la siguiente ocupa su sitio.
+        as("ana", delete(space + "/categories").param("name", "comida")).andExpect(status().isNoContent());
+        as("ana", get(milk))
+                .andExpect(jsonPath("$.category").value("Desayuno"))
+                .andExpect(jsonPath("$.tags", contains("nivel 1")));
+        as("ana", delete(space + "/categories").param("name", "nivel 1")).andExpect(status().isNoContent());
+        as("ana", get(space + "/shopping"))
+                .andExpect(jsonPath("$[0].category").value("Desayuno"))
+                .andExpect(jsonPath("$[0].tags", hasSize(0)));
+
+        // Lo que se compra por primera vez entra con las suyas.
+        String jam = addToList("{\"name\": \"Mermelada\", \"category\": \"Comida\", \"tags\": [\"nivel 2\"]}");
+        as("ana", get(purchase(jam, "{\"quantity\": 1}"))).andExpect(jsonPath("$.tags", contains("nivel 2")));
+        as("ana", delete("/api/v1/shopping/" + entry)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aPlaceShowsADrawingOrOneOfItsPhotos() throws Exception {
+        as("ana", json(post(space + "/places"), "{\"name\": \"Nevera\", \"picture\": \"FRIDGE\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.picture").value("FRIDGE"));
+        createItem("{\"name\": \"Leche\", \"quantity\": 1, \"location\": \"Nevera\"}");
+        String fridge = space + "/places/" + placeId("Nevera");
+
+        String first = shownPhoto(as("ana", multipart(fridge + "/photos").file(JPEG)));
+        String second = shownPhoto(as("ana", multipart(fridge + "/photos").file(JPEG)));
+        as("ana", get("/api/v1/photos/" + first))
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(JPEG.getBytes()));
+        as("eva", get("/api/v1/photos/" + first)).andExpect(status().isNotFound());
+        as("eva", multipart(fridge + "/photos").file(JPEG)).andExpect(status().isNotFound());
+        as("ana", multipart(fridge + "/photos").file(PDF)).andExpect(status().isBadRequest());
+
+        // Cambiar solo el nombre no cambia cómo se ve.
+        as("ana", json(put(fridge), "{\"name\": \"Frigorífico\"}"))
+                .andExpect(jsonPath("$.photoId").value(second))
+                .andExpect(jsonPath("$.photos", contains(first, second)));
+        as("ana", json(put(fridge), look("SAFE", first)))
+                .andExpect(jsonPath("$.photoId").value(first));
+        as("ana", json(put(fridge), look("SAFE", UUID.randomUUID().toString()))).andExpect(status().isBadRequest());
+
+        // Al quitar la que se ve, vuelve el dibujo.
+        as("ana", delete(fridge + "/photos/" + first))
+                .andExpect(jsonPath("$.photoId").isEmpty())
+                .andExpect(jsonPath("$.picture").value("SAFE"))
+                .andExpect(jsonPath("$.photos", contains(second)));
+        for (int i = 0; i < 5; i++) {
+            as("ana", multipart(fridge + "/photos").file(JPEG)).andExpect(status().isCreated());
+        }
+        as("ana", multipart(fridge + "/photos").file(JPEG)).andExpect(status().isConflict());
+
+        // Se borra con sus fotos, y lo que había queda sin colocar.
+        as("ana", delete(fridge)).andExpect(status().isNoContent());
+        assertFound("unplaced=true", "Leche");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM place_photo", Integer.class))
+                .isZero();
+    }
+
+    private static String look(String picture, String photoId) {
+        return "{\"name\": \"Frigorífico\", \"picture\": \"%s\", \"photoId\": \"%s\"}".formatted(picture, photoId);
+    }
+
+    private static String shownPhoto(ResultActions answer) throws Exception {
+        return JsonPath.read(body(answer.andExpect(status().isCreated())), "$.photoId");
+    }
+
+    @Test
     void placesAreSharedRenamedAndEmptiedWithoutLosingItems() throws Exception {
         String item = createItem(DRILL);
         String kitchen = placeId(addPlace("Cocina"));

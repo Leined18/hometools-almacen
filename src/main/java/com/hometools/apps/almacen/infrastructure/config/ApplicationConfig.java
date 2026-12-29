@@ -158,9 +158,10 @@ class ApplicationConfig {
             PhotoRepository photos,
             ItemRepository items,
             BarcodeRepository barcodes,
+            PlaceRepository places,
             SpaceRepository spaces,
             Clock clock) {
-        return new PhotoService(photos, items, barcodes, spaces, clock);
+        return new PhotoService(photos, items, barcodes, places, spaces, clock);
     }
 
     @Bean

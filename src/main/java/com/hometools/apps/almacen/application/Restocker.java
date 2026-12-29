@@ -76,7 +76,8 @@ class Restocker {
                 null,
                 false,
                 ShoppingList.toRestock(d.category(), space.kind()),
-                null);
+                null,
+                d.tags());
         shopping.save(ShoppingEntry.create(item.spaceId(), item.id(), details, true, clock.instant()));
     }
 

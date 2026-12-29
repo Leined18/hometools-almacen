@@ -11,6 +11,7 @@ import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Membership;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.SearchText;
+import com.hometools.apps.almacen.domain.model.ShoppingEntry;
 import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.port.CustomFieldRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
@@ -163,7 +164,7 @@ public class ItemService {
     }
 
     /**
-     * Quita la categoría a los objetos y a lo apuntado en las listas, y así deja de existir. Lo ya comprado la conserva:
+     * Quita la etiqueta, principal o no, a los objetos y a lo apuntado en las listas, y así deja de existir. Lo ya comprado la conserva:
      * es historia.
      */
     @Transactional
@@ -171,9 +172,14 @@ public class ItemService {
         access.requireOwner(spaceId, userId);
         List<Item> affected = items.findInCategory(spaceId, category);
         for (Item item : affected) {
-            items.save(item.withDetails(item.details().withoutCategory(), item.updatedAt()));
+            items.save(item.withDetails(item.details().withoutLabel(category), item.updatedAt()));
         }
-        shopping.clearCategory(spaceId, category);
+        for (ShoppingEntry entry : shopping.findBySpace(spaceId)) {
+            ShoppingEntry cleared = entry.withoutLabel(category);
+            if (!cleared.equals(entry)) {
+                shopping.save(cleared);
+            }
+        }
         AUDIT.info("category.deleted space={} items={} by={}", spaceId, affected.size(), userId);
     }
 

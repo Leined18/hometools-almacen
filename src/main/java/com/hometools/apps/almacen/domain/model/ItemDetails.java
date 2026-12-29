@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.domain.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -9,6 +10,8 @@ import java.util.UUID;
 /**
  * Datos editables de un objeto, ya normalizados y validados. Los textos vacíos se guardan como {@code null}.
  *
+ * @param category     su etiqueta principal, la que agrupa
+ * @param tags         las demás etiquetas
  * @param minQuantity  con esta cantidad o menos, «queda poco»; {@code null} para no avisar
  * @param unit         en qué se mide la cantidad
  * @param price        precio en euros por unidad, kilo o litro, según {@code unit}
@@ -25,7 +28,8 @@ public record ItemDetails(
         Integer minQuantity,
         BigDecimal price,
         Map<UUID, String> customValues,
-        Expiries expiries) {
+        Expiries expiries,
+        List<String> tags) {
 
     public static final int NAME_MAX = 120;
     public static final int CATEGORY_MAX = 80;
@@ -35,7 +39,9 @@ public record ItemDetails(
 
     public ItemDetails {
         name = Text.required("name", name, NAME_MAX);
-        category = Text.checkLength("category", Text.normalize(category), CATEGORY_MAX);
+        Labels labels = Labels.of(category, tags);
+        category = labels.main();
+        tags = labels.others();
         location = Text.checkLength("location", Text.normalize(location), LOCATION_MAX);
         notes = Text.checkLength("notes", Text.normalize(notes), NOTES_MAX);
         checkQuantity("quantity", quantity);
@@ -51,7 +57,7 @@ public record ItemDetails(
         }
     }
 
-    /** Sin fechas de caducidad. */
+    /** Sin fechas de caducidad ni más etiquetas. */
     public ItemDetails(
             String name,
             String category,
@@ -62,7 +68,18 @@ public record ItemDetails(
             Integer minQuantity,
             BigDecimal price,
             Map<UUID, String> customValues) {
-        this(name, category, location, notes, quantity, unit, minQuantity, price, customValues, Expiries.NONE);
+        this(
+                name,
+                category,
+                location,
+                notes,
+                quantity,
+                unit,
+                minQuantity,
+                price,
+                customValues,
+                Expiries.NONE,
+                List.of());
     }
 
     public boolean isLow() {
@@ -81,16 +98,29 @@ public record ItemDetails(
                 minQuantity,
                 price,
                 customValues,
-                expiries.consume((long) quantity - newQuantity));
+                expiries.consume((long) quantity - newQuantity),
+                tags);
     }
 
     public ItemDetails withLocation(String newLocation) {
         return new ItemDetails(
-                name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues, expiries);
+                name, category, newLocation, notes, quantity, unit, minQuantity, price, customValues, expiries, tags);
     }
 
-    public ItemDetails withoutCategory() {
-        return new ItemDetails(name, null, location, notes, quantity, unit, minQuantity, price, customValues, expiries);
+    /** Si era la principal y hay más, pasa a serlo la siguiente. */
+    public ItemDetails withoutLabel(String label) {
+        return new ItemDetails(
+                name,
+                Labels.isSame(category, label) ? null : category,
+                location,
+                notes,
+                quantity,
+                unit,
+                minQuantity,
+                price,
+                customValues,
+                expiries,
+                Labels.without(tags, label));
     }
 
     /** Con otra categoría o en otro lugar; {@code null} deja lo que había. */
@@ -105,11 +135,13 @@ public record ItemDetails(
                 minQuantity,
                 price,
                 customValues,
-                expiries);
+                expiries,
+                tags);
     }
 
     public ItemDetails withCustomValues(Map<UUID, String> values) {
-        return new ItemDetails(name, category, location, notes, quantity, unit, minQuantity, price, values, expiries);
+        return new ItemDetails(
+                name, category, location, notes, quantity, unit, minQuantity, price, values, expiries, tags);
     }
 
     public ItemDetails withoutField(UUID fieldId) {
@@ -138,7 +170,8 @@ public record ItemDetails(
                 minQuantity,
                 priceAfter(bought, total),
                 customValues,
-                dated.consume(dated.total() - stocked));
+                dated.consume(dated.total() - stocked),
+                tags);
     }
 
     /** Toma el precio de una compra antigua si no había ninguno: uno más reciente vale más. */
@@ -155,7 +188,8 @@ public record ItemDetails(
                         minQuantity,
                         priceAfter(bought, total),
                         customValues,
-                        expiries);
+                        expiries,
+                        tags);
     }
 
     /** El precio que sale de lo pagado, o el que había si no se sabe. */

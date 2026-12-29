@@ -58,7 +58,10 @@ public final class ShoppingDtos {
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")
             @Size(max = ShoppingDetails.DETAIL_MAX)
-            String detail) {
+            String detail,
+
+            @Schema(description = "Más etiquetas, además de la categoría")
+            List<String> tags) {
 
         public NewShoppingEntry toNewEntry() {
             return new NewShoppingEntry(
@@ -72,7 +75,8 @@ public final class ShoppingDtos {
                     neededBy,
                     Boolean.TRUE.equals(later),
                     list,
-                    detail);
+                    detail,
+                    tags);
         }
     }
 
@@ -92,7 +96,10 @@ public final class ShoppingDtos {
 
             @Schema(description = "Talla, medidas o modelo", example = "Talla M")
             @Size(max = ShoppingDetails.DETAIL_MAX)
-            String detail) {
+            String detail,
+
+            @Schema(description = "Más etiquetas, además de la categoría")
+            List<String> tags) {
 
         public ShoppingDetails toDetails() {
             return new ShoppingDetails(
@@ -106,7 +113,8 @@ public final class ShoppingDtos {
                     neededBy,
                     Boolean.TRUE.equals(later),
                     list,
-                    detail);
+                    detail,
+                    tags);
         }
     }
 
@@ -203,6 +211,7 @@ public final class ShoppingDtos {
 
             String name,
             String category,
+            @Schema(description = "Las demás etiquetas") List<String> tags,
             String location,
             int quantity,
             MeasureUnit unit,
@@ -227,6 +236,7 @@ public final class ShoppingDtos {
                     entry.itemId(),
                     d.name(),
                     d.category(),
+                    d.tags(),
                     d.location(),
                     d.quantity(),
                     d.unit(),

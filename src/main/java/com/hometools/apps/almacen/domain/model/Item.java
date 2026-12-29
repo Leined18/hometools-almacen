@@ -38,6 +38,7 @@ public record Item(
                 " \n",
                 details.name(),
                 nullToEmpty(details.category()),
+                String.join(" \n", details.tags()),
                 nullToEmpty(details.location()),
                 nullToEmpty(details.notes()),
                 String.join(" \n", details.customValues().values())));

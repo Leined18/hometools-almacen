@@ -6,6 +6,7 @@ import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemDetails;
 import com.hometools.apps.almacen.domain.model.MeasureUnit;
 import com.hometools.apps.almacen.domain.model.PhotoRef;
+import com.hometools.apps.almacen.domain.model.SearchText;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -21,7 +22,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -44,6 +47,11 @@ class ItemJpaEntity {
 
     @Column(length = ItemDetails.CATEGORY_MAX)
     String category;
+
+    @ElementCollection
+    @CollectionTable(name = "item_tag", joinColumns = @JoinColumn(name = "item_id"))
+    @Column(name = "name", nullable = false, length = ItemDetails.CATEGORY_MAX)
+    Set<String> tags = new HashSet<>();
 
     @Column(length = ItemDetails.LOCATION_MAX)
     String location;
@@ -118,6 +126,8 @@ class ItemJpaEntity {
         ItemDetails details = item.details();
         name = details.name();
         category = details.category();
+        tags.retainAll(details.tags());
+        tags.addAll(details.tags());
         location = details.location();
         notes = details.notes();
         quantity = details.quantity();
@@ -146,7 +156,8 @@ class ItemJpaEntity {
                 minQuantity,
                 price,
                 customValues,
-                Expiries.of(expiries));
+                Expiries.of(expiries),
+                SearchText.sorted(tags));
         PhotoRef photo = photoId == null ? null : new PhotoRef(photoId, photoFromCatalog);
         return new Item(id, spaceId, number, details, photo, createdAt, updatedAt, version);
     }

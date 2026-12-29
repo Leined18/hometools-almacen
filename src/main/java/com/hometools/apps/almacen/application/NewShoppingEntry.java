@@ -8,6 +8,7 @@ import com.hometools.apps.almacen.domain.model.ShoppingDetails;
 import com.hometools.apps.almacen.domain.model.ShoppingList;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /** Algo que se añade a la lista. Basta el nombre: lo que falte se toma del objeto del almacén que se llame igual. */
 public record NewShoppingEntry(
@@ -21,7 +22,8 @@ public record NewShoppingEntry(
         LocalDate neededBy,
         boolean later,
         ShoppingList list,
-        String detail) {
+        String detail,
+        List<String> tags) {
 
     /** @param known objeto con el mismo nombre, o {@code null} */
     ShoppingDetails completedWith(Item known) {
@@ -38,6 +40,7 @@ public record NewShoppingEntry(
                 neededBy,
                 later,
                 list,
-                detail);
+                detail,
+                category == null && item != null ? item.tags() : tags);
     }
 }

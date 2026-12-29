@@ -142,7 +142,7 @@ class BudgetTest {
 
     private static ShoppingDetails entry(String location, String price) {
         BigDecimal amount = price == null ? null : new BigDecimal(price);
-        return new ShoppingDetails("Algo", null, location, 1, null, amount, null, null, false, null, null);
+        return new ShoppingDetails("Algo", null, location, 1, null, amount, null, null, false, null, null, List.of());
     }
 
     private static void assertBalance(

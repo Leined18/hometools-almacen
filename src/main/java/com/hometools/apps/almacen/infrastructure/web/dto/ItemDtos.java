@@ -50,13 +50,16 @@ public final class ItemDtos {
             Map<UUID, String> customValues,
 
             @Schema(description = "Cuánto caduca cada día. Sin ellas, el objeto se queda sin fechas")
-            List<@Valid ExpiryDto> expiries) {
+            List<@Valid ExpiryDto> expiries,
+
+            @Schema(description = "Más etiquetas, además de la categoría", example = "[\"nivel 1\"]")
+            List<String> tags) {
 
         public ItemDetails toDetails() {
             Map<UUID, String> values = new HashMap<>(customValues == null ? Map.of() : customValues);
             values.values().removeIf(value -> value == null);
             return new ItemDetails(
-                    name, category, location, notes, quantity, unit, minQuantity, price, values, dates());
+                    name, category, location, notes, quantity, unit, minQuantity, price, values, dates(), tags);
         }
 
         /** La misma fecha repetida se junta. */
@@ -90,6 +93,7 @@ public final class ItemDtos {
 
             String name,
             String category,
+            @Schema(description = "Las demás etiquetas") List<String> tags,
             String location,
             String notes,
             int quantity,
@@ -117,6 +121,7 @@ public final class ItemDtos {
                     item.number(),
                     d.name(),
                     d.category(),
+                    d.tags(),
                     d.location(),
                     d.notes(),
                     d.quantity(),

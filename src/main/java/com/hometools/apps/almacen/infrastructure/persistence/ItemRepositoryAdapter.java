@@ -11,7 +11,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -106,8 +105,9 @@ class ItemRepositoryAdapter implements ItemRepository {
     public ItemFacets facets(UUID spaceId, LocalDate expiryLimit) {
         var value = jpa.findStockValue(spaceId);
         return new ItemFacets(
-                sorted(jpa.findCategories(spaceId)),
-                sorted(places.findNames(spaceId)),
+                SearchText.sorted(jpa.findCategories(spaceId)),
+                SearchText.sorted(jpa.findTags(spaceId)),
+                SearchText.sorted(places.findNames(spaceId)),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.expiresBy(expiryLimit))),
                 value.getTotal().setScale(2, RoundingMode.HALF_UP),
@@ -137,10 +137,5 @@ class ItemRepositoryAdapter implements ItemRepository {
 
     private static List<Item> toDomain(List<ItemJpaEntity> entities) {
         return entities.stream().map(ItemJpaEntity::toDomain).toList();
-    }
-
-    /** En Java y no en SQL: el orden con tildes de PostgreSQL depende de cómo se creó la base de datos. */
-    private static List<String> sorted(List<String> values) {
-        return values.stream().sorted(Comparator.comparing(SearchText::fold)).toList();
     }
 }
