@@ -6,13 +6,21 @@ import { MeasureUnit } from './units';
 
 export type Priority = 'HIGH' | 'NORMAL' | 'LOW';
 
-/** Las de casa y las de empresa (ver lists.ts). */
-export type ShoppingList =
-  'GROCERIES' | 'CLOTHES' | 'FURNITURE' | 'STOCK' | 'OFFICE' | 'CLEANING' | 'EQUIPMENT' | 'OTHER';
+/** Una lista de compras del espacio. Su código es el de su plantilla (ver lists.ts) o, si es inventada, uno propio. */
+export interface SpaceList {
+  code: string;
+  name: string;
+  icon: string;
+  /** La principal: siempre está. */
+  usual: boolean;
+}
 
 export interface ShoppingInput {
   name: string;
+  /** La etiqueta principal: la que agrupa. */
   category: string | null;
+  /** Las demás etiquetas. */
+  tags: string[];
   location: string | null;
   quantity: number;
   unit: MeasureUnit;
@@ -23,7 +31,8 @@ export interface ShoppingInput {
   neededBy: string | null;
   /** Para más adelante: no cuenta en la compra del mes. */
   later: boolean;
-  list: ShoppingList;
+  /** El código de su lista. */
+  list: string;
   /** Talla, medidas o modelo. */
   detail: string | null;
 }
@@ -119,6 +128,31 @@ export class ShoppingApi {
   private readonly http = inject(HttpClient);
   private readonly base = 'api/v1';
 
+  lists(spaceId: string): Observable<SpaceList[]> {
+    return this.http.get<SpaceList[]>(`${this.base}/spaces/${spaceId}/lists`);
+  }
+
+  /** @param list con `template`, la de esa plantilla */
+  addList(
+    spaceId: string,
+    list: { name: string; icon: string; template?: string },
+  ): Observable<SpaceList> {
+    return this.http.post<SpaceList>(`${this.base}/spaces/${spaceId}/lists`, list);
+  }
+
+  editList(
+    spaceId: string,
+    code: string,
+    list: { name: string; icon: string },
+  ): Observable<SpaceList> {
+    return this.http.put<SpaceList>(`${this.base}/spaces/${spaceId}/lists/${code}`, list);
+  }
+
+  /** Lo que tenga apuntado pasa a la principal. */
+  removeList(spaceId: string, code: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/spaces/${spaceId}/lists/${code}`);
+  }
+
   list(spaceId: string): Observable<ShoppingEntry[]> {
     return this.http.get<ShoppingEntry[]>(`${this.base}/spaces/${spaceId}/shopping`);
   }
@@ -169,8 +203,18 @@ export class ShoppingApi {
     return this.http.put<Purchase>(`${this.base}/purchases/${purchase.id}/total`, { total });
   }
 
-  history(spaceId: string, page: number): Observable<PageOf<Purchase>> {
-    const params = new HttpParams().set('page', page);
+  /** @param cleared lo que se ha quitado de la vista, en vez de lo que se ve */
+  history(spaceId: string, page: number, cleared = false): Observable<PageOf<Purchase>> {
+    const params = new HttpParams().set('page', page).set('cleared', cleared);
     return this.http.get<PageOf<Purchase>>(`${this.base}/spaces/${spaceId}/purchases`, { params });
+  }
+
+  /** Quita una compra de la vista o la devuelve. Sigue contando en el presupuesto. */
+  clear(purchase: Purchase, cleared: boolean): Observable<void> {
+    return this.http.put<void>(`${this.base}/purchases/${purchase.id}/cleared`, { cleared });
+  }
+
+  clearAll(spaceId: string, cleared: boolean): Observable<void> {
+    return this.http.put<void>(`${this.base}/spaces/${spaceId}/purchases/cleared`, { cleared });
   }
 }

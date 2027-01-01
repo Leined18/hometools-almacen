@@ -18,6 +18,7 @@ class BudgetTest {
     private static final UUID SPACE = UUID.randomUUID();
     private static final Place KITCHEN = new Place(UUID.randomUUID(), SPACE, "Cocina");
     private static final Place BATH = new Place(UUID.randomUUID(), SPACE, "Baño");
+    private static final List<Place> PLACES = List.of(BATH, KITCHEN);
 
     @Test
     void sharesCannotExceedTheWhole() {
@@ -62,7 +63,8 @@ class BudgetTest {
                 List.of(spending(null, "20", 0)),
                 List.of(recurring("Cocina", "15"), recurring(null, "30")),
                 List.of(entry("Cocina", "5")),
-                null);
+                null,
+                Savings.NONE);
 
         assertThat(summary.balance().upcoming()).isEqualByComparingTo("45");
         assertBalance(summary.balance(), "400", "20", "335", "330");
@@ -80,7 +82,8 @@ class BudgetTest {
                 List.of(new Spending("Cocina", new BigDecimal("50"), new BigDecimal("30"), 0), spending(null, "80", 0)),
                 List.of(recurring(null, "30")),
                 List.of(),
-                null);
+                null,
+                Savings.NONE);
 
         assertThat(summary.balance().fixed()).isEqualByComparingTo("60");
         assertThat(summary.balance().spendable()).isEqualByComparingTo("340");
@@ -123,11 +126,59 @@ class BudgetTest {
     }
 
     private static MonthSummary summary(Budget budget, List<Spending> spending, List<ShoppingDetails> list) {
-        return MonthSummary.of(YearMonth.of(2026, 12), budget, List.of(BATH, KITCHEN), spending, List.of(), list, null);
+        return MonthSummary.of(
+                YearMonth.of(2026, 12), budget, List.of(BATH, KITCHEN), spending, List.of(), list, null, Savings.NONE);
+    }
+
+    /** La cocina ahorra 90 € el primer mes, gasta 40 € de más el segundo y sigue teniendo 50 €. */
+    @Test
+    void whatIsNotSpentIsKeptAndPaysForLaterExcesses() {
+        Budget month = budget("400", Map.of(KITCHEN.id(), 60));
+        Savings savings = Savings.NONE
+                .after(month, PLACES, List.of(spending("Cocina", "150", 0), spending("Baño", "60", 0)))
+                .after(month, PLACES, List.of(spending("Cocina", "280", 0), spending(null, "300", 0)));
+
+        assertThat(savings.byPlace().get(KITCHEN.id())).isEqualByComparingTo("50");
+        assertThat(savings.common()).isEqualByComparingTo("0");
+        assertThat(savings.total()).isEqualByComparingTo("50");
+
+        MonthSummary summary = MonthSummary.of(
+                YearMonth.of(2026, 12),
+                month.repeatedIn(YearMonth.of(2027, 1)),
+                PLACES,
+                List.of(spending("Cocina", "40", 0)),
+                List.of(),
+                List.of(),
+                null,
+                savings);
+        assertThat(summary.confirmed()).isFalse();
+        assertThat(summary.saved()).isEqualByComparingTo("50");
+        assertThat(summary.shares().getFirst().disposable()).isEqualByComparingTo("250");
+
+        // Sin parte propia, lo que tenía pasa a lo común. Un mes sin reparto lo ahorra todo ahí.
+        assertThat(savings.outside(budget("400", Map.of(BATH.id(), 10)))).isEqualByComparingTo("50");
+        assertThat(savings.after(budget("100", Map.of()), PLACES, List.of(spending("Cocina", "30", 0)))
+                        .common())
+                .isEqualByComparingTo("70");
+    }
+
+    @Test
+    void suggestsWhatEachPlaceUsuallySpends() {
+        Map<String, BigDecimal> spent = Map.of("Cocina", new BigDecimal("240"));
+        Map<String, BigDecimal> stock = Map.of("Cocina", new BigDecimal("900"), "Baño", new BigDecimal("20"));
+
+        assertThat(SuggestedShares.of(new BigDecimal("400"), PLACES, spent, stock))
+                .containsOnly(Map.entry(KITCHEN.id(), 60), Map.entry(BATH.id(), 5));
+        // Lo que cuesta un taladro no le quita su parte a la comida, y nunca se pasa del total.
+        assertThat(SuggestedShares.of(new BigDecimal("400"), PLACES, spent, Map.of("Baño", new BigDecimal("5000"))))
+                .containsOnly(Map.entry(KITCHEN.id(), 60), Map.entry(BATH.id(), 40));
+        assertThat(SuggestedShares.of(new BigDecimal("100"), PLACES, spent, stock))
+                .containsOnly(Map.entry(KITCHEN.id(), 100));
+        assertThat(SuggestedShares.of(null, PLACES, Map.of(), Map.of())).isEmpty();
     }
 
     private static Budget budget(String amount, Map<UUID, Integer> shares) {
-        return new Budget(SPACE, new BigDecimal(amount), shares);
+        return new Budget(SPACE, YearMonth.of(2026, 12), new BigDecimal(amount), shares, true);
     }
 
     private static Spending spending(String location, String total, long unpriced) {
@@ -142,7 +193,7 @@ class BudgetTest {
 
     private static ShoppingDetails entry(String location, String price) {
         BigDecimal amount = price == null ? null : new BigDecimal(price);
-        return new ShoppingDetails("Algo", null, location, 1, null, amount, null, null, false, null, null);
+        return new ShoppingDetails("Algo", null, location, 1, null, amount, null, null, false, null, null, List.of());
     }
 
     private static void assertBalance(

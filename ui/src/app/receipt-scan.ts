@@ -27,7 +27,7 @@ import { fingerprint, productsIn, ReceiptCode, receiptCodeIn } from './barcode';
 import { BarcodeCamera, WHOLE } from './barcode-camera';
 import { BarcodeReader } from './barcode-reader';
 import { BudgetApi } from './budget.api';
-import { asKnown, categoriesToPick } from './categories';
+import { asKnown, categoriesToPick, labelsOf } from './categories';
 import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { Icon } from './icon';
@@ -38,6 +38,7 @@ import { pictureIn, pictureOf } from './picture';
 import { PriceReader } from './price-reader';
 import { toUiProblem } from './problem';
 import { sumOf } from './receipt-parser';
+import { withReceipt } from './receipt-merge';
 import { ReceiptReader } from './receipt-reader';
 import { ReceiptsApi } from './receipts.api';
 import { today } from './shopping-list';
@@ -143,9 +144,9 @@ export class ReceiptScan {
   protected today = today();
   /** Por qué no se puede usar la cámara. */
   protected readonly cameraProblem = signal<string | null>(null);
-  protected readonly step = signal<'pick' | 'where' | 'camera' | 'reading' | 'review' | 'done'>(
-    'pick',
-  );
+  protected readonly step = signal<
+    'pick' | 'receipt' | 'where' | 'camera' | 'reading' | 'review' | 'done'
+  >('pick');
   protected readonly file = signal<File | null>(null);
   protected readonly photo = signal<string | null>(null);
   protected readonly rows = signal<Row[]>([]);
@@ -220,8 +221,9 @@ export class ReceiptScan {
       .pipe(catchError(() => of([])))
       .subscribe((merchants) => this.merchants.set(merchants.map(({ name }) => name)));
     this.items.facets(this.spaceId()).subscribe({
-      next: ({ categories, locations }) => {
-        this.used.set(categories);
+      next: (facets) => {
+        const { locations } = facets;
+        this.used.set(labelsOf(facets));
         this.locations.set(locations);
       },
       // Sin ellos se puede escribir.
@@ -257,8 +259,11 @@ export class ReceiptScan {
     if (file) void this.read(file);
   }
 
+  /** Lo que se haya escaneado antes se junta con lo que ponga el tique. */
   protected async read(file: File): Promise<void> {
+    const scanned = this.rows();
     this.reset();
+    this.rows.set(scanned);
     const attempt = this.attempt;
     this.step.set('reading');
     try {
@@ -284,16 +289,15 @@ export class ReceiptScan {
       this.photo.set(URL.createObjectURL(file));
       this.total.set(total);
       this.merchant.set(this.known(merchant ?? ''));
-      this.rows.set(
-        lines.map((line) => ({
-          ...this.emptyRow(),
-          name: line.name,
-          amount: String(line.amount).replace('.', ','),
-          unit: line.unit,
-          total: toPrice(line.total),
-          service: line.service,
-        })),
-      );
+      const printed = lines.map((line) => ({
+        ...this.emptyRow(),
+        name: line.name,
+        amount: String(line.amount).replace('.', ','),
+        unit: line.unit,
+        total: toPrice(line.total),
+        service: line.service,
+      }));
+      this.rows.set(withReceipt(scanned, printed));
       // Una fecha futura es un número mal leído.
       this.day.set(date && date <= this.today ? date : this.today);
       this.mode.set(this.day().slice(0, 7) === this.today.slice(0, 7) ? 'spend' : 'note');
@@ -302,6 +306,25 @@ export class ReceiptScan {
       console.error('No se pudo leer el tique', error);
       if (attempt === this.attempt) this.fail('No se pudo abrir la foto o cargar el lector.');
     }
+  }
+
+  protected openReceiptCamera(): void {
+    this.problem.set(null);
+    this.cameraProblem.set(null);
+    this.step.set('receipt');
+  }
+
+  /** Lo que se ve ahora en la cámara es la foto del tique. */
+  protected takeReceipt(): void {
+    this.camera()
+      ?.capture(WHOLE)
+      ?.toBlob(
+        (photo) => {
+          if (photo) void this.read(new File([photo], 'tique.jpg', { type: photo.type }));
+        },
+        'image/jpeg',
+        0.92,
+      );
   }
 
   /** Antes de la cámara: «voy a escanear en [lugar], de [categoría]». */
@@ -675,7 +698,7 @@ export class ReceiptScan {
 
   private fail(message: string): void {
     this.problem.set(message);
-    this.step.set('pick');
+    this.step.set(this.rows().length > 0 ? 'review' : 'pick');
   }
 
   /** Lo escrito, listo para la API; `null` si hay algo que corregir, ya señalado. */

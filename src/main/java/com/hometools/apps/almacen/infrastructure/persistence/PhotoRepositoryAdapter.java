@@ -1,6 +1,7 @@
 package com.hometools.apps.almacen.infrastructure.persistence;
 
 import com.hometools.apps.almacen.domain.model.ItemPhoto;
+import com.hometools.apps.almacen.domain.model.PlacePhoto;
 import com.hometools.apps.almacen.domain.port.PhotoRepository;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,9 +12,11 @@ import org.springframework.stereotype.Component;
 class PhotoRepositoryAdapter implements PhotoRepository {
 
     private final PhotoJpaRepository jpa;
+    private final PlacePhotoJpaRepository places;
 
-    PhotoRepositoryAdapter(PhotoJpaRepository jpa) {
+    PhotoRepositoryAdapter(PhotoJpaRepository jpa, PlacePhotoJpaRepository places) {
         this.jpa = jpa;
+        this.places = places;
     }
 
     @Override
@@ -27,8 +30,24 @@ class PhotoRepositoryAdapter implements PhotoRepository {
     }
 
     @Override
+    public void add(PlacePhoto photo) {
+        places.saveAndFlush(new PlacePhotoJpaEntity(photo));
+    }
+
+    @Override
+    public Optional<PlacePhoto> findOfPlace(UUID id) {
+        return places.findById(id).map(PlacePhotoJpaEntity::toDomain);
+    }
+
+    @Override
+    public void deletePlacePhoto(UUID id) {
+        places.deleteById(id);
+        places.flush();
+    }
+
+    @Override
     public long usedBytes(UUID spaceId) {
-        return jpa.usedBytes(spaceId);
+        return jpa.usedBytes(spaceId) + places.usedBytes(spaceId);
     }
 
     @Override

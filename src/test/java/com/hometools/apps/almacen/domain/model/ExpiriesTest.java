@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,6 @@ class ExpiriesTest {
     }
 
     private static ItemDetails milk(int quantity, Expiries expiries) {
-        return new ItemDetails("Leche", null, null, null, quantity, null, null, null, Map.of(), expiries);
+        return new ItemDetails("Leche", null, null, null, quantity, null, null, null, Map.of(), expiries, List.of());
     }
 }

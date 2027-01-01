@@ -2,6 +2,7 @@ package com.hometools.apps.almacen.application;
 
 import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.Place;
+import com.hometools.apps.almacen.domain.model.PlacePicture;
 import com.hometools.apps.almacen.domain.port.ExpenseRepository;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
 import com.hometools.apps.almacen.domain.port.PlaceRepository;
@@ -56,25 +57,35 @@ public class PlaceService {
     }
 
     @Transactional
-    public Place add(UUID spaceId, String name, String userId) {
+    public Place add(UUID spaceId, String name, PlacePicture picture, String userId) {
         access.requireMember(spaceId, userId);
         spaces.lock(spaceId);
         List<Place> existing = places.findBySpace(spaceId);
         ensureFree(existing, name);
-        Place place = directory.create(spaceId, name, existing);
+        Place place = directory.create(spaceId, name, existing).showing(picture, null);
+        places.save(place);
         AUDIT.info("place.created id={} space={} by={}", place.id(), spaceId, userId);
         return place;
     }
 
+    /**
+     * Cambia el nombre y cómo se ve.
+     *
+     * @param picture {@code null} para dejarlo como se ve
+     * @param photoId la foto que se enseña; {@code null} para el dibujo
+     */
     @Transactional
-    public Place rename(UUID spaceId, UUID placeId, String name, String userId) {
+    public Place edit(UUID spaceId, UUID placeId, String name, PlacePicture picture, UUID photoId, String userId) {
         access.requireOwner(spaceId, userId);
         spaces.lock(spaceId);
         List<Place> existing = places.findBySpace(spaceId);
         Place current = require(existing, placeId);
-        Place renamed = current.renamed(name);
+        Place renamed = (picture == null ? current : current.showing(picture, photoId)).renamed(name);
         ensureFree(existing.stream().filter(p -> !p.id().equals(placeId)).toList(), name);
         places.save(renamed);
+        if (renamed.name().equals(current.name())) {
+            return renamed;
+        }
         moveSpending(spaceId, current.name(), renamed.name());
         recurring.movePlace(spaceId, current.name(), renamed.name());
         // El lugar también se busca: hay que rehacer el texto de búsqueda de sus objetos.

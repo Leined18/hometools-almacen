@@ -1,13 +1,16 @@
+import { labelsIn } from './lists';
 import { sameText } from './pictogram';
-import { Priority, PurchaseInput, ShoppingEntry, ShoppingList } from './shopping.api';
+import { Priority, PurchaseInput, ShoppingEntry, ShoppingInput } from './shopping.api';
 
 export type ShoppingOrder = 'category' | 'place' | 'priority' | 'date' | 'price';
 
 export interface ShoppingFilter {
-  list: ShoppingList;
+  /** El código de la lista. */
+  list: string;
   later: boolean;
   /** `null` = todos; '' = sin lugar. */
   location: string | null;
+  /** Una etiqueta cualquiera. */
   category: string;
   order: ShoppingOrder;
 }
@@ -44,7 +47,7 @@ export function filterEntries(entries: ShoppingEntry[], filter: ShoppingFilter):
       entry.list === filter.list &&
       entry.later === filter.later &&
       (filter.location === null || (entry.location ?? '') === filter.location) &&
-      (!filter.category || sameText(entry.category ?? '', filter.category)),
+      (!filter.category || labelsIn(entry).some((label) => sameText(label, filter.category))),
   );
 }
 
@@ -71,6 +74,16 @@ export function groupEntries(entries: ShoppingEntry[], order: ShoppingOrder): Sh
   return [...groups]
     .sort(([a], [b]) => (a && b ? a.localeCompare(b, 'es') : a ? -1 : 1))
     .map(([title, items]) => ({ title: title || none, entries: items }));
+}
+
+/** Los datos que se pueden cambiar de lo apuntado, para guardarlo de nuevo con otro precio. */
+export function repriced(entry: ShoppingEntry, price: number | null): ShoppingInput {
+  const { name, category, tags, location, quantity, unit, priority, neededBy, later } = entry;
+  const { list, detail } = entry;
+  return {
+    ...{ name, category, tags, location, quantity, unit, priority, neededBy, later, list, detail },
+    price,
+  };
 }
 
 /** Lo normal al comprar algo: lo que ponía la lista, a lo que se esperaba que costara y donde se guarda siempre. */

@@ -143,7 +143,8 @@ class PostgresIT {
     void buyingTheSameEntryTwiceAtOnceCountsOnce() throws Exception {
         UUID entry = shopping.add(
                         spaceId,
-                        new NewShoppingEntry("Pan", null, "Cocina", 2, null, null, null, null, false, null, null),
+                        new NewShoppingEntry(
+                                "Pan", null, "Cocina", 2, null, null, null, null, false, null, null, List.of()),
                         ANA)
                 .id();
 
@@ -157,7 +158,7 @@ class PostgresIT {
         });
 
         assertThat(bought).containsOnlyOnce(true);
-        assertThat(shopping.history(spaceId, 0, 10, ANA).totalItems()).isEqualTo(1);
+        assertThat(shopping.history(spaceId, false, 0, 10, ANA).totalItems()).isEqualTo(1);
         assertThat(items.search(spaceId, new ItemSearch("pan", null, "cocina", false, false, false, false, 0, 10), ANA)
                         .items())
                 .singleElement()
@@ -177,7 +178,18 @@ class PostgresIT {
             UUID entry = shopping.add(
                             spaceId,
                             new NewShoppingEntry(
-                                    "Otro " + n, null, "Sitio " + n, 1, null, null, null, null, false, null, null),
+                                    "Otro " + n,
+                                    null,
+                                    "Sitio " + n,
+                                    1,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    false,
+                                    null,
+                                    null,
+                                    List.of()),
                             ANA)
                     .id();
             return shopping.purchase(entry, 1, null, null, null, ANA);
@@ -197,13 +209,14 @@ class PostgresIT {
 
     @Test
     void addsUpTheMonthAndDeletesTheBudgetWithTheSpace() {
-        UUID kitchen = places.add(spaceId, "Cocina", ANA).id();
+        UUID kitchen = places.add(spaceId, "Cocina", null, ANA).id();
         budgets.save(spaceId, new BigDecimal("100"), Map.of(kitchen, 50), ANA);
         budgets.save(spaceId, new BigDecimal("200"), Map.of(kitchen, 60), ANA);
         budgets.addExpense(spaceId, "Grifo", new BigDecimal("20.50"), "cocina", null, null, ANA);
         UUID entry = shopping.add(
                         spaceId,
-                        new NewShoppingEntry("Pan", null, null, 1, null, null, null, null, false, null, null),
+                        new NewShoppingEntry(
+                                "Pan", null, null, 1, null, null, null, null, false, null, null, List.of()),
                         ANA)
                 .id();
         shopping.purchase(entry, 1, null, "Cocina", null, ANA);
@@ -250,7 +263,7 @@ class PostgresIT {
         items.create(spaceId, details("Zumo", 1, Map.of()), ANA);
         shopping.add(
                 spaceId,
-                new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false, null, null),
+                new NewShoppingEntry("Gel", "Higiene", null, 1, null, null, null, null, false, null, null, List.of()),
                 ANA);
 
         assertThat(items.search(spaceId, new ItemSearch(null, null, null, false, false, false, false, 0, 10), ANA)
@@ -303,12 +316,14 @@ class PostgresIT {
     void keepsReceiptsAndExpiryDatesThroughSimultaneousChanges() throws Exception {
         UUID entry = shopping.add(
                         spaceId,
-                        new NewShoppingEntry("Leche", null, null, 6, null, null, null, null, false, null, null),
+                        new NewShoppingEntry(
+                                "Leche", null, null, 6, null, null, null, null, false, null, null, List.of()),
                         ANA)
                 .id();
         LocalDate soon = LocalDate.now().plusDays(2);
         Item milk = shopping.purchase(entry, 20, null, "Nevera", soon, ANA);
-        UUID purchase = shopping.history(spaceId, 0, 10, ANA).items().getFirst().id();
+        UUID purchase =
+                shopping.history(spaceId, false, 0, 10, ANA).items().getFirst().id();
         ReceiptFile file = ReceiptFile.of("%PDF-1.7 tique".getBytes(StandardCharsets.US_ASCII));
         AtomicInteger turn = new AtomicInteger();
 
@@ -327,7 +342,7 @@ class PostgresIT {
         });
 
         assertThat(attached).containsOnlyOnce(true);
-        var bought = shopping.history(spaceId, 0, 10, ANA).items().getFirst();
+        var bought = shopping.history(spaceId, false, 0, 10, ANA).items().getFirst();
         assertThat(bought.total()).isEqualByComparingTo("5");
         assertThat(receipts.get(bought.receiptId(), ANA).file()).isEqualTo(file);
         assertThat(items.get(milk.id(), ANA).details().expiries().byDate()).containsExactly(Map.entry(soon, 12));

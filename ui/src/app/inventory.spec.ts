@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Inventory } from './inventory';
 import { Item, NO_FACETS } from './items.api';
 import { Space } from './spaces.api';
+import { stubDialogs } from './testing/dialogs';
 
 const RICE = {
   id: 'i1',
@@ -11,6 +12,7 @@ const RICE = {
   number: 1,
   name: 'Arroz',
   category: 'Comida',
+  tags: ['nivel1'],
   location: 'Cocina',
   notes: 'Integral',
   quantity: 2,
@@ -23,6 +25,8 @@ const RICE = {
   photo: null,
   version: 4,
 } as unknown as Item;
+
+const PLACE = { id: 'p1', name: 'Cocina', picture: 'FRIDGE', photoId: null, photos: [] };
 
 describe('Inventory', () => {
   let fixture: ComponentFixture<Inventory>;
@@ -49,6 +53,10 @@ describe('Inventory', () => {
         });
       } else if (url.endsWith('/items')) {
         call.flush({ items, page: 0, size: 24, totalItems: items.length, totalPages: 1 });
+      } else if (url.endsWith('/budget')) {
+        call.flush(null);
+      } else if (url.endsWith('/places')) {
+        call.flush([PLACE]);
       } else {
         call.flush([]);
       }
@@ -64,6 +72,8 @@ describe('Inventory', () => {
   }
 
   beforeEach(async () => {
+    sessionStorage.clear();
+    stubDialogs();
     document.elementFromPoint = () => null;
     window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
     TestBed.configureTestingModule({
@@ -71,13 +81,18 @@ describe('Inventory', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Inventory);
-    fixture.componentRef.setInput('space', { id: 's1', name: 'Casa', kind: 'HOME' } as Space);
+    fixture.componentRef.setInput('space', {
+      id: 's1',
+      name: 'Casa',
+      kind: 'HOME',
+      role: 'OWNER',
+    } as Space);
     fixture.componentRef.setInput('fields', []);
     await answer();
   });
 
   it('starts with a box for each place and shows what is inside when it is opened', async () => {
-    expect(root().querySelectorAll('ht-place-boxes button')).toHaveLength(2);
+    expect(root().querySelectorAll('ht-place-boxes .open:not(.add)')).toHaveLength(3);
     expect(root().querySelector('.item')).toBeNull();
 
     button('Cocina').click();
@@ -117,6 +132,7 @@ describe('Inventory', () => {
     expect(move.request.body).toEqual({
       name: 'Arroz',
       category: 'Comida',
+      tags: ['nivel1'],
       location: 'Baño',
       notes: 'Integral',
       quantity: 2,
@@ -133,5 +149,50 @@ describe('Inventory', () => {
     const undo = http.expectOne({ method: 'PUT', url: 'api/v1/items/i1' });
     expect(undo.request.headers.get('If-Match')).toBe('"5"');
     expect(undo.request.body.location).toBe('Cocina');
+  });
+
+  it('adds a place, changes how it looks and removes it without leaving the boxes', async () => {
+    button('Añadir lugar').click();
+    await settle();
+    const form = root().querySelector('ht-place-form')!;
+    const name = form.querySelector('input')!;
+    name.value = 'Trastero';
+    name.dispatchEvent(new Event('input'));
+    button('Estantería').click();
+    await settle();
+    form.querySelector('form')!.dispatchEvent(new Event('submit'));
+    const add = http.expectOne({ method: 'POST', url: 'api/v1/spaces/s1/places' });
+    expect(add.request.body).toEqual({ name: 'Trastero', picture: 'SHELF' });
+    add.flush({ id: 'p2', name: 'Trastero', picture: 'SHELF', photoId: null, photos: [] });
+    await answer();
+    expect(root().querySelector('ht-place-form')).toBeNull();
+
+    root().querySelector<HTMLElement>('[aria-label^="Cambiar el nombre"]')!.click();
+    await settle();
+    button('Cajón').click();
+    await settle();
+    root().querySelector('ht-place-form form')!.dispatchEvent(new Event('submit'));
+    const edit = http.expectOne({ method: 'PUT', url: 'api/v1/spaces/s1/places/p1' });
+    expect(edit.request.body).toEqual({ name: 'Cocina', picture: 'DRAWER' });
+    edit.flush({ ...PLACE, picture: 'DRAWER' });
+    await answer();
+
+    root().querySelector<HTMLElement>('[aria-label="Eliminar el lugar Cocina"]')!.click();
+    await settle();
+    root().querySelector<HTMLElement>('ht-place-removal .button-danger')!.click();
+    http.expectOne({ method: 'DELETE', url: 'api/v1/spaces/s1/places/p1' }).flush(null);
+    await answer();
+    expect(root().querySelector('ht-place-removal')).toBeNull();
+  });
+
+  it('is still in the same place after reloading', async () => {
+    button('Cocina').click();
+    await answer();
+    fixture.destroy();
+    fixture = TestBed.createComponent(Inventory);
+    fixture.componentRef.setInput('space', { id: 's1', name: 'Casa', kind: 'HOME' } as Space);
+    fixture.componentRef.setInput('fields', []);
+    await answer();
+    expect(root().querySelector('.box-header h3')!.textContent).toContain('Cocina');
   });
 });

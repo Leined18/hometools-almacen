@@ -1,3 +1,4 @@
+import { BudgetShare } from './budget.api';
 import { boxesOf } from './shelves';
 
 describe('boxesOf', () => {
@@ -19,7 +20,16 @@ describe('boxesOf', () => {
     expect(boxes[1].sections.map(({ name }) => name)).toEqual(['Comida', 'Vajilla', null]);
   });
 
-  it('does not offer a box for what has no place if everything has one', () => {
-    expect(boxesOf({ locations: ['Baño'], shelves: [] })).toHaveLength(1);
+  it('always keeps a box for what has no place, and shows how each one looks and what it has', () => {
+    const place = { id: 'p1', name: 'Baño', picture: 'DRAWER', photoId: null, photos: [] } as const;
+    const share = { placeId: 'p1', percentage: 15, disposable: 48 } as BudgetShare;
+    const [bathroom, unplaced] = boxesOf(
+      { locations: ['Baño'], shelves: [] },
+      [{ ...place, photos: [] }],
+      [{ placeId: null } as BudgetShare, share],
+    );
+    expect(bathroom.place?.picture).toBe('DRAWER');
+    expect(bathroom.share).toBe(share);
+    expect(unplaced).toMatchObject({ name: null, items: 0, place: null, share: null });
   });
 });

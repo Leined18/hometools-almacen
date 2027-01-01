@@ -7,6 +7,7 @@ function entry(name: string, change: Partial<ShoppingEntry> = {}): ShoppingEntry
     itemId: null,
     name,
     category: null,
+    tags: [],
     location: null,
     quantity: 1,
     unit: 'UNIT',
@@ -37,7 +38,7 @@ const names = (entries: ShoppingEntry[]) => entries.map((e) => e.name);
 describe('shopping list', () => {
   it('filters by place, category and month', () => {
     const all = {
-      list: 'GROCERIES' as const,
+      list: 'GROCERIES',
       later: false,
       location: null,
       category: '',

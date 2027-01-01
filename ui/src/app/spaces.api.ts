@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { toBlob } from './picture';
 
 export type SpaceKind = 'HOME' | 'BUSINESS';
 export type MemberRole = 'OWNER' | 'MEMBER';
@@ -52,11 +53,22 @@ export interface CustomField {
   type: FieldType;
 }
 
+/** Los dibujos que puede llevar un lugar sin foto. */
+export type PlacePicture = 'BOX' | 'SHELF' | 'FRIDGE' | 'SAFE' | 'WARDROBE' | 'DRAWER';
+
 /** Dónde se guardan las cosas: cocina, baño... */
 export interface Place {
   id: string;
   name: string;
+  picture: PlacePicture;
+  /** La foto que se ve en vez del dibujo. */
+  photoId: string | null;
+  /** Todas sus fotos, también la que se ve. */
+  photos: string[];
 }
+
+/** Cómo se ve un lugar: con un dibujo o con una de sus fotos. */
+export type PlaceLook = { picture: PlacePicture } | { photoId: string };
 
 /** Cliente de la API de espacios. Rutas relativas: funciona sola y detrás del gateway. */
 @Injectable({ providedIn: 'root' })
@@ -131,12 +143,23 @@ export class SpacesApi {
     return this.http.get<Place[]>(`${this.base}/${spaceId}/places`);
   }
 
-  addPlace(spaceId: string, name: string): Observable<Place> {
-    return this.http.post<Place>(`${this.base}/${spaceId}/places`, { name });
+  addPlace(spaceId: string, name: string, picture: PlacePicture): Observable<Place> {
+    return this.http.post<Place>(`${this.base}/${spaceId}/places`, { name, picture });
   }
 
-  renamePlace(spaceId: string, placeId: string, name: string): Observable<Place> {
-    return this.http.put<Place>(`${this.base}/${spaceId}/places/${placeId}`, { name });
+  editPlace(spaceId: string, placeId: string, name: string, look: PlaceLook): Observable<Place> {
+    return this.http.put<Place>(`${this.base}/${spaceId}/places/${placeId}`, { name, ...look });
+  }
+
+  /** Una dirección `data:` en JPEG. Pasa a ser la que se ve. */
+  addPlacePhoto(spaceId: string, placeId: string, picture: string): Observable<Place> {
+    const form = new FormData();
+    form.append('file', toBlob(picture), 'foto.jpg');
+    return this.http.post<Place>(`${this.base}/${spaceId}/places/${placeId}/photos`, form);
+  }
+
+  removePlacePhoto(spaceId: string, placeId: string, photoId: string): Observable<Place> {
+    return this.http.delete<Place>(`${this.base}/${spaceId}/places/${placeId}/photos/${photoId}`);
   }
 
   /** @param moveTo lugar al que pasan sus cosas; `null` para dejarlas sin colocar */

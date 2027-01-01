@@ -49,17 +49,18 @@ class PlaceController {
     @Operation(summary = "Añadir un lugar", description = "También se crean solos al escribirlos en un objeto")
     PlaceResponse add(
             @PathVariable UUID spaceId, @Valid @RequestBody PlaceRequest request, @AuthenticationPrincipal Jwt jwt) {
-        return PlaceResponse.from(service.add(spaceId, request.name(), jwt.getSubject()));
+        return PlaceResponse.from(service.add(spaceId, request.name(), request.picture(), jwt.getSubject()));
     }
 
     @PutMapping("/{placeId}")
-    @Operation(summary = "Cambiar el nombre de un lugar", description = "Solo propietarios")
-    PlaceResponse rename(
+    @Operation(summary = "Cambiar el nombre de un lugar o cómo se ve", description = "Solo propietarios")
+    PlaceResponse edit(
             @PathVariable UUID spaceId,
             @PathVariable UUID placeId,
             @Valid @RequestBody PlaceRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return PlaceResponse.from(service.rename(spaceId, placeId, request.name(), jwt.getSubject()));
+        return PlaceResponse.from(
+                service.edit(spaceId, placeId, request.name(), request.picture(), request.photoId(), jwt.getSubject()));
     }
 
     @DeleteMapping("/{placeId}")

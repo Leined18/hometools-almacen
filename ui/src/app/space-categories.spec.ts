@@ -33,10 +33,8 @@ describe('SpaceCategories', () => {
 
   it('asks before deleting, and deletes it however it is written', () => {
     open(['Jardín', 'ropa', 'Ropa']);
-    click('[aria-label="Eliminar la categoría Ropa"]');
-    expect(element().textContent).toContain(
-      '¿Eliminar «Ropa»? Lo que la tenga quedará sin categoría.',
-    );
+    click('[aria-label="Eliminar la etiqueta Ropa"]');
+    expect(element().textContent).toContain('¿Eliminar «Ropa»? Lo que la tenga se queda sin ella.');
     expect(api.deleteCategory).not.toHaveBeenCalled();
 
     click('.button-danger');

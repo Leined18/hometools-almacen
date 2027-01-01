@@ -12,8 +12,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, debounceTime, map, of, Subject, switchMap } from 'rxjs';
-import { categoriesToPick, groupByCategory } from './categories';
+import {
+  catchError,
+  combineLatest,
+  debounceTime,
+  forkJoin,
+  map,
+  of,
+  Subject,
+  switchMap,
+} from 'rxjs';
+import { BudgetApi, MonthBudget } from './budget.api';
+import { categoriesToPick, groupByCategory, labelsOf } from './categories';
 import { contextOf } from './context';
 import { Dialog } from './dialog';
 import { expiryLabel, isExpiring } from './expiry';
@@ -34,15 +44,28 @@ import {
   Where,
 } from './items.api';
 import { MoveDock } from './move-dock';
+import { NewMonth } from './new-month';
 import { pictogramFor } from './pictogram';
 import { PlaceBoxes } from './place-boxes';
+import { PlaceForm } from './place-form';
+import { PlaceRemoval } from './place-removal';
 import { toUiProblem, UiProblem } from './problem';
 import { ReceiptScan } from './receipt-scan';
 import { Box, boxesOf, countLabel, Section } from './shelves';
 import { ShoppingApi } from './shopping.api';
-import { CustomField, Space } from './spaces.api';
+import { CustomField, Place, Space, SpacesApi } from './spaces.api';
+import { readPosition, writePosition } from './stored';
 import { costOf, formatQuantity, stepSize } from './units';
 import { WeeklyCheck } from './weekly-check';
+
+/** La clave del sitio en el que se estaba. */
+const POSITION = 'almacen.objetos';
+
+interface Position {
+  space: string;
+  query: ItemQuery;
+  together: boolean;
+}
 
 /** Lo que se puede deshacer se ofrece durante este tiempo. */
 const UNDO_MS = 8000;
@@ -60,7 +83,10 @@ const UNDO_MS = 8000;
     ItemForm,
     ItemPhoto,
     MoveDock,
+    NewMonth,
     PlaceBoxes,
+    PlaceForm,
+    PlaceRemoval,
     ReceiptScan,
     WeeklyCheck,
   ],
@@ -79,10 +105,17 @@ export class Inventory {
   readonly checkAsked = input(false);
   readonly checkShown = output<void>();
 
+  /** Quiere cambiar el presupuesto del mes. */
+  readonly budgetAsked = output<void>();
+
   private readonly api = inject(ItemsApi);
   private readonly shopping = inject(ShoppingApi);
+  private readonly spaces = inject(SpacesApi);
+  private readonly budgetApi = inject(BudgetApi);
   private readonly detailDialog = viewChild.required<Dialog>('detailDialog');
   private readonly formDialog = viewChild.required<Dialog>('formDialog');
+  private readonly placeDialog = viewChild.required<Dialog>('placeDialog');
+  private readonly removalDialog = viewChild.required<Dialog>('removalDialog');
   private readonly deleteDialog = viewChild.required<Dialog>('deleteDialog');
   private readonly form = viewChild.required(ItemForm);
   private readonly dock = viewChild(MoveDock);
@@ -94,10 +127,20 @@ export class Inventory {
 
   protected readonly query = signal(EVERYTHING);
   protected readonly facets = signal(NO_FACETS);
+  /** Ya se sabe qué hay: antes no se enseña un almacén vacío. */
+  protected readonly arrived = signal(false);
   protected readonly context = computed(() => contextOf(this.space().kind));
+  protected readonly places = signal<Place[]>([]);
+  protected readonly budget = signal<MonthBudget | null>(null);
   protected readonly categories = computed(() =>
-    categoriesToPick(this.facets().categories, this.space().kind),
+    categoriesToPick(labelsOf(this.facets()), this.space().kind),
   );
+  /** Para filtrar solo sirven las que lleva algún objeto, no las de las listas de compras. */
+  protected readonly labels = computed(() => {
+    const { shelves, tags } = this.facets();
+    const categories = [...new Set(shelves.flatMap(({ category }) => category ?? []))];
+    return labelsOf({ categories, tags });
+  });
   protected readonly page = signal<PageOf<Item> | null>(null);
   protected readonly problem = signal<UiProblem | null>(null);
   protected readonly selected = signal<Item | null>(null);
@@ -114,13 +157,19 @@ export class Inventory {
   protected readonly countLabel = countLabel;
 
   // --- Cajas ---
-  protected readonly boxes = computed(() => boxesOf(this.facets()));
+  protected readonly boxes = computed(() =>
+    boxesOf(this.facets(), this.places(), this.budget()?.shares),
+  );
+  protected readonly owner = computed(() => this.space().role === 'OWNER');
+  /** El que se está cambiando; `null`: uno nuevo. `undefined`: el diálogo está cerrado. */
+  protected readonly placeInForm = signal<Place | null | undefined>(undefined);
+  protected readonly removing = signal<Box | null>(null);
   /** La caja que se está viendo, si se ha entrado en una. */
   protected readonly box = computed<Box | null>(() => {
     const { location, unplaced } = this.query();
     if (!location && !unplaced) return null;
     const name = location || null;
-    return this.boxes().find((box) => box.name === name) ?? { name, items: 0, sections: [] };
+    return this.boxes().find((box) => box.name === name) ?? emptyBox(name);
   });
   /** Se ha pedido ver todo seguido, sin cajas. */
   protected readonly together = signal(false);
@@ -128,9 +177,8 @@ export class Inventory {
     const { q, category, uncategorized, low, expiring } = this.query();
     return !!(q || category || uncategorized || low || expiring);
   });
-  protected readonly hasBoxes = computed(() => this.facets().locations.length > 0);
   protected readonly showsBoxes = computed(
-    () => this.hasBoxes() && !this.box() && !this.filtered() && !this.together(),
+    () => !this.box() && !this.filtered() && !this.together(),
   );
   /** Dónde está quien mira: ahí se propone guardar lo que añada o escanee. */
   protected readonly here = computed<Where>(() => ({
@@ -188,7 +236,26 @@ export class Inventory {
         switchMap(([spaceId]) => this.api.facets(spaceId).pipe(catchError(() => of(NO_FACETS)))),
         takeUntilDestroyed(),
       )
-      .subscribe((facets) => this.facets.set(facets));
+      .subscribe((facets) => {
+        this.facets.set(facets);
+        this.arrived.set(true);
+      });
+
+    // Los dibujos de los lugares y su dinero: si no llegan, las cajas se ven igual.
+    changes$
+      .pipe(
+        switchMap(([spaceId]) =>
+          forkJoin([
+            this.spaces.places(spaceId).pipe(catchError(() => of([]))),
+            this.budgetApi.month(spaceId).pipe(catchError(() => of(null))),
+          ]),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(([places, budget]) => {
+        this.places.set(places);
+        this.budget.set(budget);
+      });
 
     toObservable(this.spaceId)
       .pipe(
@@ -197,6 +264,20 @@ export class Inventory {
         takeUntilDestroyed(),
       )
       .subscribe((checks) => this.checks.set(checks));
+
+    let restored = false;
+    effect(() => {
+      const space = this.spaceId();
+      if (!restored) {
+        restored = true;
+        const before = readPosition<Position>(POSITION);
+        if (before?.space === space) {
+          this.query.set({ ...EVERYTHING, ...before.query });
+          this.together.set(before.together);
+        }
+      }
+      writePosition(POSITION, { space, query: this.query(), together: this.together() });
+    });
 
     effect(() => {
       const weekly = this.weekly();
@@ -267,6 +348,34 @@ export class Inventory {
 
   protected reload(): void {
     this.refresh.update((n) => n + 1);
+  }
+
+  /** Volver a tocar la etiqueta elegida quita el filtro. */
+  protected pickLabel(label: string): void {
+    this.filter({ category: this.query().category === label ? '' : label, uncategorized: false });
+  }
+
+  // --- Lugares ---
+  protected openPlace(place: Place | null): void {
+    this.placeInForm.set(place);
+    this.placeDialog().open();
+  }
+
+  protected placeSaved(place: Place): void {
+    this.placeDialog().close();
+    this.announcement.set(`${place.name}: guardado`);
+    this.reload();
+  }
+
+  protected askRemoval(box: Box): void {
+    this.removing.set(box);
+    this.removalDialog().open();
+  }
+
+  protected placeRemoved(name: string): void {
+    this.removalDialog().close();
+    this.announcement.set(`${name}: eliminado`);
+    this.reload();
   }
 
   // --- Ficha y cantidad ---
@@ -422,6 +531,14 @@ export class Inventory {
     this.dialogProblem.set(toUiProblem(error));
   }
 }
+
+const emptyBox = (name: string | null): Box => ({
+  name,
+  items: 0,
+  sections: [],
+  place: null,
+  share: null,
+});
 
 const whereLabel = ({ location, category }: Where): string =>
   [location ?? 'Sin colocar', category ?? 'Sin categoría'].join(' · ');

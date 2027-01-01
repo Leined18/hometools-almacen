@@ -47,8 +47,14 @@ public final class BudgetDtos {
     public record BudgetResponse(
             @Schema(example = "2026-12") String month,
 
-            @Schema(description = "Vacío si no hay presupuesto o el mes ya pasó")
+            @Schema(description = "Vacío si no hay o no lo había ese mes")
             BigDecimal budget,
+
+            @Schema(description = "false si el mes acaba de empezar y se repite el presupuesto del anterior")
+            boolean confirmed,
+
+            @Schema(description = "Lo ahorrado en los meses anteriores, aparte del presupuesto")
+            BigDecimal saved,
 
             @Schema(description = "Todo lo gastado, también los fijos ya cobrados")
             BigDecimal spent,
@@ -91,6 +97,8 @@ public final class BudgetDtos {
             return new BudgetResponse(
                     s.month().toString(),
                     total.budget(),
+                    s.confirmed(),
+                    s.saved(),
                     total.spent(),
                     total.fixed(),
                     total.spendable(),
@@ -119,7 +127,13 @@ public final class BudgetDtos {
             BigDecimal upcoming,
             BigDecimal listed,
             BigDecimal available,
-            BigDecimal afterList) {
+            BigDecimal afterList,
+
+            @Schema(description = "Lo que ahorró en los meses anteriores")
+            BigDecimal saved,
+
+            @Schema(description = "Con lo que cuenta: lo que le queda este mes y lo ahorrado")
+            BigDecimal disposable) {
 
         static ShareResponse from(Share share) {
             Balance b = share.balance();
@@ -134,7 +148,9 @@ public final class BudgetDtos {
                     b.upcoming(),
                     b.listed(),
                     b.available(),
-                    b.afterList());
+                    b.afterList(),
+                    share.saved(),
+                    share.disposable());
         }
     }
 

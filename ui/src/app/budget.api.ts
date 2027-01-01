@@ -26,10 +26,18 @@ export interface BudgetShare extends Balance {
   placeId: string | null;
   name: string | null;
   percentage: number;
+  /** Lo que no se gastó en los meses anteriores. */
+  saved: number;
+  /** Con lo que cuenta: lo que le queda este mes más lo ahorrado. */
+  disposable: number;
 }
 
-/** Las cuentas de un mes. De los meses pasados solo hay gasto. */
+/** Las cuentas de un mes. */
 export interface MonthBudget extends Balance {
+  /** Falso cuando empieza un mes y aún vale el presupuesto del anterior. */
+  confirmed: boolean;
+  /** Lo que no se gastó en los meses anteriores. */
+  saved: number;
   /** AAAA-MM. */
   month: string;
   /** Compras sin importe: no están en lo gastado. */
@@ -103,6 +111,12 @@ export class BudgetApi {
 
   save(spaceId: string, input: BudgetInput): Observable<void> {
     return this.http.put<void>(this.url(spaceId, 'budget'), input);
+  }
+
+  /** El reparto que saldría de lo que se ha ido gastando en cada lugar. */
+  suggestion(spaceId: string, amount: number): Observable<BudgetInput['shares']> {
+    const params = new HttpParams().set('amount', amount);
+    return this.http.get<BudgetInput['shares']>(this.url(spaceId, 'budget/suggestion'), { params });
   }
 
   remove(spaceId: string): Observable<void> {

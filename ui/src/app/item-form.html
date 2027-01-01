@@ -15,23 +15,14 @@
       />
       <small id="err-name" class="field-error">{{ errorFor('name') }}</small>
     </label>
-    <div>
-      <label class="field">
-        <span>Categoría</span>
-        <input
-          formControlName="category"
-          maxlength="80"
-          [placeholder]="'Ej.: ' + context().categoryExample"
-          [attr.aria-invalid]="!!errorFor('category')"
-          aria-describedby="err-category"
-        />
-        <small id="err-category" class="field-error">{{ errorFor('category') }}</small>
-      </label>
-      <ht-quick-picks
-        label="Categorías"
-        [control]="form.controls.category"
-        [values]="categories()"
+    <div class="field">
+      <span>Etiquetas</span>
+      <ht-tag-picker
+        [(tags)]="labels"
+        [known]="categories()"
+        [example]="context().categoryExample"
       />
+      <small class="field-error">{{ errorFor('category') || errorFor('tags') }}</small>
     </div>
     <div>
       <label class="field">
@@ -89,6 +80,16 @@
       />
       <small id="err-price" class="field-error">{{ errorFor('price') }}</small>
     </label>
+    @if (weight(); as w) {
+      <p class="field-hint field-wide weight">
+        Son {{ w.cost | currency: 'EUR' }}: el {{ w.percentage }} % de tu presupuesto de este mes.
+        @if (w.place && w.share !== null) {
+          {{ w.place }} recibe ahora el {{ w.share }} %.
+        } @else if (w.place) {
+          {{ w.place }} aún no tiene parte: con esto le tocaría un {{ w.percentage }} %.
+        }
+      </p>
+    }
     <fieldset
       class="field field-wide expiries"
       formArrayName="expiries"

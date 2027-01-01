@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, switchMap } from 'rxjs';
+import { labelsOf } from './categories';
 import { Icon } from './icon';
 import { ItemsApi } from './items.api';
 import { pictogramFor, tileTone } from './pictogram';
 import { toUiProblem } from './problem';
 import { Space } from './spaces.api';
 
-/** Categorías en uso. Se crean solas al usarlas; aquí se eliminan las que sobran. */
+/** Etiquetas en uso. Se crean solas al usarlas; aquí se eliminan las que sobran. */
 @Component({
   selector: 'ht-space-categories',
   imports: [Icon],
@@ -17,14 +18,14 @@ import { Space } from './spaces.api';
       <p class="alert alert-error" role="alert">{{ message }}</p>
     }
     @if (categories().length > 0) {
-      <h3>Categorías</h3>
+      <h3>Etiquetas</h3>
       <p class="field-hint">Se añaden solas al usarlas. Al eliminar una, sus objetos se quedan.</p>
       <ul class="rows">
         @for (name of categories(); track name) {
           <li>
             @if (deleting() === name) {
               <span class="row-main">
-                ¿Eliminar «{{ name }}»? Lo que la tenga quedará sin categoría.
+                ¿Eliminar «{{ name }}»? Lo que la tenga se queda sin ella.
               </span>
               <button
                 type="button"
@@ -50,7 +51,7 @@ import { Space } from './spaces.api';
                 type="button"
                 class="icon-button icon-danger"
                 title="Eliminar"
-                [attr.aria-label]="'Eliminar la categoría ' + name"
+                [attr.aria-label]="'Eliminar la etiqueta ' + name"
                 (click)="deleting.set(name)"
               >
                 <ht-icon name="trash" />
@@ -64,7 +65,7 @@ import { Space } from './spaces.api';
 })
 export class SpaceCategories {
   readonly space = input.required<Space>();
-  /** Hay objetos que se han quedado sin categoría. */
+  /** Hay objetos que se han quedado sin esa etiqueta. */
   readonly changed = output<void>();
 
   private readonly api = inject(ItemsApi);
@@ -88,7 +89,7 @@ export class SpaceCategories {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe((facets) => this.categories.set(facets.categories));
+      .subscribe((facets) => this.categories.set(labelsOf(facets)));
   }
 
   protected remove(name: string): void {

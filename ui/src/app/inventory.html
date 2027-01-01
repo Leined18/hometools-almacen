@@ -1,5 +1,18 @@
 <p class="ht-visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
+@if (budget(); as b) {
+  @if (owner()) {
+    @defer (on immediate) {
+      <ht-new-month
+        [spaceId]="space().id"
+        [budget]="b"
+        (confirmed)="reload()"
+        (changeAsked)="budgetAsked.emit()"
+      />
+    }
+  }
+}
+
 <section class="toolbar" aria-label="Buscar y filtrar">
   <label class="search">
     <span class="ht-visually-hidden">Buscar objetos</span>
@@ -20,18 +33,6 @@
     />
   </label>
 
-  <!-- Con cajas, las categorías son las secciones de cada una. -->
-  @if (!hasBoxes() && facets().categories.length > 0) {
-    <label class="filter">
-      <span class="ht-visually-hidden">Categoría</span>
-      <select (change)="filter({ category: $any($event.target).value })">
-        <option value="" [selected]="!query().category">Categoría</option>
-        @for (value of facets().categories; track value) {
-          <option [value]="value" [selected]="value === query().category">{{ value }}</option>
-        }
-      </select>
-    </label>
-  }
   <button type="button" class="button button-ghost toolbar-new" (click)="scanning.set(true)">
     <ht-icon name="barcode" /> Escanear
   </button>
@@ -39,6 +40,21 @@
     <ht-icon name="plus" /> Añadir objeto
   </button>
 </section>
+
+@if (labels().length > 1 && !box()) {
+  <div class="labels" role="group" aria-label="Filtrar por etiqueta">
+    @for (label of labels(); track label) {
+      <button
+        type="button"
+        class="label"
+        [attr.aria-pressed]="query().category === label"
+        (click)="pickLabel(label)"
+      >
+        {{ label }}
+      </button>
+    }
+  </div>
+}
 
 <section class="places" aria-label="Avisos">
   @if (facets().lowCount > 0 || query().low) {
@@ -74,6 +90,15 @@
       ← Todos los lugares
     </button>
     <h3>{{ b.name ?? 'Sin colocar' }}</h3>
+    @if (b.share; as share) {
+      <p class="box-money">
+        {{ share.percentage }} % del presupuesto · {{ share.disposable | currency: 'EUR' }}
+        disponibles
+        @if (share.saved > 0) {
+          ({{ share.saved | currency: 'EUR' }} ahorrados)
+        }
+      </p>
+    }
   </header>
   @if (b.sections.length > 1) {
     <div class="sections" role="group" [attr.aria-label]="'Categorías en ' + b.name">
@@ -103,12 +128,23 @@
     <p>{{ p.message }}</p>
     <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
   </div>
-} @else if (showsBoxes()) {
-  <ht-place-boxes [boxes]="boxes()" (opened)="enter($event, search)" />
-  <p class="together">
-    <button type="button" class="link" (click)="together.set(true)">Verlo todo junto</button>
-  </p>
-} @else if (page(); as p) {
+} @else if (showsBoxes() && arrived()) {
+  <ht-place-boxes
+    [boxes]="boxes()"
+    [editable]="owner()"
+    (opened)="enter($event, search)"
+    (added)="openPlace(null)"
+    (edited)="openPlace($event)"
+    (removed)="askRemoval($event)"
+  />
+  @if (page()?.totalItems === 0) {
+    <p class="together">{{ context().firstItem }}</p>
+  } @else {
+    <p class="together">
+      <button type="button" class="link" (click)="together.set(true)">Verlo todo junto</button>
+    </p>
+  }
+} @else if (!showsBoxes() && page(); as p) {
   @if (p.items.length === 0) {
     <div class="placeholder">
       <span class="tile tile-lg"><ht-icon name="box" /></span>
@@ -118,7 +154,7 @@
           Quitar filtros
         </button>
       } @else if (box()) {
-        <p>Esta caja está vacía. Arrastra algo hasta aquí o escanéalo.</p>
+        <p>Aquí aún no hay nada. Arrastra algo hasta aquí o escanéalo.</p>
         <button type="button" class="button button-primary" (click)="scanning.set(true)">
           Escanear aquí
         </button>
@@ -299,9 +335,49 @@
     [facets]="facets()"
     [categories]="categories()"
     [fields]="fields()"
+    [budget]="budget()"
     (submitted)="save($event)"
     (cancelled)="formDialog.close()"
   />
+</ht-dialog>
+
+<ht-dialog
+  #placeDialog
+  size="wide"
+  [heading]="placeInForm() ? 'Cambiar el lugar' : 'Añadir un lugar'"
+  (closed)="placeInForm.set(undefined)"
+>
+  @if (placeInForm() !== undefined) {
+    @defer (on immediate) {
+      <ht-place-form
+        [space]="space()"
+        [place]="placeInForm()!"
+        (saved)="placeSaved($event)"
+        (cancelled)="placeDialog.close()"
+      />
+    } @error {
+      <p class="alert alert-error" role="alert">No se pudo abrir. Recarga la página.</p>
+    }
+  }
+</ht-dialog>
+
+<ht-dialog
+  #removalDialog
+  size="narrow"
+  [heading]="'¿Eliminar «' + (removing()?.name ?? '') + '»?'"
+  (closed)="removing.set(null)"
+>
+  @if (removing(); as b) {
+    @defer (on immediate) {
+      <ht-place-removal
+        [spaceId]="space().id"
+        [box]="b"
+        [places]="places()"
+        (removed)="placeRemoved(b.name!)"
+        (cancelled)="removalDialog.close()"
+      />
+    }
+  }
 </ht-dialog>
 
 <ht-dialog #deleteDialog size="narrow" [heading]="'¿Borrar «' + (selected()?.name ?? '') + '»?'">

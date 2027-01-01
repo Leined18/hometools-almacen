@@ -2,14 +2,20 @@
   @if (problem(); as p) {
     <p class="alert alert-error" role="alert">{{ p.message }}</p>
   }
-  <fieldset class="lists">
-    <legend>Lista</legend>
-    @for (option of lists(); track option.id) {
-      <button type="button" [attr.aria-pressed]="option.id === list()" (click)="choose(option.id)">
-        <ht-icon [name]="option.icon" /> {{ option.name }}
-      </button>
-    }
-  </fieldset>
+  @if (options().length > 1) {
+    <fieldset class="lists">
+      <legend>Lista</legend>
+      @for (option of options(); track option.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="option.id === list()"
+          (click)="list.set(option.id)"
+        >
+          <ht-icon [name]="option.icon" /> {{ option.name }}
+        </button>
+      }
+    </fieldset>
+  }
   <div class="form-grid">
     <label class="field field-wide">
       <span>Qué hay que comprar <abbr title="obligatorio">*</abbr></span>
@@ -80,22 +86,14 @@
       </label>
       <ht-quick-picks label="Lugares" [control]="form.controls.location" [values]="places()" />
     </div>
-    <div>
-      <label class="field">
-        <span>Categoría</span>
-        <input
-          formControlName="category"
-          maxlength="80"
-          [placeholder]="'Ej.: ' + (categories()[0] ?? context().categoryExample)"
-          aria-describedby="err-shop-category"
-        />
-        <small id="err-shop-category" class="field-error">{{ errorFor('category') }}</small>
-      </label>
-      <ht-quick-picks
-        label="Categorías"
-        [control]="form.controls.category"
-        [values]="categories()"
+    <div class="field">
+      <span>Etiquetas</span>
+      <ht-tag-picker
+        [(tags)]="labels"
+        [known]="categories()"
+        [example]="categories()[0] ?? context().categoryExample"
       />
+      <small class="field-error">{{ errorFor('category') || errorFor('tags') }}</small>
     </div>
     <label class="field">
       <span>Prioridad</span>

@@ -4,7 +4,7 @@ package com.hometools.apps.almacen.domain.model;
  * Criterios para listar los objetos de un espacio.
  *
  * @param text     palabras que deben aparecer todas (opcional)
- * @param category categoría exacta, sin distinguir mayúsculas (opcional)
+ * @param category una de sus etiquetas, principal o no, sin distinguir mayúsculas (opcional)
  * @param location ubicación exacta, sin distinguir mayúsculas (opcional)
  * @param unplaced solo los objetos sin lugar
  * @param uncategorized solo los objetos sin categoría

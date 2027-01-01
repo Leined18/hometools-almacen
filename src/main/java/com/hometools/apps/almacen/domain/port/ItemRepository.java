@@ -4,10 +4,12 @@ import com.hometools.apps.almacen.domain.model.Item;
 import com.hometools.apps.almacen.domain.model.ItemFacets;
 import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Page;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,6 +42,9 @@ public interface ItemRepository {
 
     /** @param expiryLimit hasta qué fecha «caduca pronto» */
     ItemFacets facets(UUID spaceId, LocalDate expiryLimit);
+
+    /** Lo que valen las cosas de cada lugar, por su nombre. Sin las que no tienen lugar o precio. */
+    Map<String, BigDecimal> valueByPlace(UUID spaceId);
 
     /** Los que nadie ha cambiado ni repasado desde entonces, primero los que llevan más tiempo así. */
     List<Item> findUntouchedSince(UUID spaceId, Instant since, int limit);

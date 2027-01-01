@@ -29,9 +29,9 @@ public record ShoppingEntry(
         return new ShoppingEntry(id, spaceId, newItemId, newDetails, false, createdAt, version);
     }
 
-    /** El espacio pasa a ser de otra clase, y sus listas también. */
-    public ShoppingEntry listedFor(SpaceKind kind) {
-        return new ShoppingEntry(id, spaceId, itemId, details.listedFor(kind), automatic, createdAt, version);
+    /** Sigue siendo cosa de la app si la añadió ella. */
+    public ShoppingEntry withoutLabel(String label) {
+        return new ShoppingEntry(id, spaceId, itemId, details.withoutLabel(label), automatic, createdAt, version);
     }
 
     public boolean isNamed(String name) {

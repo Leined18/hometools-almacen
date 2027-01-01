@@ -6,10 +6,12 @@ import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.BudgetRespon
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.ExpenseRequest;
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.ExpenseResponse;
 import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.MerchantResponse;
+import com.hometools.apps.almacen.infrastructure.web.dto.BudgetDtos.ShareRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
@@ -44,7 +46,8 @@ class BudgetController {
     @GetMapping("/spaces/{spaceId}/budget")
     @Operation(
             summary = "Las cuentas del mes",
-            description = "Sin month, el actual. De los meses anteriores solo hay gasto, no presupuesto")
+            description =
+                    "Sin month, el actual. Al empezar un mes se repite el presupuesto del anterior, sin confirmar")
     BudgetResponse summary(
             @PathVariable UUID spaceId,
             @RequestParam(required = false) @DateTimeFormat(pattern = "uuuu-MM") YearMonth month,
@@ -57,6 +60,19 @@ class BudgetController {
     @Operation(summary = "Fijar el presupuesto mensual y su reparto", description = "Solo propietarios")
     void save(@PathVariable UUID spaceId, @Valid @RequestBody BudgetRequest request, @AuthenticationPrincipal Jwt jwt) {
         service.save(spaceId, request.amount(), request.sharesByPlace(), jwt.getSubject());
+    }
+
+    @GetMapping("/spaces/{spaceId}/budget/suggestion")
+    @Operation(
+            summary = "Reparto que se propone según lo gastado",
+            description = "Los lugares que no salen gastan de lo común. Con amount, para ese presupuesto")
+    List<ShareRequest> suggestion(
+            @PathVariable UUID spaceId,
+            @RequestParam(required = false) BigDecimal amount,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.suggest(spaceId, amount, jwt.getSubject()).entrySet().stream()
+                .map(share -> new ShareRequest(share.getKey(), share.getValue()))
+                .toList();
     }
 
     @DeleteMapping("/spaces/{spaceId}/budget")

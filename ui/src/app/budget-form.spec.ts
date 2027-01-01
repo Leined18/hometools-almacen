@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BudgetForm } from './budget-form';
 import { BudgetInput, MonthBudget } from './budget.api';
@@ -7,7 +9,11 @@ describe('BudgetForm', () => {
   let sent: BudgetInput[];
 
   beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     fixture = TestBed.createComponent(BudgetForm);
+    fixture.componentRef.setInput('spaceId', 's1');
     fixture.componentRef.setInput('kind', 'HOME');
     fixture.componentRef.setInput('places', [
       { id: 'k', name: 'Cocina' },
@@ -60,5 +66,18 @@ describe('BudgetForm', () => {
     await submit();
     expect(sent).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('Un importe mayor que cero');
+  });
+
+  it('proposes a split from what is usually spent, without saving it', async () => {
+    fixture.nativeElement.querySelector('fieldset .button').click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('api/v1/spaces/s1/budget/suggestion?amount=400')
+      .flush([
+        { placeId: 'k', percentage: 45 },
+        { placeId: 'b', percentage: 10 },
+      ]);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('output').textContent).toBe('45');
+    expect(sent).toEqual([]);
   });
 });

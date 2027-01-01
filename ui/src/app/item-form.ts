@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -18,13 +20,17 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { asKnown, placesToPick } from './categories';
+import { MonthBudget } from './budget.api';
+import { placesToPick } from './categories';
 import { contextOf } from './context';
 import { Expiry, Facets, Item, ItemInput, Where } from './items.api';
+import { sameText } from './pictogram';
 import { UiProblem } from './problem';
 import { QuickPicks } from './quick-picks';
+import { TagPicker } from './tag-picker';
 import { CustomField, SpaceKind } from './spaces.api';
 import {
+  costOf,
   INPUT_UNIT_KEYS,
   INPUT_UNITS,
   InputUnit,
@@ -42,7 +48,7 @@ type ExpiryRow = FormGroup<{ expiresOn: FormControl<string>; amount: FormControl
 /** Formulario de alta y edición. Avisa antes de enviar con las mismas reglas que la API, que valida siempre. */
 @Component({
   selector: 'ht-item-form',
-  imports: [QuickPicks, ReactiveFormsModule],
+  imports: [CurrencyPipe, QuickPicks, ReactiveFormsModule, TagPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-form.html',
   styles: `
@@ -81,6 +87,8 @@ export class ItemForm {
   /** Las que se ofrecen para elegir con un toque. */
   readonly categories = input<string[]>([]);
   readonly fields = input.required<CustomField[]>();
+  /** Las cuentas del mes, para decir cuánto supone lo que se añade. */
+  readonly budget = input<MonthBudget | null>(null);
   readonly submitted = output<ItemInput>();
   readonly cancelled = output<void>();
 
@@ -91,9 +99,12 @@ export class ItemForm {
   /** Los campos propios con los que se abrió: si cambian por detrás, el formulario no se descuadra. */
   protected readonly shownFields = signal<CustomField[]>([]);
 
+  /** Sus etiquetas; la primera es la que lo agrupa. */
+  readonly labels = signal<string[]>([]);
+  private readonly picker = viewChild.required(TagPicker);
+
   readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
-    category: [''],
     location: [''],
     quantity: ['1'],
     unit: ['ud' as InputUnit],
@@ -111,6 +122,25 @@ export class ItemForm {
   });
   protected readonly priceLabel = computed(() => PRICE_LABELS[INPUT_UNITS[this.unit()].unit]);
 
+  private readonly typed = toSignal(this.form.valueChanges);
+  /** Qué parte del presupuesto del mes supone, y la que recibe hoy su lugar. */
+  protected readonly weight = computed(() => {
+    const typed = this.typed();
+    const budget = this.budget();
+    const quantity = parseAmount(typed?.quantity ?? '', typed?.unit ?? 'ud');
+    const price = parsePrice(typed?.price ?? '');
+    if (!budget?.budget || !quantity || !price) return null;
+    const cost = costOf(price, quantity, INPUT_UNITS[typed!.unit!].unit)!;
+    const place = typed!.location?.trim();
+    const share = budget.shares.find((other) => place && sameText(other.name ?? '', place));
+    return {
+      cost,
+      percentage: Math.max(1, Math.round((cost / budget.budget) * 100)),
+      place,
+      share: share?.percentage ?? null,
+    };
+  });
+
   /**
    * Rellena el formulario de forma síncrona, antes de abrir el diálogo.
    *
@@ -125,9 +155,9 @@ export class ItemForm {
     this.shownFields.set(this.fields());
     const quantity = item?.quantity ?? 1;
     const unit = inputUnitFor(quantity, item?.unit ?? 'UNIT');
+    this.labels.set([where?.category ?? [], item?.tags ?? []].flat());
     this.form.patchValue({
       name: item?.name ?? '',
-      category: where?.category ?? '',
       location: where?.location ?? '',
       quantity: toAmount(quantity, unit),
       unit,
@@ -187,9 +217,11 @@ export class ItemForm {
       return;
     }
     const v = this.form.getRawValue();
+    const [category = null, ...tags] = this.picker().commit();
     this.submitted.emit({
       name: v.name.trim(),
-      category: asKnown(v.category, this.categories()),
+      category,
+      tags,
       location: v.location.trim() || null,
       notes: v.notes.trim() || null,
       quantity,

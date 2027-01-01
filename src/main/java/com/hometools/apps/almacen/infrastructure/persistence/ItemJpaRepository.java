@@ -29,12 +29,29 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
             + " where e.spaceId = :spaceId and e.category is not null")
     List<String> findCategories(UUID spaceId);
 
+    /** Solo las que no son la principal, también las de la lista de compras. */
+    @Query("select t from ItemJpaEntity i join i.tags t where i.spaceId = :spaceId"
+            + " union select t from ShoppingEntryJpaEntity e join e.tags t where e.spaceId = :spaceId")
+    List<String> findTags(UUID spaceId);
+
     /** Una fila siempre: lo que vale lo que hay, y cuántos objetos con existencias no tienen precio. */
     @Query("select coalesce(sum(i.price * i.quantity"
             + " / case when i.unit = com.hometools.apps.almacen.domain.model.MeasureUnit.UNIT then 1 else 1000 end), 0)"
             + " as total, coalesce(sum(case when i.price is null and i.quantity > 0 then 1 else 0 end), 0) as unpriced"
             + " from ItemJpaEntity i where i.spaceId = :spaceId")
     StockValue findStockValue(UUID spaceId);
+
+    @Query("select i.location as location, sum(i.price * i.quantity"
+            + " / case when i.unit = com.hometools.apps.almacen.domain.model.MeasureUnit.UNIT then 1 else 1000 end)"
+            + " as total from ItemJpaEntity i where i.spaceId = :spaceId and i.location is not null"
+            + " and i.price is not null group by i.location")
+    List<PlaceValue> findValueByPlace(UUID spaceId);
+
+    interface PlaceValue {
+        String getLocation();
+
+        BigDecimal getTotal();
+    }
 
     interface StockValue {
         BigDecimal getTotal();
@@ -59,7 +76,8 @@ interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, UUID>, JpaSpeci
 
     List<ItemJpaEntity> findBySpaceIdAndLocation(UUID spaceId, String location);
 
-    @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and lower(i.category) = lower(:category)")
+    @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and (lower(i.category) = lower(:category)"
+            + " or exists (select 1 from i.tags t where lower(t) = lower(:category)))")
     List<ItemJpaEntity> findInCategory(UUID spaceId, String category);
 
     @Query("select i from ItemJpaEntity i where i.spaceId = :spaceId and i.searchText like :pattern escape '\\'"

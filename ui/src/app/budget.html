@@ -27,6 +27,15 @@
     }
   </header>
 
+  @if (isCurrent() && owner()) {
+    <ht-new-month
+      [spaceId]="space().id"
+      [budget]="d"
+      (confirmed)="reload()"
+      (changeAsked)="openBudget()"
+    />
+  }
+
   @if (isCurrent() && d.budget === null) {
     <div class="placeholder empty">
       <span class="tile tile-lg"><ht-icon name="wallet" /></span>
@@ -80,6 +89,13 @@
             <dd class="note">Te has pasado</dd>
           }
         </div>
+        @if (d.saved > 0) {
+          <div>
+            <dt>Ahorrado</dt>
+            <dd>{{ d.saved | currency: 'EUR' }}</dd>
+            <dd class="note">Lo que no gastaste otros meses</dd>
+          </div>
+        }
         <div>
           <dt>Si compras toda la lista</dt>
           <dd [class.over]="d.afterList < 0">{{ d.afterList | currency: 'EUR' }}</dd>
@@ -126,6 +142,9 @@
                 {{ share.percentage }} % · {{ share.budget | currency: 'EUR' }}
                 @if (share.fixed > 0) {
                   · {{ share.fixed | currency: 'EUR' }} fijos
+                }
+                @if (share.saved > 0) {
+                  · {{ share.saved | currency: 'EUR' }} ahorrados
                 }
               </small>
             </span>
@@ -364,6 +383,7 @@
   <!-- Se crea al abrir: así parte siempre de lo que hay guardado. -->
   @if (editing() && data(); as d) {
     <ht-budget-form
+      [spaceId]="space().id"
       [kind]="space().kind"
       [current]="d"
       [places]="places()"

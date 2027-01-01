@@ -4,9 +4,10 @@ import com.hometools.apps.almacen.domain.model.InvitationCode;
 import com.hometools.apps.almacen.domain.model.Member;
 import com.hometools.apps.almacen.domain.model.MemberRole;
 import com.hometools.apps.almacen.domain.model.Membership;
+import com.hometools.apps.almacen.domain.model.ShoppingList;
 import com.hometools.apps.almacen.domain.model.Space;
 import com.hometools.apps.almacen.domain.model.SpaceKind;
-import com.hometools.apps.almacen.domain.port.ShoppingRepository;
+import com.hometools.apps.almacen.domain.port.ShoppingListRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,13 +31,13 @@ public class SpaceService {
     private static final Logger AUDIT = LoggerFactory.getLogger("audit");
 
     private final SpaceRepository spaces;
-    private final ShoppingRepository shopping;
+    private final ShoppingListRepository lists;
     private final SpaceAccess access;
     private final Clock clock;
 
-    public SpaceService(SpaceRepository spaces, ShoppingRepository shopping, Clock clock) {
+    public SpaceService(SpaceRepository spaces, ShoppingListRepository lists, Clock clock) {
         this.spaces = spaces;
-        this.shopping = shopping;
+        this.lists = lists;
         this.access = new SpaceAccess(spaces);
         this.clock = clock;
     }
@@ -52,11 +53,12 @@ public class SpaceService {
         Member owner = newMember(space.id(), userId, memberName, MemberRole.OWNER);
         spaces.save(space);
         spaces.saveMember(owner);
+        lists.add(ShoppingList.usualOf(space.id(), kind));
         AUDIT.info("space.created id={} by={}", space.id(), userId);
         return new Membership(space, owner);
     }
 
-    /** Si pasa de casa a empresa, o al revés, lo que hay por comprar pasa a las listas que le tocan. */
+    /** Si pasa de casa a empresa, o al revés, cambia la lista habitual. Las demás son de la persona y se quedan. */
     @Transactional
     public Membership edit(UUID spaceId, String name, SpaceKind kind, String userId) {
         Membership current = access.requireOwner(spaceId, userId);
@@ -64,7 +66,11 @@ public class SpaceService {
         spaces.save(edited);
         if (kind != current.space().kind()) {
             spaces.lock(spaceId);
-            shopping.findBySpace(spaceId).forEach(entry -> shopping.save(entry.listedFor(kind)));
+            ShoppingList usual = ShoppingListService.usualOf(lists.findBySpace(spaceId));
+            boolean renamed = !usual.isNamed(
+                    ShoppingList.usualOf(spaceId, current.space().kind()).name());
+            ShoppingList replacement = ShoppingList.usualOf(spaceId, kind);
+            lists.replace(usual, renamed ? replacement.edited(usual.name(), usual.icon()) : replacement);
         }
         AUDIT.info("space.updated id={} by={}", spaceId, userId);
         return new Membership(edited, current.member());

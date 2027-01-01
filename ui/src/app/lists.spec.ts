@@ -1,39 +1,39 @@
-import { classesOf } from './lists';
+import { labelsToPick, labelsUsed, listInfo } from './lists';
 import { ShoppingEntry } from './shopping.api';
 
-const entry = (list: string, category: string) => ({ list, category }) as ShoppingEntry;
+const entry = (list: string, category: string | null, ...tags: string[]) =>
+  ({ list, category, tags }) as ShoppingEntry;
 
-describe('classesOf', () => {
-  it('offers what suits each list, plus what is already used in it', () => {
-    const entries = [
-      entry('CLOTHES', 'Disfraces'),
-      entry('CLOTHES', 'calzado'),
-      entry('OTHER', 'Arte'),
-    ];
-    const clothes = classesOf('CLOTHES', 'HOME', entries, ['Congelados']);
-    expect(clothes).toContain('Disfraces');
-    expect(clothes.filter((name) => name.toLowerCase() === 'calzado')).toEqual(['Calzado']);
-    expect(clothes).not.toContain('Arte');
-    expect(clothes).not.toContain('Congelados');
+describe('lists', () => {
+  const clothes = listInfo({ code: 'CLOTHES', name: 'Ropa', icon: 'shirt', usual: false }, 'HOME');
+
+  it('knows what suits a proposed list, whatever its name is now', () => {
+    const renamed = { code: 'CLOTHES', name: 'Rebajas', icon: 'gift', usual: false };
+    expect(listInfo(renamed, 'HOME')).toMatchObject({
+      name: 'Rebajas',
+      icon: 'gift',
+      detail: 'Talla y color',
+    });
   });
 
-  it('keeps the classes of other lists out of the groceries', () => {
-    const stocked = ['Congelados', 'Calzado', 'comida', 'limpieza'];
-    const groceries = classesOf('GROCERIES', 'HOME', [], stocked);
-    expect(groceries).toContain('Sartenes y ollas');
-    expect(groceries.at(-1)).toBe('Congelados');
-    expect(groceries.filter((name) => /calzado|limpieza/i.test(name))).toEqual([]);
-    expect(groceries.filter((name) => name.toLowerCase() === 'comida')).toEqual(['Comida']);
+  it('has something to say about an invented list, even with an unknown icon', () => {
+    const own = listInfo({ code: 'a-b', name: 'Fiesta', icon: 'globo', usual: false }, 'HOME');
+    expect(own).toMatchObject({ id: 'a-b', name: 'Fiesta', icon: 'basket', categories: [] });
   });
 
-  it('gives a business its own classes, and none of a home', () => {
-    expect(classesOf('STOCK', 'BUSINESS', [], ['Obrador', 'papelería'])).toEqual([
-      'Productos',
-      'Materias primas',
-      'Envases y embalaje',
-      'Obrador',
+  it('shows only the labels in use, main or not, and how many have each', () => {
+    const entries = [entry('X', 'Comida', 'oferta'), entry('X', 'comida'), entry('X', null)];
+    expect(labelsUsed(entries)).toEqual([
+      { name: 'Comida', count: 2 },
+      { name: 'oferta', count: 1 },
     ]);
-    expect(classesOf('OTHER', 'BUSINESS', [])).not.toContain('Mascotas');
-    expect(classesOf('OTHER', 'HOME', [])).not.toContain('Publicidad');
+  });
+
+  it('offers the ones used in that list, and the proposed ones only until there are some', () => {
+    const others = [entry('GROCERIES', 'Comida')];
+    expect(labelsToPick(clothes, others)).toContain('Pantalones');
+    expect(labelsToPick(clothes, [...others, entry('CLOTHES', 'Disfraces')])).toEqual([
+      'Disfraces',
+    ]);
   });
 });

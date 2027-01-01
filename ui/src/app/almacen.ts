@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -25,6 +26,10 @@ import { SpaceSettings } from './space-settings';
 import { SpaceStart } from './space-start';
 import { CustomField, Space, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
+import { readPosition, writePosition } from './stored';
+
+/** La clave de la sección en la que se estaba. */
+const VIEW = 'almacen.seccion';
 
 type View = 'items' | 'shopping' | 'purchases' | 'budget';
 
@@ -117,6 +122,7 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                   (linkShown)="linked.set(null)"
                   [checkAsked]="checkAsked()"
                   (checkShown)="checkAsked.set(false)"
+                  (budgetAsked)="view.set('budget')"
                 />
               }
               @case ('shopping') {
@@ -161,7 +167,6 @@ type View = 'items' | 'shopping' | 'purchases' | 'budget';
                 [space]="space"
                 [fields]="fields()"
                 (fieldsChanged)="reloadFields()"
-                (placesChanged)="contentChanged()"
                 (categoriesChanged)="contentChanged()"
                 (removed)="settings.close()"
                 (deleteAsked)="settings.close(); askDelete(space, deletion)"
@@ -229,7 +234,7 @@ export class Almacen {
       { id: 'budget', name: 'Presupuesto', icon: 'wallet' },
     ],
   );
-  protected readonly view = signal<View>('items');
+  protected readonly view = signal<View>(readPosition<View>(VIEW) ?? 'items');
   protected readonly contentVersion = signal(0);
   protected readonly settingsOpen = signal(false);
   /** El espacio que se está a punto de eliminar. */
@@ -238,6 +243,7 @@ export class Almacen {
 
   constructor() {
     this.store.load();
+    effect(() => writePosition(VIEW, this.view()));
 
     combineLatest([toObservable(this.spaceId), toObservable(this.fieldsRefresh)])
       .pipe(

@@ -66,6 +66,10 @@ class PurchaseJpaEntity {
     @Column(name = "receipt_code", length = 64)
     String receiptCode;
 
+    /** Apartada de la vista; solo lo cambian las consultas de {@link PurchaseJpaRepository}. */
+    @Column(nullable = false, insertable = false, updatable = false)
+    boolean cleared;
+
     protected PurchaseJpaEntity() {}
 
     PurchaseJpaEntity(Purchase purchase) {

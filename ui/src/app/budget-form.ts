@@ -2,15 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
   signal,
 } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
-import { BudgetInput, MonthBudget } from './budget.api';
+import { BudgetApi, BudgetInput, MonthBudget } from './budget.api';
 import { contextOf } from './context';
-import { UiProblem } from './problem';
+import { toUiProblem, UiProblem } from './problem';
 import { Place, SpaceKind } from './spaces.api';
 import { parsePrice, PRICE_PATTERN, toPrice } from './units';
 
@@ -47,8 +48,18 @@ import { parsePrice, PRICE_PATTERN, toPrice } from './units';
         <fieldset>
           <legend>Reparto por lugares (opcional)</legend>
           <p class="field-hint">
-            Lo que no repartas queda como común. Los lugares con 0 % gastan de ahí.
+            Lo que no repartas queda como común. Los lugares con 0 % gastan de ahí. Lo que un lugar
+            no gaste se le guarda para los meses siguientes.
           </p>
+          <button
+            type="button"
+            class="button button-ghost button-sm"
+            [disabled]="!amount()"
+            (click)="suggest()"
+          >
+            Repartir según lo que gasto
+          </button>
+          <p class="field-hint" role="status">{{ suggestion() }}</p>
           <ul>
             @for (place of places(); track place.id) {
               <li>
@@ -154,6 +165,7 @@ import { parsePrice, PRICE_PATTERN, toPrice } from './units';
   `,
 })
 export class BudgetForm {
+  readonly spaceId = input.required<string>();
   readonly kind = input.required<SpaceKind>();
   readonly current = input.required<MonthBudget>();
   readonly places = input.required<Place[]>();
@@ -163,6 +175,9 @@ export class BudgetForm {
   readonly removed = output<void>();
   readonly cancelled = output<void>();
 
+  private readonly api = inject(BudgetApi);
+  /** Qué ha pasado al pedir un reparto. */
+  protected readonly suggestion = signal('');
   protected readonly example = computed(() => contextOf(this.kind()).budget.amountExample);
   protected readonly attempted = signal(false);
   protected readonly amountText = linkedSignal(() => toPrice(this.current().budget));
@@ -189,6 +204,25 @@ export class BudgetForm {
 
   protected setPercentage(placeId: string, text: string): void {
     this.percentages.update((all) => ({ ...all, [placeId]: Number(text) }));
+  }
+
+  /** Propone el reparto que sale de lo gastado estos meses. No se guarda hasta que se acepta. */
+  protected suggest(): void {
+    this.api.suggestion(this.spaceId(), this.amount()!).subscribe({
+      next: (shares) => {
+        if (shares.length > 0) {
+          this.percentages.set(
+            Object.fromEntries(shares.map(({ placeId, percentage }) => [placeId, percentage])),
+          );
+        }
+        this.suggestion.set(
+          shares.length > 0
+            ? 'Según lo que habéis gastado los últimos meses. Cámbialo si quieres.'
+            : 'Aún no hay compras con lugar para poder calcularlo.',
+        );
+      },
+      error: (err) => this.suggestion.set(toUiProblem(err).message),
+    });
   }
 
   protected part(percentage: number | undefined): number {

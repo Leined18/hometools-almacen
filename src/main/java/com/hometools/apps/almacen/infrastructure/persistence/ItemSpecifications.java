@@ -24,7 +24,7 @@ final class ItemSpecifications {
             }
         }
         if (search.category() != null) {
-            spec = spec.and(equalIgnoringCase("category", search.category()));
+            spec = spec.and(labelled(search.category()));
         }
         if (search.location() != null) {
             spec = spec.and(equalIgnoringCase("location", search.location()));
@@ -65,6 +65,15 @@ final class ItemSpecifications {
 
     private static Specification<ItemJpaEntity> equalIgnoringCase(String attribute, String value) {
         return (root, query, cb) -> cb.equal(cb.lower(root.get(attribute)), value.toLowerCase(Locale.ROOT));
+    }
+
+    private static Specification<ItemJpaEntity> labelled(String label) {
+        return equalIgnoringCase("category", label).or((root, query, cb) -> {
+            var tagged = query.subquery(Integer.class);
+            var tag = tagged.correlate(root).<ItemJpaEntity, String>join("tags");
+            return cb.exists(
+                    tagged.select(cb.literal(1)).where(cb.equal(cb.lower(tag), label.toLowerCase(Locale.ROOT))));
+        });
     }
 
     /** Un {@code %} o {@code _} escrito por la persona se busca literalmente. */

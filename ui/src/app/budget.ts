@@ -27,6 +27,7 @@ import { Dialog } from './dialog';
 import { ExpenseForm, NewExpense } from './expense-form';
 import { Icon } from './icon';
 import { monthName, shiftMonth } from './months';
+import { NewMonth } from './new-month';
 import { ReceiptDialog } from './receipt-dialog';
 import { pictogramFor } from './pictogram';
 import { toUiProblem, UiProblem } from './problem';
@@ -44,6 +45,7 @@ import { Place, Space, SpacesApi } from './spaces.api';
     Dialog,
     ExpenseForm,
     Icon,
+    NewMonth,
     NgTemplateOutlet,
     ReceiptDialog,
   ],

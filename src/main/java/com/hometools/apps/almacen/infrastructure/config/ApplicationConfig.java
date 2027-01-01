@@ -10,6 +10,7 @@ import com.hometools.apps.almacen.application.PhotoService;
 import com.hometools.apps.almacen.application.PlaceService;
 import com.hometools.apps.almacen.application.ReceiptService;
 import com.hometools.apps.almacen.application.RecurringExpenseService;
+import com.hometools.apps.almacen.application.ShoppingListService;
 import com.hometools.apps.almacen.application.ShoppingService;
 import com.hometools.apps.almacen.application.SpaceService;
 import com.hometools.apps.almacen.application.WeeklyCheckService;
@@ -25,6 +26,7 @@ import com.hometools.apps.almacen.domain.port.ProductCatalog;
 import com.hometools.apps.almacen.domain.port.PurchaseRepository;
 import com.hometools.apps.almacen.domain.port.ReceiptRepository;
 import com.hometools.apps.almacen.domain.port.RecurringExpenseRepository;
+import com.hometools.apps.almacen.domain.port.ShoppingListRepository;
 import com.hometools.apps.almacen.domain.port.ShoppingRepository;
 import com.hometools.apps.almacen.domain.port.SpaceRepository;
 import io.swagger.v3.oas.models.Components;
@@ -47,8 +49,8 @@ class ApplicationConfig {
     }
 
     @Bean
-    SpaceService spaceService(SpaceRepository spaces, ShoppingRepository shopping, Clock clock) {
-        return new SpaceService(spaces, shopping, clock);
+    SpaceService spaceService(SpaceRepository spaces, ShoppingListRepository lists, Clock clock) {
+        return new SpaceService(spaces, lists, clock);
     }
 
     @Bean
@@ -70,10 +72,11 @@ class ApplicationConfig {
             SpaceRepository spaces,
             PlaceRepository places,
             ShoppingRepository shopping,
+            ShoppingListRepository lists,
             PurchaseRepository purchases,
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
-        return new ItemService(items, fields, spaces, places, shopping, purchases, clock, zone);
+        return new ItemService(items, fields, spaces, places, shopping, lists, purchases, clock, zone);
     }
 
     @Bean
@@ -101,6 +104,7 @@ class ApplicationConfig {
     @Bean
     ShoppingService shoppingService(
             ShoppingRepository shopping,
+            ShoppingListRepository lists,
             PurchaseRepository purchases,
             ItemRepository items,
             BarcodeRepository barcodes,
@@ -108,7 +112,12 @@ class ApplicationConfig {
             SpaceRepository spaces,
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
-        return new ShoppingService(shopping, purchases, items, barcodes, places, spaces, clock, zone);
+        return new ShoppingService(shopping, lists, purchases, items, barcodes, places, spaces, clock, zone);
+    }
+
+    @Bean
+    ShoppingListService shoppingListService(ShoppingListRepository lists, SpaceRepository spaces) {
+        return new ShoppingListService(lists, spaces);
     }
 
     @Bean
@@ -119,6 +128,7 @@ class ApplicationConfig {
     @Bean
     BudgetService budgetService(
             BudgetRepository budgets,
+            ItemRepository items,
             ExpenseRepository expenses,
             RecurringExpenseRepository recurring,
             PurchaseRepository purchases,
@@ -129,7 +139,7 @@ class ApplicationConfig {
             Clock clock,
             @Value("${hometools.time-zone}") ZoneId zone) {
         return new BudgetService(
-                budgets, expenses, recurring, purchases, receipts, shopping, places, spaces, clock, zone);
+                budgets, items, expenses, recurring, purchases, receipts, shopping, places, spaces, clock, zone);
     }
 
     @Bean
@@ -158,9 +168,10 @@ class ApplicationConfig {
             PhotoRepository photos,
             ItemRepository items,
             BarcodeRepository barcodes,
+            PlaceRepository places,
             SpaceRepository spaces,
             Clock clock) {
-        return new PhotoService(photos, items, barcodes, spaces, clock);
+        return new PhotoService(photos, items, barcodes, places, spaces, clock);
     }
 
     @Bean

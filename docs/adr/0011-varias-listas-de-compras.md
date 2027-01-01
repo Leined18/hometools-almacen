@@ -1,6 +1,6 @@
 # ADR-0011: Varias listas de compras
 
-- Estado: aceptado
+- Estado: aceptado; las listas ya no son fijas desde el [ADR-0016](0016-listas-propias-y-limpiar-lo-comprado.md)
 - Fecha: 2026-12-28
 
 ## Contexto

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -26,9 +27,12 @@ export const WHOLE = { x: 0, y: 0 };
 @Component({
   selector: 'ht-barcode-camera',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.receipt]': 'receipt()' },
   template: `
     <video #video muted playsinline aria-label="Lo que ve la cámara"></video>
-    <span class="guide" aria-hidden="true"></span>
+    @if (!receipt()) {
+      <span class="guide" aria-hidden="true"></span>
+    }
     @if (!ready()) {
       <p class="waiting" role="status">Encendiendo la cámara…</p>
     }
@@ -46,6 +50,10 @@ export const WHOLE = { x: 0, y: 0 };
       width: 100%;
       height: min(42vh, 420px);
       object-fit: cover;
+    }
+    /* Un tique es alto: se le deja casi toda la pantalla. */
+    :host(.receipt) video {
+      height: min(60vh, 720px);
     }
     .guide {
       position: absolute;
@@ -65,6 +73,8 @@ export const WHOLE = { x: 0, y: 0 };
   `,
 })
 export class BarcodeCamera {
+  /** Para hacerle una foto a un tique: con más detalle y sin buscar códigos. */
+  readonly receipt = input(false);
   /** El código de un producto. */
   readonly found = output<string>();
   /** No se puede usar; el texto dice por qué. */
@@ -88,7 +98,11 @@ export class BarcodeCamera {
   private async start(): Promise<void> {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: 'environment',
+          width: { ideal: this.receipt() ? 2560 : 1280 },
+          height: { ideal: this.receipt() ? 1440 : 720 },
+        },
       });
       this.stream = stream;
       // Se cerró mientras se pedía permiso.
@@ -97,7 +111,7 @@ export class BarcodeCamera {
       video.srcObject = stream;
       await video.play();
       this.ready.set(true);
-      while (!this.stopped) {
+      while (!this.stopped && !this.receipt()) {
         this.report(productsIn(await this.codes.readFrame(video)));
         await new Promise((next) => setTimeout(next, PAUSE_MS));
       }

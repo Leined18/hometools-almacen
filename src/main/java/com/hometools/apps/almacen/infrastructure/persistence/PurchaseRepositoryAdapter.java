@@ -46,13 +46,23 @@ class PurchaseRepositoryAdapter implements PurchaseRepository {
     }
 
     @Override
+    public void markCleared(UUID id, boolean cleared) {
+        jpa.markCleared(id, cleared);
+    }
+
+    @Override
+    public void markAllCleared(UUID spaceId, boolean cleared) {
+        jpa.markAllCleared(spaceId, cleared);
+    }
+
+    @Override
     public void movePlace(UUID spaceId, String location, String newLocation) {
         jpa.movePlace(spaceId, location, newLocation);
     }
 
     @Override
-    public Page<Purchase> findBySpace(UUID spaceId, int page, int size) {
-        var result = jpa.findBySpaceId(spaceId, PageRequest.of(page, size, NEWEST_FIRST));
+    public Page<Purchase> findBySpace(UUID spaceId, boolean cleared, int page, int size) {
+        var result = jpa.findBySpaceIdAndCleared(spaceId, cleared, PageRequest.of(page, size, NEWEST_FIRST));
         return new Page<>(
                 result.getContent().stream().map(PurchaseJpaEntity::toDomain).toList(),
                 page,

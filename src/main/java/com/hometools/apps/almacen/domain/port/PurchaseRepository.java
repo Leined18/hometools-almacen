@@ -16,8 +16,12 @@ public interface PurchaseRepository {
 
     Optional<Purchase> findById(UUID id);
 
-    /** Primero lo más reciente. */
-    Page<Purchase> findBySpace(UUID spaceId, int page, int size);
+    /**
+     * Primero lo más reciente.
+     *
+     * @param cleared lo que se apartó de la vista, o lo demás
+     */
+    Page<Purchase> findBySpace(UUID spaceId, boolean cleared, int page, int size);
 
     Optional<Purchase> findLast(UUID itemId);
 
@@ -37,6 +41,10 @@ public interface PurchaseRepository {
      * @param to no incluido
      */
     List<MerchantTotal> spentByMerchant(UUID spaceId, Instant from, Instant to);
+
+    void markCleared(UUID id, boolean cleared);
+
+    void markAllCleared(UUID spaceId, boolean cleared);
 
     void movePlace(UUID spaceId, String location, String newLocation);
 }

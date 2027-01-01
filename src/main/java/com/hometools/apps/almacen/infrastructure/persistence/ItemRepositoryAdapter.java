@@ -7,14 +7,17 @@ import com.hometools.apps.almacen.domain.model.ItemSearch;
 import com.hometools.apps.almacen.domain.model.Page;
 import com.hometools.apps.almacen.domain.model.SearchText;
 import com.hometools.apps.almacen.domain.port.ItemRepository;
+import com.hometools.apps.almacen.infrastructure.persistence.ItemJpaRepository.PlaceValue;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -106,13 +109,20 @@ class ItemRepositoryAdapter implements ItemRepository {
     public ItemFacets facets(UUID spaceId, LocalDate expiryLimit) {
         var value = jpa.findStockValue(spaceId);
         return new ItemFacets(
-                sorted(jpa.findCategories(spaceId)),
-                sorted(places.findNames(spaceId)),
+                SearchText.sorted(jpa.findCategories(spaceId)),
+                SearchText.sorted(jpa.findTags(spaceId)),
+                SearchText.sorted(places.findNames(spaceId)),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.low())),
                 jpa.count(ItemSpecifications.inSpaces(List.of(spaceId)).and(ItemSpecifications.expiresBy(expiryLimit))),
                 value.getTotal().setScale(2, RoundingMode.HALF_UP),
                 value.getUnpriced(),
                 jpa.findShelves(spaceId));
+    }
+
+    @Override
+    public Map<String, BigDecimal> valueByPlace(UUID spaceId) {
+        return jpa.findValueByPlace(spaceId).stream()
+                .collect(Collectors.toMap(PlaceValue::getLocation, PlaceValue::getTotal));
     }
 
     @Override
@@ -137,10 +147,5 @@ class ItemRepositoryAdapter implements ItemRepository {
 
     private static List<Item> toDomain(List<ItemJpaEntity> entities) {
         return entities.stream().map(ItemJpaEntity::toDomain).toList();
-    }
-
-    /** En Java y no en SQL: el orden con tildes de PostgreSQL depende de cómo se creó la base de datos. */
-    private static List<String> sorted(List<String> values) {
-        return values.stream().sorted(Comparator.comparing(SearchText::fold)).toList();
     }
 }
