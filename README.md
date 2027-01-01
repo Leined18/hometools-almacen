@@ -60,6 +60,8 @@ cada app está en el ADR-001 de ese repo.
 | Salud y métricas | `:9091/actuator/health` (`/liveness`, `/readiness`), `:9091/actuator/prometheus` | puerto de gestión, solo red interna |
 | Base de datos propia | PostgreSQL, migraciones Flyway | solo la app |
 | Sesión dentro del portal | pide el token al portal por `postMessage` (ADR-004 del paraguas) | sin login propio ni ventanas emergentes |
+| Volver donde estabas al recargar | cuenta su sección al portal con `healthtools:place` | un mensaje por cambio, solo al portal |
+| Instalarse como app propia | `ui/public/app.webmanifest` e `icons/` | públicos; sin service worker: necesita conexión |
 
 ## API
 
