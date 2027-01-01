@@ -1,6 +1,6 @@
 # ADR-0003: Presupuesto mensual dentro de Almacén
 
-- Estado: aceptado
+- Estado: aceptado; ampliado por el [ADR-0017](0017-presupuesto-que-se-confirma-y-ahorra.md)
 - Fecha: 2026-12-26
 
 ## Contexto

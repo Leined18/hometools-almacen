@@ -25,17 +25,39 @@ describe('ItemForm', () => {
     return fixture.nativeElement.textContent;
   }
 
-  it('takes a category already used with one tap', async () => {
+  it('takes as many labels as wanted, and the first one groups it', async () => {
     fixture.componentRef.setInput('categories', ['Comida', 'Limpieza']);
     fixture.componentInstance.form.patchValue({ name: 'Lejía' });
     await fixture.whenStable();
-    fixture.nativeElement.querySelectorAll('.pick')[1].click();
+    fixture.nativeElement.querySelectorAll('ht-tag-picker .pick')[1].click();
+    await fixture.whenStable();
+    const text = fixture.nativeElement.querySelector('ht-tag-picker input') as HTMLInputElement;
+    const type = (value: string) => {
+      text.value = value;
+      text.dispatchEvent(new Event('input'));
+    };
+    type('nivel1');
+    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    // Lo que queda escrito sin pulsar Intro también se guarda, como ya estaba escrito.
+    type('comida ');
     await submit();
-    expect(sent[0].category).toBe('Limpieza');
+    expect(sent[0]).toMatchObject({ category: 'Limpieza', tags: ['nivel1', 'Comida'] });
+  });
 
-    fixture.componentInstance.form.patchValue({ category: 'comida ' });
-    await submit();
-    expect(sent[1].category).toBe('Comida');
+  it('says how much of the budget of the month it is', async () => {
+    fixture.componentRef.setInput('budget', {
+      budget: 400,
+      shares: [{ placeId: 'p1', name: 'Cocina', percentage: 15 }],
+    });
+    fixture.componentInstance.form.patchValue({ quantity: '2', price: '10', location: 'cocina' });
+    await fixture.whenStable();
+    const hint = () => fixture.nativeElement.querySelector('.weight').textContent;
+    expect(hint()).toContain('el 5 % de tu presupuesto');
+    expect(hint()).toContain('recibe ahora el 15 %');
+
+    fixture.componentInstance.form.patchValue({ location: 'Garaje' });
+    await fixture.whenStable();
+    expect(hint()).toContain('le tocaría un 5 %');
   });
 
   it('explains what is wrong and sends nothing', async () => {
@@ -50,7 +72,7 @@ describe('ItemForm', () => {
   });
 
   it('sends clean values: comma decimals, empty as null and only the filled custom fields', async () => {
-    fixture.componentInstance.form.patchValue({ name: ' Taladro ', price: '89,9', category: ' ' });
+    fixture.componentInstance.form.patchValue({ name: ' Taladro ', price: '89,9' });
 
     await submit();
 
@@ -58,6 +80,7 @@ describe('ItemForm', () => {
       {
         name: 'Taladro',
         category: null,
+        tags: [],
         location: null,
         notes: null,
         quantity: 1,

@@ -8,10 +8,36 @@
   min-height: 50px;
   border-radius: 16px;
 }
-.filter select {
-  max-width: 190px;
-  min-height: 50px;
-  border-radius: 16px;
+/* Una fila que se desliza: puede haber muchas etiquetas. */
+.labels {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-block: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.label {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--ht-color-border);
+  border-radius: 999px;
+  color: var(--ht-color-text-muted);
+  background: none;
+  cursor: pointer;
+}
+.label:hover {
+  border-color: var(--ht-color-primary);
+}
+.label[aria-pressed='true'] {
+  color: var(--ht-color-text-on-primary);
+  border-color: transparent;
+  background: var(--ht-color-primary);
+}
+.box-money {
+  margin: 0;
+  color: var(--ht-color-primary-strong);
 }
 .places {
   display: flex;
@@ -302,6 +328,10 @@
   .toolbar-new {
     flex: 1 1 auto;
   }
+  .labels {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
   /* Una sola fila que se desliza: los objetos quedan a la vista. */
   .places {
     flex-wrap: nowrap;
@@ -312,13 +342,6 @@
   }
   .places .button {
     flex: none;
-  }
-  .filter {
-    flex: 1 1 130px;
-  }
-  .filter select {
-    max-width: none;
-    width: 100%;
   }
   .items {
     gap: 12px;

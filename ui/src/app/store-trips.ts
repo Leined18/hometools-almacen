@@ -7,6 +7,7 @@ import { ShoppingApi, ShoppingEntry } from './shopping.api';
 import { readStoredJson, writeStored } from './stored';
 
 const CART = 'almacen.carro.';
+const CHOSEN = 'almacen.elegido.';
 const QUEUE = 'almacen.comprado.';
 const AISLES = 'almacen.recorrido.';
 
@@ -30,6 +31,15 @@ export class StoreTrips {
     writeStored(CART + spaceId, ids.length ? JSON.stringify(ids) : null);
   }
 
+  /** Lo que se ha marcado para comprar ahora, de cualquier lista. */
+  chosen(spaceId: string): string[] {
+    return readStoredJson<string[]>(CHOSEN + spaceId, []);
+  }
+
+  keepChosen(spaceId: string, ids: string[]): void {
+    writeStored(CHOSEN + spaceId, ids.length ? JSON.stringify(ids) : null);
+  }
+
   aisles(spaceId: string): Aisles {
     return readStoredJson<Aisles>(AISLES + spaceId, {});
   }
@@ -43,6 +53,11 @@ export class StoreTrips {
   finish(spaceId: string, bought: ShoppingEntry[]): void {
     writeStored(AISLES + spaceId, JSON.stringify(learn(this.aisles(spaceId), bought)));
     this.keepCart(spaceId, []);
+    this.buy(spaceId, bought);
+  }
+
+  /** Da algo por comprado, a lo que ponía la lista. Llega al servidor con {@link send}. */
+  buy(spaceId: string, bought: ShoppingEntry[]): void {
     this.keep(spaceId, [...this.waiting(), ...bought]);
   }
 

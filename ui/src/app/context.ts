@@ -14,8 +14,7 @@ export interface Context {
   itemExample: string;
   categoryExample: string;
   placeExample: string;
-  placesHint: string;
-  /** Se ofrecen aunque aún no haya nada en ellas. */
+  /** Se ofrecen mientras no se use ninguna. */
   categories: readonly string[];
   /** Se ofrecen mientras no haya ninguno. */
   places: readonly string[];
@@ -49,7 +48,6 @@ const CONTEXTS: Record<SpaceKind, Context> = {
     itemExample: 'Taladro',
     categoryExample: 'Herramientas',
     placeExample: 'Garaje, estantería 2',
-    placesHint: 'Dónde guardas las cosas, como «Cocina» o «Baño».',
     categories: ['Comida', 'Limpieza', 'Higiene personal', 'Ropa'],
     places: ['Cocina', 'Despensa', 'Baño', 'Dormitorio', 'Garaje'],
     merchantExample: 'Mercadona, el taller…',
@@ -78,7 +76,6 @@ const CONTEXTS: Record<SpaceKind, Context> = {
     itemExample: 'Caja de cartón 40 × 30',
     categoryExample: 'Envases y embalaje',
     placeExample: 'Almacén, estantería 2',
-    placesHint: 'Dónde guardas las cosas, como «Almacén» o «Oficina».',
     categories: [
       'Productos',
       'Materias primas',

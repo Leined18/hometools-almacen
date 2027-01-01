@@ -57,7 +57,8 @@ describe('ReceiptScan', () => {
             removePhoto,
             photo: () => of(new Blob(['x'])),
             search: () => of({ items: [{ name: 'Leche' }] }),
-            facets: () => of({ categories: ['Bebidas'], locations: ['Despensa'] }),
+            facets: () =>
+              of({ categories: ['Bebidas', 'Comida', 'Limpieza'], locations: ['Despensa'] }),
           },
         },
       ],
@@ -82,6 +83,9 @@ describe('ReceiptScan', () => {
       merchant: null,
       ...receipt,
     });
+    (button('Foto del tique') ?? button('Añadir su tique')).click();
+    await fixture.whenStable();
+    picksProducts = false;
     await pick(file);
   }
 
@@ -462,6 +466,22 @@ describe('ReceiptScan', () => {
   it('offers another photo when it finds nothing', async () => {
     await scan({});
     expect(root().textContent).toContain('No se ha encontrado ninguna compra');
-    expect(root().querySelector('input[type=file]')).not.toBeNull();
+    expect(button('Foto del tique')).toBeTruthy();
+  });
+
+  it('joins what was scanned with its receipt, which says the day, how many and how much', async () => {
+    shopping.identify.mockReturnValue(of(MILK));
+    await scanProducts(['8480000109019']);
+    button('Revisar lo escaneado').click();
+    await fixture.whenStable();
+    const today = new Date().toLocaleDateString('sv');
+    await scan({ lines, total: 8.28, date: today, merchant: 'LIDL' });
+
+    await submit();
+    expect(shopping.record.mock.calls[0][1]).toMatchObject({ purchasedOn: today, counted: true });
+    expect(shopping.record.mock.calls[0][1].lines).toMatchObject([
+      { name: 'Leche', quantity: 6, total: 6.6, barcode: '8480000109019' },
+      { name: 'Reparación', total: 1.68, service: true },
+    ]);
   });
 });

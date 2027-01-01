@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { startWith, switchMap } from 'rxjs';
@@ -76,6 +76,7 @@ export class QuickPicks {
   readonly values = input.required<string[]>();
   /** Qué se elige, para quien usa un lector de pantalla. */
   readonly label = input.required<string>();
+  readonly picked = output<string>();
 
   protected readonly pictogram = pictogramFor;
   protected readonly all = signal(false);
@@ -112,5 +113,6 @@ export class QuickPicks {
   protected pick(value: string): void {
     this.control().setValue(this.isChosen(value) ? '' : value);
     this.control().markAsDirty();
+    this.picked.emit(value);
   }
 }

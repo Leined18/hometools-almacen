@@ -12,14 +12,13 @@ import { toUiProblem } from './problem';
 import { SpaceCategories } from './space-categories';
 import { SpaceFields } from './space-fields';
 import { SpaceMembers } from './space-members';
-import { SpacePlaces } from './space-places';
 import { CustomField, Space, SpaceKind, SpacesApi } from './spaces.api';
 import { SpacesStore } from './spaces.store';
 
-/** Ajustes de un espacio: nombre, personas, lugares, categorías, campos propios, y salir o eliminarlo. */
+/** Ajustes de un espacio: nombre, personas, etiquetas, campos propios, y salir o eliminarlo. */
 @Component({
   selector: 'ht-space-settings',
-  imports: [Icon, SpaceCategories, SpaceFields, SpaceMembers, SpacePlaces],
+  imports: [Icon, SpaceCategories, SpaceFields, SpaceMembers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
@@ -42,7 +41,6 @@ import { SpacesStore } from './spaces.store';
       </form>
     }
     <ht-space-members class="section" [space]="space()" (left)="removed.emit()" />
-    <ht-space-places class="section" [space]="space()" (changed)="placesChanged.emit()" />
     @if (space().role === 'OWNER') {
       <ht-space-categories class="section" [space]="space()" (changed)="categoriesChanged.emit()" />
     }
@@ -76,7 +74,6 @@ export class SpaceSettings {
   readonly space = input.required<Space>();
   readonly fields = input.required<CustomField[]>();
   readonly fieldsChanged = output<void>();
-  readonly placesChanged = output<void>();
   readonly categoriesChanged = output<void>();
   /** Ya no estoy en el espacio, o ya no existe. */
   readonly removed = output<void>();

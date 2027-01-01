@@ -5,214 +5,326 @@
     <button
       type="button"
       [attr.aria-pressed]="filter().list === list.id"
-      [attr.data-list]="list.id"
       (click)="openList(list.id)"
     >
-      <span class="list-icon"><ht-icon [name]="list.icon" /></span>
-      <span class="list-name">{{ list.name }}</span>
-      <span class="list-count">
-        {{ list.now ? list.now + ' por comprar' : 'Nada pendiente' }}
-        @if (list.later) {
-          <span>{{ list.later }} para el futuro</span>
-        }
-      </span>
+      <ht-icon [name]="list.icon" /> {{ list.name }}
+      @if (list.now; as count) {
+        <span class="count" [attr.aria-label]="count + ' por comprar'">{{ count }}</span>
+      }
+    </button>
+  }
+  @if (lists().length < maxLists) {
+    <button type="button" class="new" aria-label="Añadir lista" (click)="openListForm(true)">
+      <ht-icon name="plus" />
+      @if (lists().length === 1) {
+        Otra lista
+      }
     </button>
   }
 </div>
 
-<form class="quick" (submit)="quickAdd($event, name)">
-  <input
-    #name
-    maxlength="120"
-    autocomplete="off"
-    [placeholder]="'Ej.: ' + info().example"
-    [attr.aria-label]="'Añadir a ' + info().name"
-    [attr.aria-invalid]="!!addProblem()"
-    aria-describedby="err-quick"
-  />
-  <button type="submit" class="button button-primary" [disabled]="busy()">Añadir</button>
-  <button type="button" class="button button-ghost" (click)="startNew(name)">
-    Añadir con detalles
-  </button>
-</form>
-<p id="err-quick" class="quick-error" role="alert">{{ addProblem() }}</p>
-
-<section class="toolbar" aria-label="Filtrar y ordenar">
-  <div class="tabs" role="group" aria-label="Cuándo">
-    <button type="button" class="tab" [attr.aria-pressed]="!filter().later" (click)="show(false)">
-      Este mes
-    </button>
-    <button type="button" class="tab" [attr.aria-pressed]="filter().later" (click)="show(true)">
-      Compras futuras
-    </button>
-  </div>
-  @if (locations().length > 0) {
-    <label class="filter">
-      <span class="ht-visually-hidden">Lugar</span>
-      <select (change)="filterPlace($any($event.target).value)">
-        <option value="" [selected]="filter().location === null">Todos los lugares</option>
-        @for (value of locations(); track value) {
-          <option [value]="value" [selected]="value === filter().location">{{ value }}</option>
-        }
-        <option [value]="noPlace" [selected]="filter().location === ''">Sin lugar</option>
-      </select>
-    </label>
-  }
-  <label class="filter">
-    <span class="ht-visually-hidden">Ordenar</span>
-    <select (change)="orderBy($any($event.target).value)">
-      <option value="category" [selected]="filter().order === 'category'">Por categoría</option>
-      <option value="place" [selected]="filter().order === 'place'">Por lugar</option>
-      <option value="priority" [selected]="filter().order === 'priority'">Por prioridad</option>
-      <option value="date" [selected]="filter().order === 'date'">Por fecha límite</option>
-      <option value="price" [selected]="filter().order === 'price'">Por precio</option>
-    </select>
-  </label>
-  @if (!filter().later && shown().length > 0) {
-    <button type="button" class="button button-primary store" (click)="store.open()">
-      <ht-icon name="basket" /> Modo tienda
-    </button>
-  }
-</section>
-@if (waiting().length) {
-  <p class="alert alert-warning" role="status">
-    {{ waiting().length }} {{ waiting().length === 1 ? 'compra' : 'compras' }} por guardar. Se
-    guardarán solas al volver la cobertura.
-    <button type="button" class="link" (click)="sendBought()">Probar ahora</button>
-  </p>
-}
-@if (storeNotice(); as message) {
-  <p class="alert alert-warning" role="alert">{{ message }}</p>
-}
-<ht-store-mode #store [spaceId]="space().id" [entries]="shown()" (finished)="sendBought()" />
-@if (classes().length) {
-  <div class="classes" role="group" [attr.aria-label]="'Clases de ' + info().name">
-    @for (item of classes(); track item.name) {
+@for (key of [filter().list]; track key) {
+  <div
+    class="page"
+    htSwipe
+    [attr.data-turn]="turning()"
+    [before]="index() > 0"
+    [after]="index() + 1 < lists().length"
+    (turned)="turn($event)"
+  >
+    <header class="page-title">
+      <h3>{{ info().name }}</h3>
       <button
         type="button"
-        [attr.aria-pressed]="filter().category === item.name"
-        (click)="pickClass(item.name)"
+        class="icon-button"
+        [attr.aria-label]="'Cambiar la lista ' + info().name"
+        title="Cambiar"
+        (click)="openListForm(false)"
       >
-        {{ item.name }}
-        @if (item.count) {
-          <span class="class-count">{{ item.count }}</span>
-        }
+        <ht-icon name="pencil" />
       </button>
+      @if (lists().length > 1) {
+        <span class="turns">
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Lista anterior"
+            [disabled]="index() === 0"
+            (click)="turn(-1)"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Lista siguiente"
+            [disabled]="index() + 1 === lists().length"
+            (click)="turn(1)"
+          >
+            ›
+          </button>
+        </span>
+      }
+    </header>
+    <form class="quick" (submit)="quickAdd($event, name)">
+      <input
+        #name
+        maxlength="120"
+        autocomplete="off"
+        [placeholder]="'Ej.: ' + info().example"
+        [attr.aria-label]="'Añadir a ' + info().name"
+        [attr.aria-invalid]="!!addProblem()"
+        aria-describedby="err-quick"
+      />
+      <button type="submit" class="button button-primary" [disabled]="busy()">Añadir</button>
+      <button
+        type="button"
+        class="button button-ghost"
+        aria-label="Añadir con detalles"
+        (click)="startNew(name)"
+      >
+        <ht-icon name="pencil" /> <span>Con detalles</span>
+      </button>
+    </form>
+    <p id="err-quick" class="quick-error" role="alert">{{ addProblem() }}</p>
+
+    <section class="toolbar" aria-label="Filtrar y ordenar">
+      <div class="tabs" role="group" aria-label="Cuándo">
+        <button
+          type="button"
+          class="tab"
+          [attr.aria-pressed]="!filter().later"
+          (click)="show(false)"
+        >
+          Este mes
+        </button>
+        <button type="button" class="tab" [attr.aria-pressed]="filter().later" (click)="show(true)">
+          Compras futuras
+        </button>
+      </div>
+      @if (locations().length > 1) {
+        <label class="filter">
+          <span class="ht-visually-hidden">Lugar</span>
+          <select (change)="filterPlace($any($event.target).value)">
+            <option value="" [selected]="filter().location === null">Todos los lugares</option>
+            @for (value of locations(); track value) {
+              <option [value]="value" [selected]="value === filter().location">{{ value }}</option>
+            }
+            <option [value]="noPlace" [selected]="filter().location === ''">Sin lugar</option>
+          </select>
+        </label>
+      }
+      <label class="filter">
+        <span class="ht-visually-hidden">Ordenar</span>
+        <select (change)="orderBy($any($event.target).value)">
+          <option value="category" [selected]="filter().order === 'category'">Por categoría</option>
+          <option value="place" [selected]="filter().order === 'place'">Por lugar</option>
+          <option value="priority" [selected]="filter().order === 'priority'">Por prioridad</option>
+          <option value="date" [selected]="filter().order === 'date'">Por fecha límite</option>
+          <option value="price" [selected]="filter().order === 'price'">Por precio</option>
+        </select>
+      </label>
+      @if (!filter().later && shown().length > 0) {
+        <button type="button" class="button button-ghost store" (click)="store.open()">
+          <ht-icon name="basket" /> Modo tienda
+        </button>
+      }
+    </section>
+    @if (waiting().length) {
+      <p class="alert alert-warning" role="status">
+        {{ waiting().length }} {{ waiting().length === 1 ? 'compra' : 'compras' }} por guardar. Se
+        guardarán solas al volver la cobertura.
+        <button type="button" class="link" (click)="sendBought()">Probar ahora</button>
+      </p>
+    }
+    @if (storeNotice(); as message) {
+      <p class="alert alert-warning" role="alert">{{ message }}</p>
+    }
+    @if (labels().length > 1 || filter().category) {
+      <div class="labels" data-scrolls role="group" aria-label="Filtrar por etiqueta">
+        @for (label of labels(); track label.name) {
+          <button
+            type="button"
+            [attr.aria-pressed]="filter().category === label.name"
+            (click)="pickLabel(label.name)"
+          >
+            {{ label.name }} <span class="count">{{ label.count }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (problem(); as p) {
+      <div class="placeholder" role="alert">
+        <p>{{ p.message }}</p>
+        <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
+      </div>
+    } @else if (entries()) {
+      @if (shown().length === 0) {
+        <div class="placeholder">
+          <span class="tile tile-lg"><ht-icon [name]="info().icon" /></span>
+          @if (filtered()) {
+            <p>No hay nada pendiente con estos filtros.</p>
+            <button type="button" class="button button-ghost" (click)="show(filter().later)">
+              Quitar filtros
+            </button>
+          } @else if (filter().later) {
+            <p>Apunta aquí lo que quieres comprar algún día. No cuenta en el gasto de este mes.</p>
+          } @else if (filter().list !== usual()) {
+            <p>No hay nada en {{ info().name }}. Apunta lo primero arriba.</p>
+          } @else {
+            <p>No falta nada. Lo que empiece a escasear en tu almacén aparecerá aquí solo.</p>
+          }
+        </div>
+      } @else {
+        <div class="totals">
+          <p class="summary">
+            <strong class="big"
+              >{{ shown().length }} {{ shown().length === 1 ? 'cosa' : 'cosas' }}</strong
+            >
+            @if (total().amount > 0) {
+              <span>· {{ total().amount | currency: 'EUR' }} aproximadamente</span>
+            }
+            @if (total().unpriced > 0) {
+              <span class="muted">· {{ total().unpriced }} sin precio</span>
+            }
+          </p>
+          @if (balance(); as b) {
+            <p class="summary">
+              <span>
+                Quedan
+                <strong [class.over]="b.available! < 0">{{ b.available | currency: 'EUR' }}</strong>
+                este mes
+              </span>
+              <span [class.over]="b.afterList! < 0">
+                · {{ b.afterList | currency: 'EUR' }} si compras todo lo de este mes
+              </span>
+            </p>
+          }
+        </div>
+        @for (group of groups(); track group.title) {
+          @if (group.title) {
+            <h3 class="group-title">
+              <ht-icon [name]="pictogram(group.title)" /> {{ group.title }}
+            </h3>
+          }
+          <ul class="list">
+            @for (entry of group.entries; track entry.id) {
+              <li class="entry" [class.chosen]="isChosen(entry)">
+                <button
+                  type="button"
+                  class="tick"
+                  [attr.aria-label]="'Comprar ahora ' + entry.name"
+                  [attr.aria-pressed]="isChosen(entry)"
+                  (click)="choose(entry)"
+                >
+                  <span aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="entry-open" (click)="edit(entry)">
+                  <span class="entry-name">{{ entry.name }}</span>
+                  <span class="entry-meta">
+                    {{ quantity(entry.quantity, entry.unit) }}
+                    @if (entry.detail) {
+                      · {{ entry.detail }}
+                    }
+                    @if (filter().order !== 'category' && entry.category) {
+                      · {{ entry.category }}
+                    }
+                    @if (filter().order !== 'place' && entry.location) {
+                      · {{ entry.location }}
+                    }
+                    @for (tag of entry.tags; track tag) {
+                      · {{ tag }}
+                    }
+                  </span>
+                  <span class="chips">
+                    @if (entry.priority === 'HIGH') {
+                      <span class="chip chip-low">Urgente</span>
+                    }
+                    @if (entry.neededBy; as date) {
+                      <span class="chip" [class.chip-low]="date <= today">
+                        Antes del {{ date | date: 'd/M/y' }}
+                      </span>
+                    }
+                    @if (entry.automatic) {
+                      <span class="chip">Queda poco</span>
+                    }
+                  </span>
+                </button>
+                <span class="price">
+                  @if (entry.estimate !== null) {
+                    {{ entry.estimate | currency: 'EUR' }}
+                    @if (entry.estimate !== entry.price) {
+                      <small>{{ entry.price | currency: 'EUR' }} {{ per[entry.unit] }}</small>
+                    }
+                  } @else {
+                    <span class="muted">Sin precio</span>
+                  }
+                </span>
+                <span class="arrows" role="group" [attr.aria-label]="'Precio de ' + entry.name">
+                  <button type="button" aria-label="Un euro más" (click)="stepPrice(entry, 1)">
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Un euro menos"
+                    [disabled]="entry.price === null"
+                    (click)="stepPrice(entry, -1)"
+                  >
+                    ▼
+                  </button>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      }
+    } @else {
+      <div class="placeholder" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        Abriendo la lista…
+      </div>
     }
   </div>
+}
+<ht-store-mode
+  #store
+  [spaceId]="space().id"
+  [entries]="chosen().length ? chosen() : shown()"
+  (finished)="keepChosen([]); sendBought()"
+/>
+@if (chosen().length; as count) {
+  <section class="basket" aria-label="Lo que compras ahora">
+    <p>
+      <strong>{{ count }} {{ count === 1 ? 'elegida' : 'elegidas' }}</strong>
+      @if (chosenTotal().amount > 0) {
+        · {{ chosenTotal().amount | currency: 'EUR' }}
+      }
+      <button type="button" class="link" (click)="keepChosen([])">Quitar</button>
+    </p>
+    <button type="button" class="button button-ghost" (click)="store.open()">
+      <ht-icon name="basket" /> Modo tienda
+    </button>
+    <button type="button" class="button button-primary" (click)="buyChosen()">Comprado</button>
+  </section>
 }
 
-@if (problem(); as p) {
-  <div class="placeholder" role="alert">
-    <p>{{ p.message }}</p>
-    <button type="button" class="button button-primary" (click)="reload()">Reintentar</button>
-  </div>
-} @else if (entries()) {
-  @if (shown().length === 0) {
-    <div class="placeholder">
-      <span class="tile tile-lg"><ht-icon [name]="info().icon" /></span>
-      @if (filter().category && filter().location === null) {
-        <p>Nada en «{{ filter().category }}». Lo que apuntes ahora se quedará aquí.</p>
-      } @else if (filtered()) {
-        <p>No hay nada pendiente con estos filtros.</p>
-        <button type="button" class="button button-ghost" (click)="show(filter().later)">
-          Quitar filtros
-        </button>
-      } @else if (filter().later) {
-        <p>Apunta aquí lo que quieres comprar algún día. No cuenta en el gasto de este mes.</p>
-      } @else if (filter().list !== usual()) {
-        <p>No hay nada en {{ info().name }}. Apunta lo primero arriba.</p>
-      } @else {
-        <p>No falta nada. Lo que empiece a escasear en tu almacén aparecerá aquí solo.</p>
-      }
-    </div>
-  } @else {
-    <div class="totals">
-      <p class="summary">
-        <strong class="big"
-          >{{ shown().length }} {{ shown().length === 1 ? 'cosa' : 'cosas' }}</strong
-        >
-        @if (total().amount > 0) {
-          <span>· {{ total().amount | currency: 'EUR' }} aproximadamente</span>
-        }
-        @if (total().unpriced > 0) {
-          <span class="muted">· {{ total().unpriced }} sin precio</span>
-        }
-      </p>
-      @if (balance(); as b) {
-        <p class="summary">
-          <span>
-            Quedan
-            <strong [class.over]="b.available! < 0">{{ b.available | currency: 'EUR' }}</strong>
-            este mes
-          </span>
-          <span [class.over]="b.afterList! < 0">
-            · {{ b.afterList | currency: 'EUR' }} si compras todo lo de este mes
-          </span>
-        </p>
-      }
-    </div>
-    @for (group of groups(); track group.title) {
-      @if (group.title) {
-        <h3 class="group-title"><ht-icon [name]="pictogram(group.title)" /> {{ group.title }}</h3>
-      }
-      <ul class="list">
-        @for (entry of group.entries; track entry.id) {
-          <li class="entry">
-            <button
-              type="button"
-              class="tick"
-              [attr.aria-label]="'Marcar ' + entry.name + ' como comprado'"
-              (click)="startPurchase(entry)"
-            >
-              <span aria-hidden="true">✓</span>
-            </button>
-            <button type="button" class="entry-open" (click)="edit(entry)">
-              <span class="entry-name">{{ entry.name }}</span>
-              <span class="entry-meta">
-                {{ quantity(entry.quantity, entry.unit) }}
-                @if (entry.detail) {
-                  · {{ entry.detail }}
-                }
-                @if (filter().order !== 'category' && entry.category) {
-                  · {{ entry.category }}
-                }
-                @if (filter().order !== 'place' && entry.location) {
-                  · {{ entry.location }}
-                }
-              </span>
-              <span class="chips">
-                @if (entry.priority === 'HIGH') {
-                  <span class="chip chip-low">Urgente</span>
-                }
-                @if (entry.neededBy; as date) {
-                  <span class="chip" [class.chip-low]="date <= today">
-                    Antes del {{ date | date: 'd/M/y' }}
-                  </span>
-                }
-                @if (entry.automatic) {
-                  <span class="chip">Queda poco</span>
-                }
-              </span>
-            </button>
-            <span class="price">
-              @if (entry.estimate !== null) {
-                {{ entry.estimate | currency: 'EUR' }}
-              } @else {
-                <span class="muted">Sin precio</span>
-              }
-            </span>
-          </li>
-        }
-      </ul>
-    }
+<ht-dialog
+  #listDialog
+  size="narrow"
+  [heading]="listInForm() ? 'Cambiar la lista' : 'Añadir una lista'"
+  (closed)="listInForm.set(undefined)"
+>
+  @if (listInForm() !== undefined) {
+    <ht-list-form
+      [space]="space()"
+      [list]="listInForm()!"
+      [lists]="ownLists()"
+      (saved)="listSaved($event)"
+      (cancelled)="listDialog.close()"
+    />
   }
-} @else {
-  <div class="placeholder" role="status">
-    <span class="spinner" aria-hidden="true"></span>
-    Abriendo la lista…
-  </div>
-}
+</ht-dialog>
 
 <ht-dialog #formDialog size="wide" [heading]="editing() ? 'Editar' : 'Añadir a la lista'">
   <ht-shopping-form
@@ -221,6 +333,7 @@
     [facets]="facets()"
     [categories]="toPick()"
     [kind]="space().kind"
+    [lists]="ownLists()"
     [(list)]="formList"
     [editing]="editing()"
     (submitted)="save($event)"

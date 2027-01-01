@@ -1,21 +1,15 @@
-import { asKnown, categoriesToPick, groupByCategory, placesToPick } from './categories';
+import { asKnown, categoriesToPick, groupByCategory, labelsOf, placesToPick } from './categories';
 
 describe('categories', () => {
-  it('offers the used ones first and the usual ones of a home without repeating', () => {
-    expect(categoriesToPick(['comida', 'Mascotas'], 'HOME')).toEqual([
-      'comida',
-      'Mascotas',
-      'Limpieza',
-      'Higiene personal',
-      'Ropa',
-    ]);
+  it('offers the usual ones of each kind of space only until there are some', () => {
+    expect(categoriesToPick([], 'HOME')).toContain('Comida');
+    expect(categoriesToPick([], 'BUSINESS')).toContain('Materias primas');
+    expect(categoriesToPick(['Mascotas'], 'HOME')).toEqual(['Mascotas']);
   });
 
-  it('offers a business what a business uses', () => {
-    const offered = categoriesToPick(['limpieza'], 'BUSINESS');
-    expect(offered).toContain('Materias primas');
-    expect(offered).not.toContain('Comida');
-    expect(offered).not.toContain('Limpieza');
+  it('puts every label in use together, once each', () => {
+    const labels = labelsOf({ categories: ['Ropa', 'Comida'], tags: ['nivel1', 'comida'] });
+    expect(labels).toEqual(['Comida', 'nivel1', 'Ropa']);
   });
 
   it('suggests places only until there are some', () => {

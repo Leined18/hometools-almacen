@@ -2,12 +2,12 @@
   @switch (step()) {
     @case ('pick') {
       <p>
-        <strong>Un tique:</strong> haz una foto entera, plana y con buena luz, que se vea también su
-        código. Se leen sus compras y las revisas antes de guardar.
+        <strong>Un tique:</strong> hazle una foto o elige una. Se leen la fecha, los productos, las
+        cantidades y los precios, y lo revisas antes de guardar.
       </p>
       <p>
         <strong>Productos:</strong> di en qué lugar y de qué categoría son, y pásalos por delante de
-        la cámara. Se guardan todos ahí.
+        la cámara. Después puedes añadir su tique y se juntan.
       </p>
       @if (problem(); as message) {
         <p class="alert alert-error" role="alert">{{ message }}</p>
@@ -19,20 +19,39 @@
         <button type="button" class="button button-ghost" (click)="askWhere()">
           <ht-icon name="barcode" /> Escanear productos
         </button>
-        <label class="button button-primary pick">
+        <button type="button" class="button button-primary" (click)="openReceiptCamera()">
+          <ht-icon name="receipt" /> Foto del tique
+        </button>
+      </footer>
+      <p class="field-hint">
+        La lectura es gratis y se hace en tu dispositivo, sin enviar la foto a nadie. El nombre y la
+        foto de un producto nuevo se buscan por su número en Open Food Facts, un catálogo público.
+      </p>
+    }
+    @case ('receipt') {
+      @if (cameraProblem(); as message) {
+        <p class="alert alert-warning" role="alert">{{ message }}</p>
+      } @else {
+        <ht-barcode-camera [receipt]="true" (failed)="cameraProblem.set($event)" />
+        <p class="field-hint">Que se vea el tique entero, recto y con buena luz.</p>
+      }
+      <footer class="dialog-actions">
+        <button type="button" class="button button-ghost" (click)="leaveCamera()">Volver</button>
+        <label class="button button-ghost pick">
           <input
             type="file"
             accept="image/*"
             class="ht-visually-hidden"
             (change)="choose($event)"
           />
-          <ht-icon name="receipt" /> Foto del tique
+          Elegir una foto
         </label>
+        @if (!cameraProblem()) {
+          <button type="button" class="button button-primary" (click)="takeReceipt()">
+            <ht-icon name="receipt" /> Hacer la foto
+          </button>
+        }
       </footer>
-      <p class="field-hint">
-        La lectura es gratis y se hace en tu dispositivo, sin enviar la foto a nadie. El nombre y la
-        foto de un producto nuevo se buscan por su número en Open Food Facts, un catálogo público.
-      </p>
     }
     @case ('where') {
       <p class="lead">¿Qué vas a escanear y dónde se guarda?</p>
@@ -309,6 +328,15 @@
           <button type="button" class="button button-ghost button-sm" (click)="askWhere()">
             <ht-icon name="barcode" /> Escanear productos
           </button>
+          @if (!file()) {
+            <button
+              type="button"
+              class="button button-ghost button-sm"
+              (click)="openReceiptCamera()"
+            >
+              <ht-icon name="receipt" /> Añadir su tique
+            </button>
+          }
         </p>
         <p class="notice" role="status">{{ notice() }}</p>
 

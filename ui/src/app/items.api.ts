@@ -12,7 +12,10 @@ export interface Expiry {
 
 export interface ItemInput {
   name: string;
+  /** La etiqueta principal: la que agrupa. */
   category: string | null;
+  /** Las demás etiquetas. */
+  tags: string[];
   location: string | null;
   notes: string | null;
   /** Un entero: unidades, gramos o mililitros, según `unit`. */
@@ -59,6 +62,7 @@ export type Where = Pick<ItemInput, 'category' | 'location'>;
 
 export interface ItemQuery {
   q: string;
+  /** Una etiqueta cualquiera, sea la principal o no. */
   category: string;
   location: string;
   /** Solo lo que no tiene lugar. */
@@ -88,6 +92,8 @@ export const EVERYTHING: ItemQuery = {
 /** Categorías en uso y lugares del espacio, para los filtros y las sugerencias. */
 export interface Facets {
   categories: string[];
+  /** Las demás etiquetas en uso. */
+  tags: string[];
   locations: string[];
   lowCount: number;
   expiringCount: number;
@@ -100,6 +106,7 @@ export interface Facets {
 
 export const NO_FACETS: Facets = {
   categories: [],
+  tags: [],
   locations: [],
   lowCount: 0,
   expiringCount: 0,
@@ -166,8 +173,8 @@ export class ItemsApi {
 
   /** Lo cambia de lugar o de categoría y deja lo demás como estaba. */
   move(item: Item, where: Where): Observable<Item> {
-    const { name, notes, quantity, unit, minQuantity, price, customValues, expiries } = item;
-    const kept = { name, notes, quantity, unit, minQuantity, price, customValues, expiries };
+    const { name, tags, notes, quantity, unit, minQuantity, price, customValues, expiries } = item;
+    const kept = { name, tags, notes, quantity, unit, minQuantity, price, customValues, expiries };
     return this.update(item, { ...kept, ...where });
   }
 

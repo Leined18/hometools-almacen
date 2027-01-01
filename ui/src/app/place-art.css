@@ -1,0 +1,56 @@
+:host {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.42;
+}
+.back,
+.front {
+  position: absolute;
+  inset: 0;
+  background: url('../art/openbox-back.webp') center bottom / contain no-repeat;
+}
+/* Tres capas de la misma escena: la caja por detrás, lo que hay dentro y la caja por delante. */
+.front {
+  background-image: url('../art/openbox-front.webp');
+}
+:host(.empty) .back {
+  background-image: url('../art/closedbox.webp');
+}
+:host([data-picture='SHELF']) .back {
+  background-image: url('../art/place-shelf.webp');
+}
+:host([data-picture='FRIDGE']) .back {
+  background-image: url('../art/place-fridge.webp');
+}
+:host([data-picture='SAFE']) .back {
+  background-image: url('../art/place-safe.webp');
+}
+:host([data-picture='WARDROBE']) .back {
+  background-image: url('../art/place-wardrobe.webp');
+}
+:host([data-picture='DRAWER']) .back {
+  background-image: url('../art/place-drawer.webp');
+}
+.inside {
+  position: absolute;
+  left: 24%;
+  bottom: 32%;
+  width: 52%;
+  height: 66%;
+  translate: 0 var(--peek, 0);
+  scale: var(--peek-scale, 1);
+  transition:
+    translate 0.34s cubic-bezier(0.3, 1.5, 0.5, 1),
+    scale 0.34s;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inside {
+    transition: none;
+  }
+}

@@ -71,10 +71,14 @@ import { formatQuantity, PRICE_LABELS } from './units';
         <dt>Dónde está</dt>
         <dd>{{ item().location ?? 'Sin indicar' }}</dd>
       </div>
-      @if (item().category; as category) {
+      @if (labels().length > 0) {
         <div>
-          <dt>Categoría</dt>
-          <dd>{{ category }}</dd>
+          <dt>Etiquetas</dt>
+          <dd class="labels">
+            @for (label of labels(); track label) {
+              <span class="chip">{{ label }}</span>
+            }
+          </dd>
         </div>
       }
       @if (item().minQuantity; as min) {
@@ -146,6 +150,11 @@ import { formatQuantity, PRICE_LABELS } from './units';
       gap: 8px;
       margin: 0 0 16px;
     }
+    .labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
     .pick {
       position: relative;
     }
@@ -167,6 +176,9 @@ export class ItemDetail {
   protected readonly expiryLabel = expiryLabel;
   protected readonly undated = computed(() =>
     this.item().expiries.reduce((left, expiry) => left - expiry.quantity, this.item().quantity),
+  );
+  protected readonly labels = computed(() =>
+    [this.item().category ?? [], this.item().tags ?? []].flat(),
   );
   protected readonly priceLabels = PRICE_LABELS;
   protected readonly filled = computed(() =>

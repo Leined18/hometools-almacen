@@ -1,10 +1,11 @@
-import { IconName } from './icon';
+import { IconName, isIcon } from './icon';
 import { sameText } from './pictogram';
-import { ShoppingEntry, ShoppingList } from './shopping.api';
+import { ShoppingEntry, SpaceList } from './shopping.api';
 import { SpaceKind } from './spaces.api';
 
 export interface ListInfo {
-  id: ShoppingList;
+  /** El código de su plantilla. */
+  id: string;
   name: string;
   icon: IconName;
   /** Un ejemplo para apuntar. */
@@ -16,7 +17,7 @@ export interface ListInfo {
   categories: readonly string[];
 }
 
-/** Las clases de limpieza están también en `ShoppingList.java`, que repone con ellas. */
+/** Las clases de limpieza están también en `ListTemplate.java`, que repone con ellas. */
 const HOME_LISTS: readonly ListInfo[] = [
   {
     id: 'GROCERIES',
@@ -90,7 +91,7 @@ const HOME_LISTS: readonly ListInfo[] = [
   },
 ];
 
-/** Los nombres de las clases de oficina, limpieza y equipos están también en `ShoppingList.java`, que repone con ellos. */
+/** Los nombres de las clases de oficina, limpieza y equipos están también en `ListTemplate.java`, que repone con ellos. */
 const BUSINESS_LISTS: readonly ListInfo[] = [
   {
     id: 'STOCK',
@@ -139,37 +140,41 @@ const BUSINESS_LISTS: readonly ListInfo[] = [
   },
 ];
 
-/** Las listas de compras y sus clases (ADR-0011 y ADR-0012). El orden es el de la pantalla: la primera es la habitual. */
+/** Las listas que se proponen (ADR-0011, ADR-0012 y ADR-0016). La primera es la principal, con la que se empieza. */
 export const listsFor = (kind: SpaceKind): readonly ListInfo[] =>
   kind === 'HOME' ? HOME_LISTS : BUSINESS_LISTS;
 
-export function listInfo(id: ShoppingList, kind: SpaceKind): ListInfo {
-  const lists = listsFor(kind);
-  return lists.find((list) => list.id === id) ?? lists[0];
+/** Las que caben en un espacio. */
+export const MAX_LISTS = 12;
+
+/** Lo que se sabe de una lista del espacio: su nombre y lo que le toque por su plantilla, si la tiene. */
+export function listInfo({ code, name, icon }: SpaceList, kind: SpaceKind): ListInfo {
+  const template = listsFor(kind).find((list) => list.id === code) ?? {
+    example: 'Lo primero',
+    detail: 'Detalle',
+    detailExample: 'Marca, talla o modelo',
+    categories: [],
+  };
+  return { ...template, id: code, name, icon: isIcon(icon) ? icon : 'basket' };
 }
 
-/**
- * Las clases de una lista: las propuestas y las que ya se usan en ella. En la primera también las del almacén, menos las
- * que son de otra lista.
- */
-export function classesOf(
-  list: ShoppingList,
-  kind: SpaceKind,
-  entries: readonly ShoppingEntry[],
-  stocked: readonly string[] = [],
-): string[] {
-  const has = (names: readonly string[], name: string) => names.some((n) => sameText(n, name));
-  const lists = listsFor(kind);
-  const names = [...listInfo(list, kind).categories];
-  const add = (name: string | null) => {
-    if (name && !has(names, name)) {
-      names.push(name);
-    }
-  };
-  entries.filter((entry) => entry.list === list).forEach((entry) => add(entry.category));
-  if (list === lists[0].id) {
-    const others = lists.slice(1).flatMap((other) => other.categories);
-    stocked.filter((name) => !has(others, name)).forEach(add);
+/** Todas las etiquetas de algo: primero la que lo agrupa. */
+export const labelsIn = ({ category, tags }: Pick<ShoppingEntry, 'category' | 'tags'>): string[] =>
+  [category ?? [], tags ?? []].flat();
+
+/** Las etiquetas en uso entre unas compras, con cuántas llevan cada una. Las que no se usan no salen. */
+export function labelsUsed(entries: readonly ShoppingEntry[]): { name: string; count: number }[] {
+  const used: { name: string; count: number }[] = [];
+  for (const label of entries.flatMap(labelsIn)) {
+    const known = used.find(({ name }) => sameText(name, label));
+    if (known) known.count++;
+    else used.push({ name: label, count: 1 });
   }
-  return names;
+  return used.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/** Las que se ofrecen al apuntar en una lista: las que ya se usan en ella o, si no hay ninguna, las de su plantilla. */
+export function labelsToPick(list: ListInfo, entries: readonly ShoppingEntry[]): string[] {
+  const used = labelsUsed(entries.filter((entry) => entry.list === list.id));
+  return used.length > 0 ? used.map(({ name }) => name) : [...list.categories];
 }

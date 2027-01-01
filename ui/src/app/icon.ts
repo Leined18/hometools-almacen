@@ -36,6 +36,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Si hay un dibujo con ese nombre. */
+export const isIcon = (name: string): name is IconName => Object.hasOwn(PATHS, name);
+
 /** Icono decorativo: lo que significa lo dice siempre el texto de al lado o el `aria-label` del botón. */
 @Component({
   selector: 'ht-icon',

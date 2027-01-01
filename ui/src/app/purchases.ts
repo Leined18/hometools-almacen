@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, EMPTY, switchMap } from 'rxjs';
+import { catchError, combineLatest, debounceTime, EMPTY, Observable, switchMap } from 'rxjs';
 import { Icon } from './icon';
 import { PageOf } from './items.api';
 import { pictogramFor, tileTone } from './pictogram';
@@ -30,7 +30,25 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
       <button type="button" class="button button-primary" (click)="scanning.set(true)">
         <ht-icon name="barcode" /> Escanear
       </button>
+      @if (cleared()) {
+        <button type="button" class="button button-ghost" (click)="show(false)">
+          ← Volver a lo comprado
+        </button>
+      } @else if (page()?.totalItems) {
+        <button type="button" class="button button-ghost" [disabled]="busy()" (click)="clearAll()">
+          Limpiar la lista
+        </button>
+      }
     </p>
+    @if (cleared()) {
+      <h3>Eliminados</h3>
+      <p class="field-hint">
+        Ya no estorban, pero siguen contando en el presupuesto de su mes. Puedes recuperarlos.
+      </p>
+    }
+    @if (clearProblem(); as message) {
+      <p class="alert alert-error" role="alert">{{ message }}</p>
+    }
     @if (problem(); as p) {
       <div class="placeholder" role="alert">
         <p>{{ p.message }}</p>
@@ -41,8 +59,12 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
         <div class="placeholder">
           <span class="tile tile-lg"><ht-icon name="receipt" /></span>
           <p>
-            Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado o al
-            escanear un tique o un producto.
+            @if (cleared()) {
+              No hay nada eliminado.
+            } @else {
+              Aún no hay compras. Aparecerán aquí al marcar algo de la lista como comprado o al
+              escanear un tique o un producto.
+            }
           </p>
         </div>
       } @else {
@@ -118,6 +140,26 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
                 >
                   {{ purchase.receiptId ? 'Ver tique' : 'Añadir tique' }}
                 </button>
+                @if (cleared()) {
+                  <button
+                    type="button"
+                    class="button button-ghost button-sm"
+                    [attr.aria-label]="'Recuperar ' + purchase.name"
+                    (click)="clear(purchase, false)"
+                  >
+                    Recuperar
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="icon-button icon-danger"
+                    title="Quitar de la lista"
+                    [attr.aria-label]="'Quitar ' + purchase.name + ' de la lista'"
+                    (click)="clear(purchase, true)"
+                  >
+                    <ht-icon name="trash" />
+                  </button>
+                }
               }
             </li>
           }
@@ -150,6 +192,11 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
         Abriendo el histórico…
       </div>
     }
+    @if (!cleared() && page()) {
+      <p class="cleared">
+        <button type="button" class="link" (click)="show(true)">Eliminados</button>
+      </p>
+    }
     <p class="ht-visually-hidden" role="status">{{ announcement() }}</p>
     @if (scanning()) {
       <!-- Se descarga al abrirlo: la app arranca antes. -->
@@ -168,7 +215,15 @@ import { formatQuantity, parsePrice, PRICE_PATTERN, toPrice } from './units';
   `,
   styles: `
     .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
       margin: 0 0 16px;
+    }
+    .cleared {
+      margin: 12px 0 0;
+      text-align: right;
+      font-size: 0.9rem;
     }
     .list {
       list-style: none;
@@ -240,6 +295,10 @@ export class Purchases {
   protected readonly pictogram = pictogramFor;
   protected readonly tone = tileTone;
   protected readonly price = toPrice;
+  /** Se ve lo eliminado, en vez de lo comprado. */
+  protected readonly cleared = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly clearProblem = signal<string | null>(null);
   protected readonly scanning = signal(false);
   protected readonly announcement = signal('');
   protected readonly editing = signal<string | null>(null);
@@ -251,11 +310,14 @@ export class Purchases {
     combineLatest([
       toObservable(this.spaceId),
       toObservable(this.pageIndex),
+      toObservable(this.cleared),
       toObservable(this.refresh),
     ])
       .pipe(
-        switchMap(([id, page]) =>
-          this.api.history(id, page).pipe(
+        // «Eliminados» cambia a la vez de página: basta con una petición.
+        debounceTime(0),
+        switchMap(([id, page, cleared]) =>
+          this.api.history(id, page, cleared).pipe(
             catchError((err) => {
               this.problem.set(toUiProblem(err));
               return EMPTY;
@@ -268,6 +330,38 @@ export class Purchases {
         this.problem.set(null);
         this.page.set(page);
       });
+  }
+
+  protected show(cleared: boolean): void {
+    this.page.set(null);
+    this.pageIndex.set(0);
+    this.cleared.set(cleared);
+  }
+
+  protected clearAll(): void {
+    this.runClear(this.api.clearAll(this.spaceId(), true), 'Lista limpia. Está todo en Eliminados');
+  }
+
+  protected clear(purchase: Purchase, cleared: boolean): void {
+    const message = `${purchase.name}: ${cleared ? 'en Eliminados' : 'recuperado'}`;
+    this.runClear(this.api.clear(purchase, cleared), message);
+  }
+
+  private runClear(request$: Observable<void>, message: string): void {
+    this.busy.set(true);
+    this.clearProblem.set(null);
+    request$.subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.announcement.set(message);
+        this.pageIndex.set(0);
+        this.reload();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.clearProblem.set(toUiProblem(err).message);
+      },
+    });
   }
 
   protected startCorrection(purchase: Purchase): void {

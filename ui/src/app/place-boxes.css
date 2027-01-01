@@ -7,6 +7,7 @@ ul {
   grid-template-columns: repeat(auto-fill, minmax(min(230px, 44%), 1fr));
 }
 li {
+  position: relative;
   animation: arrive 0.45s calc(var(--i) * 45ms) cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 @keyframes arrive {
@@ -15,7 +16,7 @@ li {
     transform: translateY(16px);
   }
 }
-button {
+.open {
   display: grid;
   justify-items: center;
   gap: 2px;
@@ -46,55 +47,55 @@ small {
   color: var(--ht-color-text-muted);
   font-size: 0.9rem;
 }
-/* Tres capas de la misma escena: la caja por detrás, lo que hay dentro y la caja por delante. */
 .box {
-  position: relative;
   width: min(100%, 250px);
-  aspect-ratio: 1.42;
   margin-bottom: 10px;
   transition: scale 0.34s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.back,
-.front,
-.empty {
-  background: url('../art/openbox-back.webp') center bottom / 100% auto no-repeat;
+.money {
+  color: var(--ht-color-primary-strong);
+  font-variant-numeric: tabular-nums;
 }
-.back,
-.front {
+.over {
+  color: var(--ht-color-warning);
+}
+.tools {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ht-color-surface) 84%, transparent);
 }
-.front {
-  background-image: url('../art/openbox-front.webp');
+.add {
+  align-content: center;
+  border-style: dashed;
+  background: none;
 }
-.empty {
-  background-image: url('../art/closedbox.webp');
-}
-.inside {
-  position: absolute;
-  left: 24%;
-  bottom: 32%;
-  width: 52%;
-  height: 66%;
-  transition:
-    translate 0.34s cubic-bezier(0.3, 1.5, 0.5, 1),
-    scale 0.34s;
+.plus {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 10px;
+  border-radius: 22px;
+  color: var(--ht-color-primary);
+  background: var(--ht-color-primary-soft);
+  font-size: 1.6rem;
 }
 @media (hover: hover) {
-  button:hover {
+  .open:hover {
     border-color: var(--ht-color-primary);
     box-shadow: 0 18px 40px rgb(0 0 0 / 34%);
   }
-  button:hover .inside {
-    translate: 0 -8%;
+  .open:hover .box {
+    --peek: -8%;
   }
 }
 .opening .box {
+  --peek: -22%;
+  --peek-scale: 1.18;
   scale: 1.16;
-}
-.opening .inside {
-  translate: 0 -22%;
-  scale: 1.18;
 }
 .opening strong,
 .opening small {
@@ -104,7 +105,7 @@ small {
   ul {
     gap: 12px;
   }
-  button {
+  .open {
     padding: 10px 6px 14px;
   }
   strong {
@@ -115,8 +116,7 @@ small {
   li {
     animation: none;
   }
-  .box,
-  .inside {
+  .box {
     transition: none;
   }
 }

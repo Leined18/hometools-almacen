@@ -46,7 +46,16 @@ class SecurityConfig {
     static final Set<String> KNOWN_ROLES = Set.of("HOGAR");
 
     private static final String[] PUBLIC_FILES = {
-        "/", "/index.html", "/favicon.ico", "/*.js", "/*.css", "/media/**", "/ocr/**", "/manifest"
+        "/",
+        "/index.html",
+        "/favicon.ico",
+        "/app.webmanifest",
+        "/icons/**",
+        "/*.js",
+        "/*.css",
+        "/media/**",
+        "/ocr/**",
+        "/manifest"
     };
 
     /**
